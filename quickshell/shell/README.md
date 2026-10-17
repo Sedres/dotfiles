@@ -133,7 +133,7 @@ Shell/
 │   │   ├── IconButton.qml         # Botón cuadrado con glifo, área de 46×46
 │   │   ├── TextButton.qml         # Botón con etiqueta
 │   │   ├── PowerButton.qml        # Botón CUADRADO (chip, radio 12) sin etiqueta
-│   │   ├── RoundToggle.qml        # Tile de ajuste rápido con deslizador
+│   │   ├── RoundToggle.qml        # Tile/fila de ajuste rápido (grid 2×2 y fila completa)
 │   │   ├── ToggleSwitch.qml       # Interruptor on/off
 │   │   ├── Chevron.qml            # La flecha › de carruseles y menús
 │   │   ├── PanelHeader.qml        # Cabecera común de los paneles (volver + ✕)
@@ -1066,11 +1066,12 @@ del panel y las teclas). El primero es la referencia de la que se lee el nivel.
   el mapa salida → dispositivo que hará falta.
 
 **Sin ningún backlight** (sobremesa sin ddcci, o una máquina que no expone
-ninguno) el slider de brillo no tiene nada que mover, así que su fila del panel
-**no desaparece: se queda como píldora «Pantalla ›»**, sin slider pero
-manteniendo el acceso a la hoja «Pantalla» (zoom por monitor de niri y luz
-nocturna), que si no quedaría inalcanzable. Y sin batería (sobremesa) el anillo
-del pill se pinta completo con el **color de acento** del tema —no hay nivel que
+ninguno) el slider de brillo no tiene nada que mover, así que su fila se oculta
+y en su lugar aparece —solo en ese caso— una **fila «Pantalla»** con el mismo
+cuerpo de fila completa que la VPN (glifo de monitor + «Pantalla ›»), que abre
+la hoja «Pantalla» (zoom por monitor de niri y luz nocturna). Sin ella, esa hoja
+quedaría inalcanzable en un sobremesa. Y sin batería (sobremesa) el anillo del
+pill se pinta completo con el **color de acento** del tema —no hay nivel que
 coloree, así que no finge un verde de batería llena—.
 
 ## Particularidades de Quickshell 0.3.1 (Arch)

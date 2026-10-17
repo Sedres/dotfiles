@@ -51,6 +51,9 @@ Singleton {
   readonly property string lightning: String.fromCodePoint(0xE2DE)        // ph-lightning
   readonly property string mic: String.fromCodePoint(0xE326)              // ph-microphone
   readonly property string micOff: String.fromCodePoint(0xE328)           // ph-microphone-slash
+  // Pantalla/monitor: md-monitor. Lo usan la card de monitor de la hoja
+  // «Pantalla» y la fila «Pantalla» del panel (la que aparece sin backlight).
+  readonly property string monitor: String.fromCodePoint(0xF0379)         // md-monitor
   readonly property string music: String.fromCodePoint(0xE340)            // ph-music-notes
   readonly property string pause: String.fromCodePoint(0xE39E)            // ph-pause
   readonly property string play: String.fromCodePoint(0xE3D0)             // ph-play
