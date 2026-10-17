@@ -74,7 +74,6 @@ Shell/
 ├── shell.qml                      # Punto de entrada (island + los 2 IpcHandler)
 ├── .editorconfig                  # Sangría de 2 espacios, LF, newline final
 ├── .gitignore                     # Excluye el binario compilado y __pycache__
-├── guardar.sh                     # Commit+push de todo lo que haya cambiado
 ├── components/
 │   ├── island/                    # 38 ficheros: todo lo que se pinta en la isla
 │   │   ├── IslandWindow.qml       # Ventana: zona exclusiva solo del pill
