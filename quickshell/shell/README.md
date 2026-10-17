@@ -348,17 +348,17 @@ sudo install -m 755 scripts/quickshell-refresh-launcher /usr/local/bin/
 
 ## Ejecutar
 
-En desarrollo:
+En desarrollo (el código vive en `~/.config/quickshell/shell`, dentro del repo de
+dotfiles, que es `~/.config`):
 
 ```sh
-quickshell -p ~/Shell
+quickshell -p ~/.config/quickshell/shell
 ```
 
-Instalarlo como config nombrada (para usarla con `qs -c shell` y el IPC):
+Como config nombrada (para usarla con `qs -c shell` y el IPC) ya está en su
+sitio, así que basta con:
 
 ```sh
-mkdir -p ~/.config/quickshell
-ln -s ~/Shell ~/.config/quickshell/shell
 quickshell -c shell
 ```
 
