@@ -3333,12 +3333,20 @@ Item {
   // dos.
   readonly property var netInfoRows: {
     var out = []
+    // SIN conexión que editar no hay datos que enseñar. Sin esta salida el
+    // bloque pintaba una fila fantasma "Método — Automático (DHCP)": el método
+    // por defecto es DHCP (`ipv4Manual` arranca en false), así que con el Wi‑Fi
+    // desconectado salía un "DHCP" que no era de nadie y encima sin el
+    // «Avanzado» (que exige conexión) para poder cambiarlo.
+    if (Network.activeConnection === "") return out
     if (Network.activeConnectionDevice !== "")
       out.push({ label: Lang.tr("net.info.device"), value: Network.activeConnectionDevice })
     if (Network.ipv4Manual) {
       if (Network.ipv4Address !== "")
         out.push({ label: Lang.tr("net.info.address"), value: Network.ipv4Address })
-    } else {
+    } else if (Network.ipv4Loaded) {
+      // Solo cuando la lectura terminó: antes de leer, "no manual" NO significa
+      // DHCP, significa "aún no lo sé" — no hay que afirmarlo.
       out.push({ label: Lang.tr("net.info.method"), value: Lang.tr("ipv4.autoDhcp") })
     }
     if (Network.ipv4Live !== "" && Network.ipv4Live !== Network.ipv4Address)

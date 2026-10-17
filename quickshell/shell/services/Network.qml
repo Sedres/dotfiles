@@ -396,11 +396,13 @@ Singleton {
     network.editTarget = kind
     network.editProfile = profile
     network.netError = ""
-    network.ipv4Loaded = false
     // Al cambiar de objetivo (hoja Wi‑Fi ⇄ cable ⇄ una red guardada) se limpia lo
     // leído antes: así la hoja nueva no enseña ni un instante el nombre/IP de la
-    // OTRA conexión mientras llega la lectura (la lectura es asíncrona).
+    // OTRA conexión mientras llega la lectura (la lectura es asíncrona). Va ANTES
+    // de tocar `ipv4Loaded`: bajar esa marca reevalúa los enlaces de la hoja, y
+    // con los datos del otro enlace aún puestos esa reevaluación los vería.
     if (changed) network._clearDetails()
+    network.ipv4Loaded = false
     if (activeConnProcess.running) return
     network._devRows = []
     network._conRows = []

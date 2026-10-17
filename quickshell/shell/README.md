@@ -1270,6 +1270,13 @@ o SSID), **datos** de la conexión (interfaz, método, dirección en vivo, puert
 enlace y DNS, solo lo que haya) y el enlace **«Avanzado ›»**. La hoja de Wi‑Fi
 usa las mismas piezas que la cableada, así que las dos se leen igual.
 
+> **Sin conexión, el bloque de datos NO se pinta** (ni una fila). El método por
+> defecto es DHCP, así que sin este corte la hoja de Wi‑Fi desconectada enseñaba
+> un «Método — Automático (DHCP)» que no era de nadie —y sin el «Avanzado», que
+> exige conexión, no había forma de cambiarlo. Las filas se construyen solo con
+> `activeConnection` puesta; antes de terminar la lectura tampoco se afirma el
+> método (no se sabe aún, no es lo mismo que ser DHCP).
+
 ### La IP estática (Avanzado)
 
 Las dos hojas de red (Wi‑Fi y cableada) saltan a una **misma** hoja de ajustes
