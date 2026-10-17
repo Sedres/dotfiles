@@ -26,16 +26,18 @@ Item {
   property bool present: Battery.present
 
   // Nivel EFECTIVO que se pinta. Con batería, el suyo; sin batería (sobremesa),
-  // 100 %: el anillo queda completo. Todo lo demás (hueco del terminal, color,
-  // comportamientos) se resuelve igual que una batería llena, así que no hace
-  // falta una rama aparte en el dibujo.
+  // 100 %: el anillo queda completo. El hueco del terminal y los comportamientos
+  // se resuelven igual que una batería llena; el COLOR no (ver `targetFill`).
   readonly property int shownLevel: root.present ? root.level : 100
 
   readonly property color trackColor: Qt.alpha(Settings.foreground, 0.16)
 
   // El color lo decide `Theme.batteryColor`, el mismo que usa el aviso de
-  // batería de los ajustes rápidos. Aquí solo se mueve despacio.
-  readonly property color targetFill: Theme.batteryColor(root.shownLevel)
+  // batería de los ajustes rápidos. SIN batería (sobremesa) no hay nivel que
+  // coloree y el anillo es decorativo: va con el acento del tema. Aquí solo se
+  // mueve despacio.
+  readonly property color targetFill: root.present
+    ? Theme.batteryColor(root.shownLevel) : Settings.accent
   property color fillColor: root.targetFill
 
   // Hueco inferior del anillo, en radianes: una muesca fina en reposo (marca

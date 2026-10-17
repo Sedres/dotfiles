@@ -1065,6 +1065,14 @@ del panel y las teclas). El primero es la referencia de la que se lee el nivel.
   `/sys/class/drm/cardN-<conector>/ddcci_backlight` que crea el driver es justo
   el mapa salida → dispositivo que hará falta.
 
+**Sin ningún backlight** (sobremesa sin ddcci, o una máquina que no expone
+ninguno) el slider de brillo no tiene nada que mover, así que su fila del panel
+**no desaparece: se queda como píldora «Pantalla ›»**, sin slider pero
+manteniendo el acceso a la hoja «Pantalla» (zoom por monitor de niri y luz
+nocturna), que si no quedaría inalcanzable. Y sin batería (sobremesa) el anillo
+del pill se pinta completo con el **color de acento** del tema —no hay nivel que
+coloree, así que no finge un verde de batería llena—.
+
 ## Particularidades de Quickshell 0.3.1 (Arch)
 
 - **`Timer` no dispara como hijo directo del `PanelWindow`** (dentro de un

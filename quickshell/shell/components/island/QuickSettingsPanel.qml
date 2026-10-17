@@ -224,13 +224,16 @@ Item {
         spacing: 10
 
         // ── Fila 1 · Brillo (clic derecho → hoja de Pantalla) ─────────────
-        // Se oculta si no hay backlight (`maxBrightness == 0`): en una máquina
-        // sin panel ni monitores con ddcci no hay nada que regular y un slider
-        // muerto solo estorba. Un backlight real nunca tiene máximo 0, así que
-        // 0 significa "no detectado".
+        // CON backlight: slider + clic derecho a la hoja. SIN backlight
+        // (`maxBrightness == 0`) la fila NO desaparece: queda como píldora
+        // «Pantalla ›», porque es la ÚNICA entrada a esa hoja (zoom por monitor
+        // de niri, luz nocturna) y en un sobremesa sin panel esconderla dejaba
+        // la hoja inalcanzable. Un backlight real nunca tiene máximo 0, así que
+        // 0 significa "no detectado" (ni panel ni monitores con ddcci).
         Item {
           id: rowBrillo
-          visible: Brightness.maxBrightness > 0
+          // Solo hay slider si hay algo que regular.
+          readonly property bool withSlider: Brightness.maxBrightness > 0
           width: parent.width
           height: 62
 
@@ -248,6 +251,7 @@ Item {
 
           LevelSlider {
             id: brightnessSlider
+            visible: rowBrillo.withSlider
             anchors.left: parent.left
             anchors.leftMargin: 16      // el icono NO roza el borde
             anchors.right: parent.right
@@ -276,14 +280,59 @@ Item {
             }
           }
 
-          // Hover de TODA la fila: pinta la píldora y abre la hoja con el
-          // botón derecho (el izquierdo pasa de largo hacia la barra para
-          // arrastrar, porque aquí solo se acepta el derecho).
+          // Sin backlight la fila se lee como «Pantalla ›» (icono de monitor +
+          // rótulo), sin slider muerto: la píldora sigue abriendo la hoja.
+          Item {
+            visible: !rowBrillo.withSlider
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            height: 36
+
+            Rectangle {
+              id: screenPillIcon
+              width: 36
+              height: 36
+              radius: 18
+              anchors.left: parent.left
+              anchors.leftMargin: 16
+              anchors.verticalCenter: parent.verticalCenter
+              color: Qt.alpha(Settings.foreground, 0.06)
+
+              Text {
+                anchors.centerIn: parent
+                text: panel.monitorGlyph
+                font.family: Theme.fontSymbols
+                font.pixelSize: 17
+                color: Settings.foreground
+                textFormat: Text.PlainText
+              }
+            }
+
+            Text {
+              anchors.left: screenPillIcon.right
+              anchors.leftMargin: 12
+              anchors.right: parent.right
+              anchors.rightMargin: 56
+              anchors.verticalCenter: parent.verticalCenter
+              text: "Pantalla"
+              font.pixelSize: 14
+              font.weight: Font.DemiBold
+              color: Settings.foreground
+              elide: Text.ElideRight
+              textFormat: Text.PlainText
+            }
+          }
+
+          // Hover de TODA la fila: pinta la píldora y abre la hoja. Con slider,
+          // el izquierdo pasa de largo hacia la barra (aquí solo el derecho);
+          // sin slider no hay barra, así que valen los dos botones.
           MouseArea {
             id: rowBrilloHover
             anchors.fill: parent
             hoverEnabled: true
-            acceptedButtons: Qt.RightButton
+            acceptedButtons: rowBrillo.withSlider
+              ? Qt.RightButton : (Qt.LeftButton | Qt.RightButton)
             cursorShape: Qt.PointingHandCursor
             onClicked: panel.host.setView("brillo")
           }
