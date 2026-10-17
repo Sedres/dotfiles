@@ -1260,7 +1260,8 @@ era una sola que se adaptaba a `Network.primary`):
   **derecho** abre la hoja del Wi‑Fi.
 - **Cable**: aparece **solo con cable enchufado**. No hay nada que encender (el
   cable se enchufa), así que las **dos** pulsaciones abren la hoja de la **red
-  cableada** (un héroe con el nombre de la conexión, sus datos y sus enlaces).
+  cableada** (un héroe con el nombre de la conexión, sus datos y su enlace
+  «Avanzado ›»).
   Sin cable no se muestra: no habría conexión activa que editar y sería una ficha
   muerta.
 
@@ -1268,13 +1269,12 @@ era una sola que se adaptaba a `Network.primary`):
 
 Las dos hojas de red (Wi‑Fi y cableada) saltan a una **misma** hoja de ajustes
 IPv4, porque en NetworkManager la IP vive en el perfil de la conexión, no en el
-tipo de enlace:
+tipo de enlace. Pero **cada hoja edita SU conexión** (no «la activa»):
 
-- En Wi‑Fi la fila **«Avanzado»** solo aparece **conectado y cuando el Wi‑Fi lleva
-  el tráfico** (con cable + Wi‑Fi a la vez, la IP se edita desde la hoja cableada;
-  sin conexión activa no hay perfil que editar).
-- En cableada hay dos enlaces: **«Avanzado ›»** (la IP) y **«Wi‑Fi ›»** (la lista
-  de redes), para no perder el acceso al Wi‑Fi cuando manda el cable.
+- En Wi‑Fi la fila **«Avanzado»** aparece con el **Wi‑Fi conectado** (ya no se
+  exige que sea el que lleva el tráfico) y edita **la conexión Wi‑Fi**.
+- En cableada hay un enlace **«Avanzado ›»** que edita **la conexión cableada**.
+  (El atajo «Wi‑Fi ›» que había aquí sobra: el Wi‑Fi tiene ya su propia ficha.)
 
 Dentro hay dos píldoras: **Automático (DHCP)** y **Manual (estática)**. En Manual
 aparecen dirección/prefijo, puerta de enlace y DNS, rellenos con lo GUARDADO en
@@ -1290,9 +1290,11 @@ nmcli connection up     "<conexión>"
 ```
 
 Volver a DHCP limpia lo estático (`ipv4.addresses '' gateway '' dns ''`) y
-devuelve el DNS automático (`ipv4.ignore-auto-dns no`). **Solo se edita la
-conexión ACTIVA** —la que lleva el tráfico, la misma que decide el icono—: es la
-única que el usuario tiene delante (el SSID o el nombre del perfil).
+devuelve el DNS automático (`ipv4.ignore-auto-dns no`). **Cada hoja edita SU
+conexión** —la de Wi‑Fi o la cableada—, no «la activa»: con cable + Wi‑Fi a la vez,
+la IP del Wi‑Fi y la del cable se editan por separado aunque solo una lleve el
+tráfico. Lo fija `Network.editTarget` («wifi»/«ethernet») al abrirse cada hoja: el
+editor IPv4 solo mira la conexión de ESE tipo.
 
 > En Wi‑Fi, reactivar la conexión es un **reconecte breve**: el precio de pasar
 > de DHCP a estática o al revés. La hoja lo avisa con una nota al pie.

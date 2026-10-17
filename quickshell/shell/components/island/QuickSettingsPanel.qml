@@ -58,10 +58,13 @@ Item {
   onViewChanged: {
     if (panel.view === "brillo") Monitors.refresh()
     if (panel.view === "sonido") Audio.refreshDevices()
-    // Las hojas de red (cableada e IPv4) leen la conexión ACTIVA y su IPv4 al
-    // abrirse, no al arrancar: es un dato que no cambia solo y que solo se mira
-    // cuando hay algo que pintar (igual que los perfiles de la VPN).
-    if (panel.view === "wired" || panel.view === "red") Network.refreshNetDetails()
+    // Las hojas de red (cableada e IPv4) leen al abrirse la conexión que les
+    // toca —la cableada, la de cable; el editor IPv4, la del origen— y su IPv4,
+    // no al arrancar: es un dato que no cambia solo y que solo se mira cuando
+    // hay algo que pintar (igual que los perfiles de la VPN).
+    if (panel.view === "wired") Network.refreshNetDetails("ethernet")
+    else if (panel.view === "red")
+      Network.refreshNetDetails(panel.redOrigin === "wired" ? "ethernet" : "wifi")
     // La VPN relee su estado (servidor, protocolo, carga) al abrir la hoja, no al
     // arrancar: son dos procesos de red que no pintan nada hasta que hay algo que
     // enseñar. El `connected`, en cambio, NO se lee aquí —lo trae Network con
@@ -418,7 +421,7 @@ Item {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  //  VISTA: Wi‑Fi (hoja del clic derecho en el tile)
+  //  VISTA: Wi‑Fi (hoja de la ficha Wi‑Fi)
   // ═══════════════════════════════════════════════════════════════════════════
   Item {
     anchors.fill: parent
@@ -490,13 +493,13 @@ Item {
       }
     }
 
-    // ── Avanzado (IPv4) de la red conectada ─────────────────────────────────
+    // ── Avanzado (IPv4) de la conexión Wi‑Fi ────────────────────────────────
     // Fila-píldora con el mismo lenguaje que las de brillo/volumen de la vista
-    // principal: superficie propia, hover y chevron ›. Solo aparece CONECTADO y
-    // cuando el Wi‑Fi es el que manda (ver `visible`), porque el editor IPv4
-    // edita la conexión ACTIVA. El margen superior de la lista es CONDICIONAL a
-    // que esta fila esté: así, sin ella, la lista recupera el sitio en vez de
-    // dejar un hueco muerto.
+    // principal: superficie propia, hover y chevron ›. Aparece CONECTADO el
+    // Wi‑Fi (ver `visible`), y abre el editor IPv4 con origen "wifi" para editar
+    // la conexión Wi‑Fi —no la primaria—. El margen superior de la lista es
+    // CONDICIONAL a que esta fila esté: así, sin ella, la lista recupera el
+    // sitio en vez de dejar un hueco muerto.
     Item {
       id: wifiAdvanced
       anchors.left: parent.left
@@ -506,11 +509,11 @@ Item {
       anchors.leftMargin: 16
       anchors.rightMargin: 16
       height: visible ? 44 : 0
-      // Solo cuando el Wi‑Fi es el que lleva el tráfico: el editor IPv4 edita la
-      // conexión ACTIVA (la primaria), así que con cable + Wi‑Fi a la vez esta
-      // fila abriría la IP del cable. Con el cable mandando, el acceso a la IP
-      // está en la hoja cableada («Avanzado ›»).
-      visible: Network.radioOn && Network.connected && Network.primary === "wifi"
+      // Con Wi‑Fi conectado, SIEMPRE (ya no se exige que el Wi‑Fi sea el que
+      // lleva el tráfico): el editor IPv4 se abre con origen "wifi" y edita LA
+      // CONEXIÓN Wi‑Fi, así que con cable + Wi‑Fi a la vez ya no abriría la IP
+      // del cable. La hoja cableada tiene su propio «Avanzado ›».
+      visible: Network.radioOn && Network.connected
 
       Rectangle {
         anchors.fill: parent
@@ -967,12 +970,13 @@ Item {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  //  VISTA: Red cableada (hoja del clic derecho en el tile cuando manda el cable)
+  //  VISTA: Red cableada (hoja de la ficha «Cable»)
   //  - Héroe: icono de cable + nombre de la conexión. NO lleva interruptor: el
   //    cable no se "apaga" como una radio; lo que se maneja es su IP.
   //  - Datos actuales: interfaz, método, dirección EN VIVO, puerta de enlace y DNS.
-  //  - Dos enlaces: "Avanzado ›" (IP estática/DHCP) y "Wi‑Fi ›" (la lista de
-  //    redes), para no perder el acceso al wifi cuando manda el cable.
+  //  - Un enlace: "Avanzado ›" (IP estática/DHCP) de ESTA conexión cableada,
+  //    aunque sea el Wi‑Fi el que lleve el tráfico. El Wi‑Fi tiene su propia
+  //    ficha en el panel, así que ya no hace falta un atajo aquí.
   // ═══════════════════════════════════════════════════════════════════════════
   Item {
     anchors.fill: parent
@@ -1037,7 +1041,8 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             text: Network.activeConnection !== ""
-              ? Network.activeConnection : Lang.tr("net.wired.on")
+              ? Network.activeConnection
+              : (Network.ethernet ? Lang.tr("net.wired.on") : Lang.tr("net.wired.off"))
             font.pixelSize: 14
             font.weight: Font.DemiBold
             color: Settings.foreground
@@ -1060,7 +1065,9 @@ Item {
           }
         }
 
-        // Enlaces a lo que se puede hacer.
+        // Enlace a los ajustes avanzados (IP) de ESTA conexión cableada. El
+        // atajo al Wi‑Fi que había aquí sobra desde que el Wi‑Fi tiene su propia
+        // ficha en el panel (su propio «Avanzado»).
         Column {
           width: parent.width
           spacing: 10
@@ -1072,25 +1079,22 @@ Item {
               panel.host.setView("red")
             }
           }
-          NetLinkRow {
-            glyph: Glyphs.wifiHigh
-            glyphFont: Theme.fontPhosphor
-            label: Lang.tr("tile.wifi")
-            onActivated: panel.host.setView("wifi")
-          }
         }
       }
     }
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  //  VISTA: Ajustes IPv4 (IP estática / DHCP) de la conexión activa
+  //  VISTA: Ajustes IPv4 (IP estática / DHCP) de la conexión DEL ORIGEN
   //  - Conmutador de método en dos píldoras: Automático (DHCP) / Manual.
   //  - En Manual aparecen los campos (dirección/prefijo, puerta de enlace y DNS),
   //    rellenos con lo GUARDADO en el perfil al terminar la lectura.
   //  - "Aplicar" guarda el perfil y REACTIVA la conexión (nmcli con up): el
   //    cambio de IP no se aplica a una conexión ya activa sin reiniciarla, y eso
   //    en Wi‑Fi es un reconecte breve.
+  //  - `redOrigin` ("wifi"/"wired") decide QUÉ conexión se edita: se abre desde
+  //    el «Avanzado» de cada hoja y cada una apunta a la suya (ver `editTarget`
+  //    en Network.qml).
   // ═══════════════════════════════════════════════════════════════════════════
   Item {
     id: ipv4View

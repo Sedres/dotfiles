@@ -304,6 +304,14 @@ Singleton {
   property string activeConnectionType: ""    // "wifi" | "ethernet" | ""
   property string activeConnectionDevice: ""
 
+  // Qué conexión hay que leer/editar: "" = la PRIMARIA (comportamiento de
+  // siempre), o un TIPO de enlace ("wifi"/"ethernet") para leer ESA aunque no
+  // lleve el tráfico. Lo fija `refreshNetDetails` al abrir cada hoja: con las
+  // dos fichas de red separadas, cada una tiene SUS ajustes avanzados y no debe
+  // pasar que la IP de la hoja de Wi‑Fi edite la del cable solo porque el cable
+  // sea la primaria (ni al revés).
+  property string editTarget: ""
+
   property bool ipv4Loaded: false             // la lectura terminó (dato fresco)
   property bool ipv4Manual: false             // método = manual (IP estática)
   property string ipv4Address: ""             // "192.168.1.50/24" (vacío = DHCP)
@@ -347,9 +355,24 @@ Singleton {
 
   property var _ipv4Rows: []
 
-  function refreshNetDetails(): void {
+  function refreshNetDetails(kind: string): void {
+    var changed = network.editTarget !== kind
+    network.editTarget = kind
     network.netError = ""
     network.ipv4Loaded = false
+    // Al cambiar de hoja (Wi‑Fi ⇄ cable) se limpia lo leído antes: así la hoja
+    // nueva no enseña ni un instante el nombre/IP de la OTRA conexión mientras
+    // llega la lectura (la lectura es asíncrona).
+    if (changed) {
+      network.activeConnection = ""
+      network.activeConnectionType = ""
+      network.activeConnectionDevice = ""
+      network.ipv4Manual = false
+      network.ipv4Address = ""
+      network.ipv4Gateway = ""
+      network.ipv4Dns = ""
+      network.ipv4Live = ""
+    }
     if (activeConnProcess.running) return
     network._connRows = []
     activeConnProcess.running = true
@@ -386,6 +409,9 @@ Singleton {
       // vale para los dos. "connecting" NO cuenta: todavía no hay IP que editar.
       if (r.state.indexOf("connected") !== 0) continue
       if (r.connection === "") continue
+      // Con objetivo explícito (la hoja que se abrió) solo cuenta ESE tipo: la
+      // IP de la hoja de Wi‑Fi nunca acaba editando la conexión del cable.
+      if (network.editTarget !== "" && r.type !== network.editTarget) continue
       var cand = {
         name: network.unescapeNm(r.connection),
         type: r.type,
@@ -529,8 +555,9 @@ Singleton {
       network.netError = ""
     }
     // Releer lo GUARDADO (no lo que se tecleó) y refrescar el entorno: si el
-    // cambio reinició la conexión, el icono/tile tienen que enterarse.
-    network.refreshNetDetails()
+    // cambio reinició la conexión, el icono/tile tienen que enterarse. Se relee
+    // con el MISMO objetivo (la hoja abierta sigue abierta).
+    network.refreshNetDetails(network.editTarget)
     network.refresh()
   }
 
