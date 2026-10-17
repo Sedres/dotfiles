@@ -58,11 +58,12 @@ Item {
   onViewChanged: {
     if (panel.view === "brillo") Monitors.refresh()
     if (panel.view === "sonido") Audio.refreshDevices()
-    // Las hojas de red (cableada e IPv4) leen al abrirse la conexión que les
-    // toca —la cableada, la de cable; el editor IPv4, la del origen— y su IPv4,
-    // no al arrancar: es un dato que no cambia solo y que solo se mira cuando
-    // hay algo que pintar (igual que los perfiles de la VPN).
-    if (panel.view === "wired") Network.refreshNetDetails("ethernet")
+    // Las hojas de red (Wi‑Fi, cableada e IPv4) leen al abrirse la conexión que
+    // les toca —Wi‑Fi, cable, o la del origen del editor— y su IPv4, no al
+    // arrancar: es un dato que no cambia solo y que solo se mira cuando hay algo
+    // que pintar (igual que los perfiles de la VPN).
+    if (panel.view === "wifi") Network.refreshNetDetails("wifi")
+    else if (panel.view === "wired") Network.refreshNetDetails("ethernet")
     else if (panel.view === "red")
       Network.refreshNetDetails(panel.redOrigin === "wired" ? "ethernet" : "wifi")
     // La VPN relee su estado (servidor, protocolo, carga) al abrir la hoja, no al
@@ -437,135 +438,159 @@ Item {
       onClose: panel.host.collapse()
     }
 
-    // Héroe: icono + estado + interruptor del radio.
-    Item {
+    // Columna superior: héroe + datos + «Avanzado». La lista de redes se ancla
+    // DEBAJO (ver el contenedor de la lista), así que no hay márgenes mágicos:
+    // cuando aparece o desaparece una fila —los datos solo con conexión, el
+    // «Avanzado» solo con Wi‑Fi conectado— la lista se recoloca sola.
+    Column {
+      id: wifiTop
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: parent.top
       anchors.topMargin: 56
-      height: 44
-
-      Rectangle {
-        width: 32
-        height: 32
-        radius: 16
-        x: 18
-        anchors.verticalCenter: parent.verticalCenter
-        color: Network.radioOn ? Qt.alpha(Settings.accent, Theme.selectBg) : Qt.alpha(Settings.foreground, 0.06)
-        border.color: Network.radioOn ? Qt.alpha(Settings.accent, Theme.selectBorder) : Qt.alpha(Settings.foreground, 0.10)
-        border.width: 1
-        Behavior on color { ColorAnimation { duration: 150 } }
-
-        Text {
-          anchors.centerIn: parent
-          text: Glyphs.wifiHigh
-          font.family: Theme.fontPhosphor
-          font.pixelSize: 15
-          color: Network.radioOn ? Settings.accent : Settings.muted
-        }
-      }
-
-      Text {
-        anchors.left: parent.left
-        anchors.leftMargin: 62
-        anchors.right: wifiSwitch.left
-        anchors.rightMargin: 12
-        anchors.verticalCenter: parent.verticalCenter
-        text: {
-          if (!Network.radioOn) return Lang.tr("wifi.sheet.off")
-          if (Network.connected && Network.ssid !== "") return Lang.trf("wifi.sheet.connected", { s: Network.ssid })
-          if (Network.connected) return Lang.tr("wifi.sheet.on")
-          return Lang.tr("wifi.sheet.searching")
-        }
-        font.pixelSize: 12
-        color: Network.radioOn ? Settings.foreground : Settings.muted
-        elide: Text.ElideRight
-        textFormat: Text.PlainText
-      }
-
-      ToggleSwitch {
-        id: wifiSwitch
-        anchors.right: parent.right
-        anchors.rightMargin: 16
-        anchors.verticalCenter: parent.verticalCenter
-        checked: Network.radioOn
-        onToggled: Network.toggleWifi()
-      }
-    }
-
-    // ── Avanzado (IPv4) de la conexión Wi‑Fi ────────────────────────────────
-    // Fila-píldora con el mismo lenguaje que las de brillo/volumen de la vista
-    // principal: superficie propia, hover y chevron ›. Aparece CONECTADO el
-    // Wi‑Fi (ver `visible`), y abre el editor IPv4 con origen "wifi" para editar
-    // la conexión Wi‑Fi —no la primaria—. El margen superior de la lista es
-    // CONDICIONAL a que esta fila esté: así, sin ella, la lista recupera el
-    // sitio en vez de dejar un hueco muerto.
-    Item {
-      id: wifiAdvanced
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.top: parent.top
-      anchors.topMargin: 104
       anchors.leftMargin: 16
       anchors.rightMargin: 16
-      height: visible ? 44 : 0
-      // Con Wi‑Fi conectado, SIEMPRE (ya no se exige que el Wi‑Fi sea el que
-      // lleva el tráfico): el editor IPv4 se abre con origen "wifi" y edita LA
-      // CONEXIÓN Wi‑Fi, así que con cable + Wi‑Fi a la vez ya no abriría la IP
-      // del cable. La hoja cableada tiene su propio «Avanzado ›».
-      visible: Network.radioOn && Network.connected
+      spacing: 12
 
-      Rectangle {
-        anchors.fill: parent
-        radius: 18
-        color: Qt.alpha(Settings.foreground, wifiAdvArea.containsMouse ? 0.12 : 0.07)
-        Behavior on color { ColorAnimation { duration: 130 } }
+      // Héroe: icono + estado + interruptor del radio.
+      Item {
+        width: parent.width
+        height: 44
+
+        Rectangle {
+          width: 32
+          height: 32
+          radius: 16
+          x: 2
+          anchors.verticalCenter: parent.verticalCenter
+          color: Network.radioOn ? Qt.alpha(Settings.accent, Theme.selectBg) : Qt.alpha(Settings.foreground, 0.06)
+          border.color: Network.radioOn ? Qt.alpha(Settings.accent, Theme.selectBorder) : Qt.alpha(Settings.foreground, 0.10)
+          border.width: 1
+          Behavior on color { ColorAnimation { duration: 150 } }
+
+          Text {
+            anchors.centerIn: parent
+            text: Glyphs.wifiHigh
+            font.family: Theme.fontPhosphor
+            font.pixelSize: 15
+            color: Network.radioOn ? Settings.accent : Settings.muted
+          }
+        }
+
+        Text {
+          anchors.left: parent.left
+          anchors.leftMargin: 46
+          anchors.right: wifiSwitch.left
+          anchors.rightMargin: 12
+          anchors.verticalCenter: parent.verticalCenter
+          text: {
+            if (!Network.radioOn) return Lang.tr("wifi.sheet.off")
+            if (Network.connected && Network.ssid !== "") return Lang.trf("wifi.sheet.connected", { s: Network.ssid })
+            if (Network.connected) return Lang.tr("wifi.sheet.on")
+            return Lang.tr("wifi.sheet.searching")
+          }
+          font.pixelSize: 12
+          color: Network.radioOn ? Settings.foreground : Settings.muted
+          elide: Text.ElideRight
+          textFormat: Text.PlainText
+        }
+
+        ToggleSwitch {
+          id: wifiSwitch
+          anchors.right: parent.right
+          anchors.rightMargin: 0
+          anchors.verticalCenter: parent.verticalCenter
+          checked: Network.radioOn
+          onToggled: Network.toggleWifi()
+        }
       }
 
-      Text {
-        anchors.left: parent.left
-        anchors.leftMargin: 14
-        anchors.verticalCenter: parent.verticalCenter
-        text: panel.advancedGlyph
-        font.family: Theme.fontSymbols
-        font.pixelSize: 15
-        color: Settings.foreground
-        textFormat: Text.PlainText
+      // Datos de la conexión Wi‑Fi (solo lo que hay): la MISMA pieza que usa la
+      // hoja cableada, para que las dos enseñen lo mismo. Se llenan al abrir la
+      // hoja (Network.refreshNetDetails("wifi")); sin conexión sale vacía y la
+      // columna se oculta, así la lista sube en vez de dejar un hueco.
+      Column {
+        width: parent.width
+        spacing: 2
+        visible: panel.netInfoRows.length > 0
+
+        Repeater {
+          model: panel.netInfoRows
+          delegate: NetInfoRow {
+            required property var modelData
+            label: modelData.label
+            value: modelData.value
+          }
+        }
       }
 
-      Text {
-        anchors.left: parent.left
-        anchors.leftMargin: 40
-        anchors.right: wifiAdvChevron.left
-        anchors.rightMargin: 8
-        anchors.verticalCenter: parent.verticalCenter
-        text: Lang.tr("net.advanced")
-        font.pixelSize: 13
-        font.weight: Font.DemiBold
-        color: Settings.foreground
-        elide: Text.ElideRight
-        textFormat: Text.PlainText
-      }
+      // ── Avanzado (IPv4) de la conexión Wi‑Fi ──────────────────────────────
+      // Fila-píldora con el mismo lenguaje que las de brillo/volumen de la vista
+      // principal: superficie propia, hover y chevron ›. Aparece CONECTADO el
+      // Wi‑Fi, y abre el editor IPv4 con origen "wifi" para editar la conexión
+      // Wi‑Fi —no la primaria—.
+      Item {
+        id: wifiAdvanced
+        width: parent.width
+        height: 44
+        // Con Wi‑Fi conectado, SIEMPRE (ya no se exige que el Wi‑Fi sea el que
+        // lleva el tráfico): el editor IPv4 se abre con origen "wifi" y edita LA
+        // CONEXIÓN Wi‑Fi, así que con cable + Wi‑Fi a la vez ya no abriría la IP
+        // del cable. La hoja cableada tiene su propio «Avanzado ›».
+        visible: Network.radioOn && Network.connected
 
-      Text {
-        id: wifiAdvChevron
-        anchors.right: parent.right
-        anchors.rightMargin: 16
-        anchors.verticalCenter: parent.verticalCenter
-        text: "›"
-        font.pixelSize: 14
-        color: Qt.alpha(Settings.muted, 0.75)
-        textFormat: Text.PlainText
-      }
+        Rectangle {
+          anchors.fill: parent
+          radius: 18
+          color: Qt.alpha(Settings.foreground, wifiAdvArea.containsMouse ? 0.12 : 0.07)
+          Behavior on color { ColorAnimation { duration: 130 } }
+        }
 
-      MouseArea {
-        id: wifiAdvArea
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: {
-          panel.redOrigin = "wifi"
-          panel.host.setView("red")
+        Text {
+          anchors.left: parent.left
+          anchors.leftMargin: 14
+          anchors.verticalCenter: parent.verticalCenter
+          text: panel.advancedGlyph
+          font.family: Theme.fontSymbols
+          font.pixelSize: 15
+          color: Settings.foreground
+          textFormat: Text.PlainText
+        }
+
+        Text {
+          anchors.left: parent.left
+          anchors.leftMargin: 40
+          anchors.right: wifiAdvChevron.left
+          anchors.rightMargin: 8
+          anchors.verticalCenter: parent.verticalCenter
+          text: Lang.tr("net.advanced")
+          font.pixelSize: 13
+          font.weight: Font.DemiBold
+          color: Settings.foreground
+          elide: Text.ElideRight
+          textFormat: Text.PlainText
+        }
+
+        Text {
+          id: wifiAdvChevron
+          anchors.right: parent.right
+          anchors.rightMargin: 16
+          anchors.verticalCenter: parent.verticalCenter
+          text: "›"
+          font.pixelSize: 14
+          color: Qt.alpha(Settings.muted, 0.75)
+          textFormat: Text.PlainText
+        }
+
+        MouseArea {
+          id: wifiAdvArea
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: {
+            panel.redOrigin = "wifi"
+            panel.host.setView("red")
+          }
         }
       }
     }
@@ -578,11 +603,11 @@ Item {
     Item {
       anchors.left: parent.left
       anchors.right: parent.right
-      anchors.top: parent.top
+      anchors.top: wifiTop.bottom
       anchors.bottom: parent.bottom
       anchors.leftMargin: 14
       anchors.rightMargin: 14
-      anchors.topMargin: 104 + (wifiAdvanced.visible ? 52 : 0)
+      anchors.topMargin: 8
       anchors.bottomMargin: 14
 
       // Cabecera: etiqueta + acción de escaneo.

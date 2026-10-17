@@ -1265,6 +1265,11 @@ era una sola que se adaptaba a `Network.primary`):
   Sin cable no se muestra: no habría conexión activa que editar y sería una ficha
   muerta.
 
+Las dos hojas comparten estructura cuando hay conexión: **héroe** (icono + nombre
+o SSID), **datos** de la conexión (interfaz, método, dirección en vivo, puerta de
+enlace y DNS, solo lo que haya) y el enlace **«Avanzado ›»**. La hoja de Wi‑Fi
+usa las mismas piezas que la cableada, así que las dos se leen igual.
+
 ### La IP estática (Avanzado)
 
 Las dos hojas de red (Wi‑Fi y cableada) saltan a una **misma** hoja de ajustes
