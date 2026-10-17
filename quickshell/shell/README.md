@@ -1015,8 +1015,50 @@ igual, pero sin esto el nivel no cambia):
 
 ```sh
 sudo pacman -S brightnessctl
+```
+
+`brightnessctl` intenta escribir el sysfs y, si no puede, le pide el cambio a
+`systemd-logind` por D-Bus (`Session.SetBrightness`), así que **no hace falta el
+grupo `video`**. El grupo (más una regla udev) solo sirve para que el servicio
+escriba el sysfs **directo**, sin el viaje por D-Bus:
+
+```sh
 sudo usermod -aG video $USER   # reinicia sesión para que aplique
 ```
+
+**Portátil y sobremesa.** El servicio lee **todos** los dispositivos de
+`/sys/class/backlight` y mueve **todos a la vez** con el mismo control (el slider
+del panel y las teclas). El primero es la referencia de la que se lee el nivel.
+
+- **Portátil:** suele haber uno —el panel interno (`intel_backlight`,
+  `amdgpu_bl0`, `acpi_video0`…)— y funciona tal cual.
+- **Sobremesa con monitores externos:** un monitor **no** expone
+  `/sys/class/backlight`; su brillo va por **DDC/CI**. Para que aparezca como un
+  backlight normal se carga `ddcci-driver-linux`, que crea un dispositivo por
+  monitor (`ddcci1`, `ddcci2`…), y a partir de ahí la shell lo trata igual que el
+  panel de un portátil:
+
+  ```sh
+  # Módulo (AUR; necesita base-devel/dkms)
+  yay -S ddcci-driver-linux-dkms
+
+  # Cargarlos al arrancar. `ddcci_backlight` crea los /sys/class/backlight/ddcciN
+  # e `i2c-dev` da los /dev/i2c-* (el combo que funciona en Arch).
+  printf 'i2c-dev\nddcci_backlight\n' | sudo tee /etc/modules-load.d/ddcci.conf
+  ```
+
+  El módulo va creando los `ddcciN` **unos segundos después** de arrancar (sondea
+  el bus i2c), así que la shell no los ve en su primer sondeo: los watchers de
+  udev la avisan cuando aparecen (evento `add`) y vuelve a sondear sola. Si aun
+  así no sale ninguno, mira `dmesg`. Algunos monitores baratos necesitan más
+  margen entre órdenes DDC, pero de eso se encarga el driver.
+
+  El brillo es **global** (todos los monitores a la vez). En la hoja «Pantalla»
+  ya hay un slider de brillo **por monitor**, pero hoy los tres mueven el mismo
+  brillo (backend único). Para que sea por monitor de verdad hay que cablear cada
+  slider a su dispositivo; el enlace
+  `/sys/class/drm/cardN-<conector>/ddcci_backlight` que crea el driver es justo
+  el mapa salida → dispositivo que hará falta.
 
 ## Particularidades de Quickshell 0.3.1 (Arch)
 
@@ -2782,7 +2824,7 @@ D-Bus sin subprocesos.
 | Qué         | Watcher/evento                                   | Cuándo se lee                          |
 | ----------- | ------------------------------------------------ | -------------------------------------- |
 | Volumen     | `pactl subscribe` (eventos del servidor Pulse)   | al llegar `change on sink`             |
-| Brillo      | `udevadm monitor --kernel --subsystem=backlight` | al llegar `change` del device          |
+| Brillo      | `udevadm monitor --kernel --subsystem=backlight` | al llegar `change` de cualquier device; ante `add`/`remove` vuelve a sondear la lista |
 | Batería     | `udevadm monitor --kernel --subsystem=power_supply` | al cambiar algo el kernel (+ red de seguridad de 5 min) |
 | Red         | `nmcli monitor` (NetworkManager)                 | ante cualquier evento de estado        |
 | VPN         | el MISMO `nmcli monitor` (comparte watcher)      | con la red: el túnel sale de `dev status` |

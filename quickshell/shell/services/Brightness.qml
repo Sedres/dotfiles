@@ -8,24 +8,30 @@ import qs.components.widgets
 import qs.services
 
 // Brillo de pantalla (event-driven, sin polling):
-//  - Detecta el device de backlight en /sys/class/backlight (legible sin root).
+//  - Detecta TODOS los devices de backlight en /sys/class/backlight (legibles
+//    sin root). En un portátil hay uno (el panel interno); en un sobremesa con
+//    monitores externos y `ddcci-driver-linux` hay uno por monitor (`ddcci1`,
+//    `ddcci2`…). Se tratan como UN solo control: el slider y las teclas mueven
+//    todos a la vez (ver `devices` y `writeLevel`). El PRIMERO es la referencia
+//    de lectura, de él sale `level`.
 //  - `udevadm monitor --kernel --subsystem=backlight` es un watcher de
 //    eventos nativo del kernel: emite una línea por cada cambio REAL de brillo
-//    (nuestras teclas, brightnessctl, DDC…). Al recibir el evento se lee el
-//    sysfs una sola vez. Cero timers de sondeo, cero CPU en reposo.
+//    (nuestras teclas, brightnessctl, DDC…). Al recibir el evento de CUALQUIERA
+//    de nuestros devices se lee el sysfs una sola vez. Cero timers de sondeo,
+//    cero CPU en reposo.
 //  - Para escribir hace falta permiso: sysfs escribible (grupo `video`) o
-//    brightnessctl instalado.
+//    brightnessctl instalado (que se lo pide a `systemd-logind` por D-Bus).
 Singleton {
   id: brightness
 
   // ── Estado del dispositivo ─────────────────────────────────────────────────
-  property string sysfsDevice: ""
-  property int maxBrightness: 0
+  property var devices: []         // [{ path, name, max }] (referencia = [0])
+  property string sysfsDevice: ""  // referencia (devices[0].path)
+  property int maxBrightness: 0    // referencia (devices[0].max)
   property int level: 0            // 0..100
-  property bool writable: false    // ¿podemos escribir el sysfs?
+  property bool writable: false    // ¿escribible el sysfs de la referencia?
   readonly property string brightnessPath: brightness.sysfsDevice + "/brightness"
 
-  property int _probeIdx: 0
   property bool _initialized: false
 
   // ── Estado del OSD ─────────────────────────────────────────────────────────
@@ -53,10 +59,21 @@ Singleton {
   }
 
   function onUdevEvent(line: string): void {
-    if (line.indexOf("change") < 0) return
-    var dev = brightness.sysfsDevice.split("/").slice(-1)[0]
-    if (dev === "") return
-    if (line.indexOf(dev) < 0) return
+    // Línea: "KERNEL[...] <acción> <devpath> (backlight)".
+    var parts = line.split(" ")
+    var action = parts.length >= 2 ? parts[1] : ""
+    // add/remove de un backlight => aparece o desaparece un device. Importa en
+    // sobremesa: `ddcci_backlight` crea los /sys/class/backlight/ddcciN unos
+    // segundos DESPUÉS de arrancar, y al desconectar un monitor desaparecen.
+    // Se vuelve a sondear la lista entera.
+    if (action === "add" || action === "remove") { brightness.reprobe(); return }
+    if (action !== "change") return
+    // Reacciona a CUALQUIERA de nuestros devices (no solo al de referencia).
+    var hit = false
+    for (var i = 0; i < brightness.devices.length; i++) {
+      if (line.indexOf(brightness.devices[i].name) >= 0) { hit = true; break }
+    }
+    if (!hit) return
     brightness.doRead()   // una lectura puntual por evento real
   }
 
@@ -74,14 +91,19 @@ Singleton {
     }
   }
 
-  // ── Probe: primer device de backlight legible ──────────────────────────────
+  // ── Probe: TODOS los devices de backlight legibles ─────────────────────────
+  // Una línea por dispositivo: "<ruta> <max_brightness>". El PRIMERO es la
+  // referencia (de él se lee `level`); la escritura va a todos (writeLevel).
   Process {
     id: probeProcess
     command: ["sh", "-c",
-      "d=/sys/class/backlight; for f in \"$d\"/*/brightness; do test -r \"$f\" && { echo \"${f%/brightness}\"; cat \"${f%/brightness}/max_brightness\"; break; }; done"]
+      "d=/sys/class/backlight; for f in \"$d\"/*/brightness; do " +
+      "test -r \"$f\" || continue; p=\"${f%/brightness}\"; " +
+      "echo \"$p $(cat \"$p/max_brightness\" 2>/dev/null)\"; done"]
     stdout: SplitParser {
-      onRead: (data) => brightness.onProbeData(data)
+      onRead: (data) => brightness.onProbeLine(data)
     }
+    onExited: (code, status) => brightness.onProbeDone()
   }
 
   Process {
@@ -92,21 +114,35 @@ Singleton {
     }
   }
 
-  function onProbeData(data: string): void {
+  function onProbeLine(data: string): void {
     var line = data.trim()
     if (line === "") return
-    if (brightness._probeIdx === 0) brightness.sysfsDevice = line
-    else brightness.maxBrightness = parseInt(line, 10) || 0
-    brightness._probeIdx += 1
-    if (brightness._probeIdx >= 2) brightness.onDeviceReady()
+    var parts = line.split(" ")
+    if (parts.length < 2) return
+    var mx = parseInt(parts[1], 10) || 0
+    if (mx <= 0) return
+    var list = brightness.devices.slice()
+    list.push({ path: parts[0], name: parts[0].split("/").slice(-1)[0], max: mx })
+    brightness.devices = list
   }
 
-  function onDeviceReady(): void {
-    if (brightness.maxBrightness <= 0) return
+  function onProbeDone(): void {
+    if (brightness.devices.length === 0) return
+    var ref = brightness.devices[0]
+    brightness.sysfsDevice = ref.path
+    brightness.maxBrightness = ref.max
     // ¿El sysfs es escribible por este usuario? (grupo video)
-    writableProcess.command = ["sh", "-c", "test -w '" + brightness.brightnessPath + "' && echo yes"]
+    brightness.writable = false
+    writableProcess.command = ["sh", "-c", "test -w '" + ref.path + "/brightness' && echo yes"]
     if (!writableProcess.running) writableProcess.running = true
     brightness.doRead()
+  }
+
+  // Vuelve a sondear la lista de backlight (device aparecido o desaparecido,
+  // p. ej. los ddcciN de un sobremesa). Deja la lista limpia y relanza el probe.
+  function reprobe(): void {
+    brightness.devices = []
+    if (!probeProcess.running) probeProcess.running = true
   }
 
   function doRead(): void {
@@ -171,22 +207,30 @@ Singleton {
     brightness.showOsd()
   }
 
-  // Devuelve true si el valor se ha escrito en el dispositivo, false si no se
-  // pudo (aún sin detectar, o `maxBrightness` desconocido). Quien llama usa el
-  // retorno para no mover `level` si no hubo escritura real.
+  // Devuelve true si el valor se ha escrito en el/los dispositivo(s), false si
+  // no se pudo (aún sin detectar, o sin `devices`). Quien llama usa el retorno
+  // para no mover `level` si no hubo escritura real.
   function writeLevel(targetPct: int): bool {
-    if (brightness.maxBrightness <= 0) return false
+    if (brightness.devices.length === 0) return false
     // Nunca por debajo del mínimo (evita apagar la pantalla con brillo 0) y
     // siempre en pasos de 10.
     var clamped = brightness.clampStep(targetPct)
-    var value = Math.round(clamped / 100 * brightness.maxBrightness)
-    if (brightness.writable) {
-      // Escritura directa en sysfs (permiso de grupo video)
-      Quickshell.execDetached(["sh", "-c",
-        "echo '" + value + "' > '" + brightness.brightnessPath + "'"])
-    } else {
-      // Fallback a brightnessctl (si está instalado)
-      Quickshell.execDetached(["brightnessctl", "set", String(value)])
+    // Se escribe en TODOS los dispositivos a la vez (un solo control): en un
+    // portátil es uno; en un sobremesa con ddcci, los monitores externos. Cada
+    // uno tiene su propio máximo, así que el valor se escala por dispositivo.
+    for (var i = 0; i < brightness.devices.length; i++) {
+      var dev = brightness.devices[i]
+      var value = Math.round(clamped / 100 * dev.max)
+      if (brightness.writable) {
+        // Escritura directa en sysfs (permiso de grupo video)
+        Quickshell.execDetached(["sh", "-c",
+          "echo '" + value + "' > '" + dev.path + "/brightness'"])
+      } else {
+        // Fallback a brightnessctl, POR DISPOSITIVO (`-d` explícito): sin él
+        // elegiría su device por defecto, que con varios podría no ser el
+        // nuestro. brightnessctl lo resuelve él solo (logind, SetBrightness).
+        Quickshell.execDetached(["brightnessctl", "-d", dev.name, "set", String(value)])
+      }
     }
     return true
   }
