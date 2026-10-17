@@ -1,0 +1,6 @@
+[Unit]
+Description=Regenera el tema de arranque con fondo y acento de la shell
+
+[Service]
+Type=oneshot
+ExecStart=/home/sedres/.config/proyectos/plymouth-shell/boot-sync.sh --auto

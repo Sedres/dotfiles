@@ -1,0 +1,28 @@
+[
+  {
+    "id": 1790392888456,
+    "title": "Prueba",
+    "date": "2026-09-26",
+    "start": "05:30",
+    "end": "06:30",
+    "allday": false,
+    "location": "",
+    "notes": "",
+    "color": "",
+    "created": "2026-09-26 05:54",
+    "updated": "2026-09-26 05:54"
+  },
+  {
+    "id": 1791688995488,
+    "title": "Ir a ver a la reina👑💙",
+    "date": "2026-10-20",
+    "start": "",
+    "end": "",
+    "allday": true,
+    "location": "Barakaldo",
+    "notes": "El mejor dia",
+    "color": "",
+    "created": "2026-10-11 05:23",
+    "updated": "2026-10-11 06:09"
+  }
+]

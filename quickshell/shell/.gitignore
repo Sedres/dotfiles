@@ -1,0 +1,26 @@
+# Ajustes de ESTA máquina.
+#
+# `Settings.save()` reescribe el fichero entero con los ~55 valores cada vez que
+# cambia cualquiera, así que versionarlo garantiza conflicto en cuanto dos
+# máquinas tocan la misma opción (y no sirve de nada: cada equipo quiere SUS
+# medidas, su terminal y su fondo). La shell NO lo necesita para arrancar: si no
+# está, `Settings._applyLoaded` cae en los `default*` de services/Settings.qml y
+# marca `loaded` igual. Se crea solo en el primer cambio.
+#
+# Para arrancar de unos valores concretos:
+#   cp config/settings.example.json config/settings.json
+config/settings.json
+
+# Binario compilado del filtro nocturno.
+# No se versiona: se regenera con `make -C scripts` (ver README, "Compilar").
+scripts/bluenight
+
+# Caché de bytecode de Python. Sin esto, el `git add -A` de guardar.sh cuelga en
+# el repo dos .pyc atados a la versión local de CPython.
+__pycache__/
+*.pyc
+
+# Copias de seguridad y archivos temporales
+*.bak
+*.tmp
+*~

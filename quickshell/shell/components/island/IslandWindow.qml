@@ -1,0 +1,1215 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+
+import qs.components.island
+import qs.services
+
+// Ventana del island por pantalla.
+//  - La banda reserva el espacio del pill en el compositor (exclusiveZone):
+//    las ventanas no se superponen con él.
+//  - Con la AUTO-OCULTACIÓN (`Settings.islandAutoHide`) la banda NO se
+//    reserva: el pill se esconde hacia arriba y vuelve al pasar el ratón por su
+//    franja. Como el hueco queda libre, las ventanas usan todo el alto y el
+//    pill, al salir, se superpone a lo que haya debajo.
+//  - La ventana es más alta que la banda reservada para que, al expandirse,
+//    el island crezca hacia abajo (estilo macOS) sobre las ventanas.
+//  - Al Lanzar el LAUNCHER se suelta la banda (exclusiveZone 0): el vuelo de
+//    las mitades y el panel ocurren sobre la pantalla completa, con las
+//    ventanas usando todo el alto (más realista); al cerrar se recupera con
+//    un pequeño retardo para no pisar la animación inversa (dropZone abajo).
+//  - El `mask` limita la zona clicable a la silueta del island: el resto de la
+//    ventana (transparente) deja pasar los clics a las ventanas de debajo.
+Scope {
+  id: root
+
+  Variants {
+    model: Quickshell.screens
+
+    PanelWindow {
+      id: window
+      required property var modelData
+      screen: modelData
+
+      color: "transparent"
+
+      anchors {
+        top: true
+        left: true
+        right: true
+      }
+
+      // La ventana cubre la pantalla completa: el island vive arriba (pill,
+      // OSD, menús, selector de fondos) y el lanzador baja al centro inferior.
+      // El resto de la zona es transparente y, gracias al `mask`, solo la
+      // silueta del island recibe clics (ver abajo).
+      implicitHeight: modelData.height
+
+      // Banda reservada: solo el estado colapsado (pill, "su hueco"). El
+      // rebasar de la ventana por debajo es overlay momentáneo: el island
+      // expandido sale por encima de las ventanas, sin empujarlas.
+      //
+      // AL ABRIR EL LAUNCHER se suelta la banda (zone→0): el island vuela
+      // al borde inferior y el panel crece sobre la pantalla completa, con
+      // las ventanas usando todo el alto (más realista). Como niri reordena
+      // al instante cada cambio de exclusiveZone, `zone` se ANIMA por pasos
+      // pequeños (openZone/closeZone): las ventanas se estiran/encogen con
+      // easing en vez de a saltos. Al cerrar, un pequeño retardo y una
+      // animación más lenta hacen que el encogido acompañe al pill de vuelta.
+      //
+      // La banda se suelta también con `occluded` (más abajo), por el mismo
+      // motivo: una ventana a pantalla completa no respeta la zona, pero al
+      // salir de ella las ventanas de abajo tienen que recuperar su sitio.
+      readonly property int pillZone: Settings.islandAutoHide
+        ? 0
+        : (Settings.islandShape === "notch"
+          // El notch toca el borde: no hay margen superior que sumar.
+          ? Settings.islandCollapsedHeight + Settings.islandBottomMargin
+          : Settings.islandTopMargin + Settings.islandCollapsedHeight + Settings.islandBottomMargin)
+      property int zone: pillZone
+      exclusionMode: ExclusionMode.Normal
+      exclusiveZone: window.zone
+      NumberAnimation {
+        id: zoneAnim
+        target: window
+        property: "zone"
+        easing.type: Easing.OutCubic
+      }
+      Connections {
+        target: Launcher
+        function onMenuActiveChanged(): void {
+          if (Launcher.menuActive || window.occluded) {
+            restoreZone.stop()
+            window.openZone()
+          } else {
+            restoreZone.restart()
+          }
+        }
+      }
+      // La banda reservada también se suelta al ocultarse. Una ventana a
+      // pantalla completa no la respeta, pero al salir de ella las ventanas
+      // de abajo tienen que recuperar su sitio YA, sin esperar a que la
+      // shell termine de entrar (si no, se ve cómo se encogen con la shell
+      // todavía en el aire).
+      onOccludedChanged: {
+        if (window.occluded) {
+          restoreZone.stop()
+          window.openZone()
+        } else {
+          window.closeZone()
+        }
+      }
+      // La banda depende también de la auto-ocultación (`pillZone` es 0 con el
+      // ajuste puesto): al encenderla o apagarla hay que re-aplicarla. `zone`
+      // deja de ser un binding en cuanto lo anima `zoneAnim`, así que no se
+      // entera solo del cambio.
+      onPillZoneChanged: {
+        if (Launcher.menuActive || window.occluded) window.openZone()
+        else window.closeZone()
+      }
+      // Soltar la banda: rápido (260 ms), sincronizado con el vuelo del
+      // island hacia el borde inferior.
+      function openZone(): void {
+        zoneAnim.stop()
+        zoneAnim.duration = 260
+        zoneAnim.from = window.zone
+        zoneAnim.to = 0
+        zoneAnim.start()
+      }
+      Timer {
+        id: restoreZone
+        interval: 200   // deja que el panel empiece a recogerse
+        onTriggered: window.closeZone()
+      }
+      // Recuperarla más lento (340 ms): el encogido de las ventanas acompaña
+      // al pill subiendo de vuelta. Si se reabre a mitad, openZone() corta
+      // la animación y parte del valor actual (suave en ambos sentidos).
+      function closeZone(): void {
+        zoneAnim.stop()
+        zoneAnim.duration = 340
+        zoneAnim.from = window.zone
+        zoneAnim.to = window.pillZone
+        zoneAnim.start()
+      }
+
+      // ── Pantalla completa: niri corta la capa de golpe ──────────────────
+      // Cuando una ventana entra a pantalla completa, niri DESMONTA la capa
+      // del island en el mismo fotograma: no avisa y no hay ningún "va a
+      // pasar" al que uno pueda agarrarse. Verificado con capturas: al entrar,
+      // el fotograma siguiente al cambio ya es idéntico byte a byte a la
+      // pantalla completa sin shell, por muy larga que se haga la animación
+      // de salida.
+      //
+      // O sea: la SALIDA (deslizarse hacia arriba) no se puede ver nunca
+      // mientras el motivo sea la pantalla completa, porque no es la shell
+      // la que se retira, es el compositor. La ENTRADA sí se ve, y es la que
+      // se ha animado: al salir de pantalla completa la shell baja desde
+      // arriba en vez de aparecer de golpe en su sitio.
+      //
+      // Auto-ocultarse por su cuenta (lo que hace falta para que se viera
+      // también la subida) es otro invento: niri la taparía igual. Si algún
+      // día se quiere, tiene que ser por un motivo que niri NO sepa (por
+      // ejemplo un auto-ocultado por inactividad), no por pantalla completa.
+      //
+      // No se oculta con el lanzador abierto (es una pantalla completa de la
+      // shell: el usuario está interactuando, y el island está en el borde
+      // INFERIOR, así que subirlo hacia arriba sería un viaje absurdo), ni
+      // en modo captura (el selector vive en esta misma capa).
+      readonly property bool occluded: Fullscreen.covers(modelData.name)
+        && !island.launcher
+        && !Screenshot.menuOpen
+        && !Screenshot.selecting
+        && !Screenshot.picking
+
+      // La burbuja de estado (wi‑fi + batería) y la burbuja de medios
+      // (música/vídeo) se ocultan SOLO con el lanzador de aplicaciones
+      // (que traslada el island al borde inferior y no deja sitio útil
+      // arriba). En todos los demás estados del island (OSD, banner de
+      // notificación, vista hoy, menús, selector de fondos…) se quedan
+      // ahí, deslizándose junto al pill mientras crece: el x de cada
+      // burbuja ancla su borde al del island (derecha con +8, izquierda
+      // con −8) y lo sigue en vivo, sin saltar a ninguna esquina.
+      // La fila es de dos: estado a la derecha y medios a la izquierda del
+      // pill, cada una anclando su borde al island. El indicador de espacios
+      // ya no es una burbuja: vive dentro del propio pill como un aviso
+      // transitorio al cambiar de workspace (ver Island.qml). El grabador y el
+      // temporizador tampoco aportan burbuja (su cuenta es una cara del pill),
+      // así que no hay más que recolocar cuando una nace o muere.
+      readonly property bool bubbleVisible: !island.launcher
+
+      // Visibilidad de cada burbuja según SU ajuste (Settings.island*Bubbles):
+      //   "auto"   la de estado, con red o batería; la de medios, con reproductor
+      //   "always" siempre
+      //   "hover"  solo con el ratón sobre el pill o sobre la propia burbuja
+      // El panel abierto manda por encima del modo —`bubble.expanded` va en el
+      // `visible` de abajo—: si la burbuja está desplegada se queda aunque el
+      // ratón se haya ido, que si no el panel se cerraría solo al ir a pulsarlo.
+      //
+      // En "hover" el pulso CRUDO no basta, y es el detalle que hacía el amago
+      // de recogerse: entre el pill y la burbuja ya desplegada quedan ~8 px de
+      // aire que no cubre ni la máscara de entrada del pill ni la de la burbuja
+      // (ver `mask`), así que al ir hacia ella —que es justo lo que se hace
+      // para pulsarla— el pulso cae a falso durante un fotograma y `reveal`
+      // arranca hacia 0 antes de volver a 1: se ve un tirón aunque no llegue a
+      // cerrarse. Por eso el "sí" del hover se RETIENE (`*Latch`) unos ms tras
+      // perderlo: la franja de 8 px se cruza sin que `reveal` se entere, y solo
+      // se recoge de verdad cuando el puntero abandona del todo. La retención
+      // nace en falso y solo la enciende el hover real (nunca un modo distinto).
+      readonly property bool statusHovered: island.pointerOver || bubble.hovered
+      readonly property bool mediaHovered: island.pointerOver || mediaBubble.hovered
+      property bool statusLatch: false
+      property bool mediaLatch: false
+      Timer {
+        id: statusLeave
+        // Lo justo para cruzar 8 px de aire a velocidad normal; más largo se
+        // notaría como pereza al retirar el ratón de verdad.
+        interval: 300
+        onTriggered: window.statusLatch = false
+      }
+      Timer {
+        id: mediaLeave
+        interval: 300
+        onTriggered: window.mediaLatch = false
+      }
+      onStatusHoveredChanged: {
+        if (statusHovered) { statusLeave.stop(); window.statusLatch = true }
+        else statusLeave.restart()
+      }
+      onMediaHoveredChanged: {
+        if (mediaHovered) { mediaLeave.stop(); window.mediaLatch = true }
+        else mediaLeave.restart()
+      }
+      readonly property bool statusShown: {
+        if (Settings.islandStatusBubbles === "always") return true
+        if (Settings.islandStatusBubbles === "hover") return statusHovered || statusLatch
+        return Battery.present || Network.networkActive
+      }
+      readonly property bool mediaShown: {
+        if (Settings.islandMediaBubbles === "always") return true
+        if (Settings.islandMediaBubbles === "hover") return mediaHovered || mediaLatch
+        return Media.available
+      }
+
+      // Solo el island (y la burbuja cuando es visible) reciben clics; la franja
+      // transparente alrededor deja pasar los eventos a las ventanas de debajo.
+      // Cuando la burbuja se oculta (morph del island) el hijo replica el pill
+      // (unión idéntica) y no queda ninguna zona invisible capturando clics.
+      // La burbuja expandida (panel de ajustes / reproductor) es su propia
+      // silueta clicable.
+      //
+      // MODO CAPTURA: la región de entrada se extiende a TODA la ventana. Esta
+      // ventana ya cubre la pantalla completa (incluida la franja del pill), así
+      // que con la máscara completa el arrastre de la selección funciona sobre
+      // cualquier punto. Fuera del modo vuelve a la silueta normal (item: island
+      // = no-op). No se toca la zona exclusiva (las apps no se mueven: WYSIWYG
+      // exacto entre lo que ves al seleccionar y la imagen capturada).
+      //
+      // MODO PICKING (ventana con clic): el PICKER es de la shell (sin el grab
+      // de niri): necesita el mousemove sobre TODA la pantalla para destacar la
+      // ventana bajo el cursor, así que también extiende la máscara. Un clic
+      // sobre una ventana la captura (screenshot-window-id.sh); sobre el fondo,
+      // cancela. La geometría de las ventanas la da `niri msg --json windows`.
+      //
+      // OJO — aquí NO se toca la máscara al ocultarse por pantalla completa
+      // (`occluded`), y es deliberado. Se probó vaciarla (todas las regiones
+      // cayendo en un Item 0×0) y rompía los clics para siempre: la región se
+      // vaciaba bien al ocultarse, pero al volver a pantalla completa el
+      // `item` de las seis regiones tenía que volver a `island`, y Quickshell
+      // no se lo vuelve a notificar a niri — la doc de `Region` lo dice sin
+      // rodeos, «in some cases the region does not update automatically». La
+      // capa se quedaba con la región de entrada VACÍA y la shell, ya
+      // visible y en su sitio, no aceptaba ni un clic hasta el siguiente
+      // cambio de geometría (que hacía la animación siguiente del island:
+      // abrir el panel, etc.).
+      //
+      // Y no hace falta vaciarla: con una ventana a pantalla completa niri
+      // DESMONTA la capa en el mismo fotograma (ver `occluded`), así que
+      // mientras está oculta no hay superficie que pueda robar ningún clic.
+      // Al volver, la máscara sigue apuntando a la silueta correcta y los
+      // clics funcionan desde el primer fotograma.
+      mask: Region {
+        item: island
+        // La franja de la auto-ocultación entra SIEMPRE en la máscara: con el
+        // pill escondido es la única que recibe el ratón, y apagada es un pelo
+        // por encima del pill, dentro de la banda reservada (no hay ventana
+        // detrás a la que robar el clic). Su `item` no se alterna (ver abajo).
+        Region {
+          // OJO — el `item` es FIJO (`hotZone`), nunca se alterna según el
+          // ajuste. Alternarlo lo rompía: al cambiar la referencia, Quickshell
+          // no re-notifica la región a niri y la máscara se quedaba VACÍA —ni
+          // un clic— hasta el siguiente cambio de geometría (abrir el
+          // lanzador, p. ej.). Justo el mal que avisa el bloque de arriba.
+          // Con el `item` fijo, apagar el ajuste no toca ninguna referencia y
+          // la franja (invisible) sobra dentro de la banda reservada.
+          item: hotZone
+        }
+        Region {
+          item: bubble.visible ? bubble : island
+        }
+        Region {
+          item: mediaBubble.visible ? mediaBubble : island
+        }
+        Region {
+          item: (Screenshot.menuOpen || Screenshot.selecting || Screenshot.picking) ? captureArea : island
+        }
+      }
+
+      // Área fantasma "de entrada en modo captura": toda la ventana; solo la
+      // usa la mask de arriba como referencia (transparente, sin visual).
+      Rectangle {
+        id: captureArea
+        anchors.fill: parent
+        color: "transparent"
+      }
+
+      // Capa explícita Top (default de Quickshell, aquí documentado): los overlays
+      // de captura y los catchers viven en WlrLayer.Overlay, por encima.
+      WlrLayershell.layer: WlrLayer.Top
+
+      // Foco de teclado SOLO mientras el selector de fondos, el lanzador de
+      // aplicaciones, el panel de ajustes o el MODO CAPTURA estén activos:
+      // keyboardFocus = Exclusive concede el teclado en cuanto se abren (niri
+      // prioriza las capas exclusive automáticamente, sin necesidad de clic);
+      // cerrados = None lo devuelve al resto de ventanas. No se usa
+      // `focusable` porque ese solo llega a OnDemand (el teclado se daría con
+      // el primer clic dentro del panel).
+      WlrLayershell.keyboardFocus: Power.menuActive || Wallpapers.menuActive || Launcher.menuActive || Clipboard.menuActive || Emoji.menuActive || Calculator.menuActive || Panel.expanded || Today.active || Media.expanded || Chrono.configOpen || Chrono.expanded || Record.menuOpen || Record.expanded || Screenshot.menuOpen || Screenshot.selecting || Screenshot.picking ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+      // ── Auto-ocultar la píldora ──────────────────────────────────────────
+      // Con `islandAutoHide` puesta, el pill se esconde hacia arriba y vuelve
+      // al acercar el ratón a su franja (`hotZone`). La franja es lo único que
+      // sigue escuchando cuando está escondido —y por eso entra en la
+      // `mask`—: va del borde de arriba a unos píxeles DENTRO del pill, para
+      // que el paso de la franja al pill ya desplegado no tenga hueco muerto
+      // (el mismo mal de los 8 px de las burbujas, ver `statusHovered`).
+      //
+      // El pill NO se esconde mientras está «en uso» (`pillBusy`): una
+      // superficie abierta, el OSD, el banner o la captura mandan sobre el
+      // ajuste. Si no, se escondería con el panel abierto y no se podría ni
+      // pulsar. Las burbujas también cuentan (con su retención), que son el
+      // camino natural hacia ellas mientras el pill está a la vista.
+      //
+      // OJO — `Surfaces.active` cae al INSTANTE al llamar a `close()`, pero el
+      // morph de vuelta tarda (el lanzador vuela ~1,1 s). Si solo se mirara la
+      // superficie abierta, la pill empezaría a esconderse nada más cerrar y se
+      // llevaría por delante media animación (las mitades subían y se perdían
+      // por arriba sin llegar a reunirse). Por eso hay dos condiciones más:
+      readonly property bool pillBusy: Surfaces.active !== "" || island.osd
+      //  - `islandAtRest` mira la GEOMETRÍA: mientras la pill tenga forma de
+      //    superficie, o le queden mitades o panel por recoger, no se esconde.
+      //    Así no hay que adivinar cuánto dura cada morph. El lanzador es justo
+      //    el caso que lo necesita: sus mitades siguen volando cuando el island
+      //    ya vuelve a medir 150×36.
+      readonly property bool islandAtRest: !island.panelOpen && !island.descend
+        && island.splitOffset < 0.01 && island.splitOpacity < 0.01
+        && Math.abs(island.width - Settings.islandCollapsedWidth) < 0.5
+        && Math.abs(island.height - Settings.islandCollapsedHeight) < 0.5
+      //    `pillHold` cubre lo que la geometría NO ve: la contracción de una
+      //    BURBUJA (panel de ajustes / medios), que vive fuera del island. Un
+      //    margen corto desde que se cierra la superficie basta.
+      property bool pillHold: false
+      onPillBusyChanged: {
+        if (pillBusy) {
+          holdTimer.stop()
+          pillHold = true
+        } else {
+          holdTimer.restart()
+        }
+      }
+      Timer {
+        id: holdTimer
+        // Margen tras el cierre: cubre la contracción de la burbuja (~340 ms).
+        interval: 460
+        onTriggered: window.pillHold = false
+      }
+      readonly property bool autoHideShown: !Settings.islandAutoHide
+        || pillBusy
+        || !window.islandAtRest
+        || pillHold
+        || hotHover.hovered
+        || statusHovered || statusLatch
+        || mediaHovered || mediaLatch
+      // Lo que sube la capa para que el pill salga ENTERO por arriba (alto del
+      // pill + su margen + un pelo de aire). En notch la píldora ya toca el
+      // borde, así que solo hay que subir su alto.
+      readonly property real autoHideSpan:
+        (Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin)
+        + Settings.islandCollapsedHeight + 2
+
+      // Franja que revela el pill. No cuelga de `shellLayer`: tiene que
+      // quedarse arriba, quieta, a esperar el ratón mientras la capa se esconde.
+      Rectangle {
+        id: hotZone
+        x: island.x
+        width: island.width
+        y: 0
+        // Hasta unos píxeles DENTRO del pill: solapa su borde superior y así no
+        // queda franja muerta entre lo que revela y la propia píldora. En notch
+        // la píldora ya está pegada al borde, así que la franja es solo el
+        // solape (no hay margen que sumar).
+        height: (Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin) + 4
+        color: "transparent"
+        visible: Settings.islandAutoHide
+        HoverHandler { id: hotHover }
+      }
+
+      // ── CAPA DE LA SHELL (lo que se desliza al ocultarse) ───────────────
+      // Agrupa el island y sus DOS burbujas satélite (estado y medios)
+      // para poder mover la CAPA ENTERA de una sola vez
+      // cuando una ventana se pone a pantalla completa (ver `occluded`):
+      // entra desde arriba al salir de ella. Un contenedor en vez de animar
+      // cuatro `y` sueltos porque las burbujas se anclan al island (su `x` va
+      // en función de `island.x`/`island.width`) y su `y` lo sigue: si cada
+      // una se desplazara por su cuenta habría que duplicar la lógica en las
+      // cuatro y se desincronizarían al cambiar el alto del island.
+      Item {
+        id: shellLayer
+        width: window.width
+        height: window.height
+
+        // Cuánto sube y cuánto se apaga. Se animan con NumberAnimation
+        // explícitos (no con `Behavior`) porque salida y entrada NO
+        // quieren el mismo easing: al esconderse conviene acelerar (se
+        // va deprisa, se nota que se marcha) y al llegar, frenar (aterriza
+        // en su sitio en vez de estrellarse).
+        property real shift: 0
+        property real fade: 1
+
+        // Desplazamiento de la AUTO-OCULTACIÓN (0 = a la vista, −span =
+        // escondido). Va SUMADO a `y` y aparte de `shift` para no pelearse con
+        // las animaciones del ocultado por pantalla completa, que escriben
+        // `shift`: cada uno tiene su propiedad y su animación.
+        property real autoOffset: window.autoHideShown ? 0 : -window.autoHideSpan
+        Behavior on autoOffset {
+          NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
+        }
+
+        // `autoOffset` se anima SIEMPRE (Behavior), también al abrir una
+        // superficie con la pill escondida: esta entra deslizándose y el morph
+        // espera a que termine (la puerta `root.door` de Island.qml, que llevan
+        // TODOS los estados de superficie/OSD/banner). Antes se saltaba el
+        // offset de golpe para que el morph no pisara el revelado, pero eso
+        // dejaba el «aparece» sin verse. Ahora la pill emerge entera y luego
+        // ocurre la transformación.
+        y: shift + autoOffset
+
+        opacity: fade
+
+        // 72 px es lo justo para que el pill (que vive en
+        // `islandTopMargin`) desaparezca del todo con margen; con el
+        // panel abierto o un menú, el resto se lo lleva el fundido.
+        //
+        // La ENTRADA es la que se ve de verdad (300 ms, sale acelerando
+        // hacia su sitio desde arriba y frena). La salida está aquí
+        // porque es el estado al que hay que volver, no porque se vea:
+        // ver `occluded` para por qué niri la imposibilita.
+        readonly property real hideShift: -((Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin) + 72)
+
+        NumberAnimation {
+          id: shiftOut
+          target: shellLayer
+          property: "shift"
+          to: shellLayer.hideShift
+          duration: 250
+          easing.type: Easing.InCubic
+        }
+        NumberAnimation {
+          id: shiftIn
+          target: shellLayer
+          property: "shift"
+          to: 0
+          duration: 300
+          easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+          id: fadeOut
+          target: shellLayer
+          property: "fade"
+          to: 0
+          duration: 250
+          easing.type: Easing.InQuad
+        }
+        NumberAnimation {
+          id: fadeIn
+          target: shellLayer
+          property: "fade"
+          to: 1
+          duration: 260
+          easing.type: Easing.OutCubic
+        }
+
+        // Cortar la animación contraria en cada cambio es lo que deja
+        // limpio el caso de alternar rápido (entrar y salir de pantalla
+        // completa dos veces seguidas): sin el `stop()` la animación
+        // vieja seguiría escribiendo `shift`/`fade` y la nueva pelearía
+        // con ella.
+        //
+        // OJO: `hide()` casi nunca llega a verse (ver `occluded`: niri
+        // desmonta la capa antes). Se queda igualmente porque es el
+        // estado correcto al que hay que volver, y porque en el arranque
+        // con fullscreen puesto el `Component.onCompleted` de abajo lo
+        // aplica sin animar.
+        function hide(): void {
+          shiftIn.stop()
+          fadeIn.stop()
+          shiftOut.start()
+          fadeOut.start()
+        }
+        function show(): void {
+          shiftOut.stop()
+          fadeOut.stop()
+          shiftIn.start()
+          fadeIn.start()
+        }
+
+        // `occluded` vive en la VENTANA, no en shellLayer, así que el
+        // aviso de cambio llega por Connections. Un onOccludedChanged
+        // aquí sería "Cannot assign to non-existent property": shellLayer
+        // no tiene esa propiedad, y el error tumbaba la config entera.
+        //
+        // La animación de SALIDA dura exactamente 250 ms (igual que
+        // window-open en niri) para que termine justo cuando la ventana
+        // acaba de expandirse. Sin sincronizar, la shell desaparecía al
+        // instante y quedaba un hueco mientras la ventana seguía creciendo.
+        Connections {
+          target: window
+          function onOccludedChanged(): void {
+            window.occluded ? shellLayer.hide() : shellLayer.show()
+          }
+        }
+
+        // Si la shell arranca ya con un fullscreen puesto, este
+        // `onOccludedChanged` no salta (no hubo cambio) y la shell
+        // aparecería un frame en su sitio antes de esconderse. Se arranca
+        // directamente en el estado final: fuera de la pantalla y sin pintar.
+        Component.onCompleted: if (window.occluded) {
+          shellLayer.shift = shellLayer.hideShift
+          shellLayer.fade = 0
+        }
+
+        // ── Island (pill / OSD / selector / lanzador) ─────────────────────
+        Island {
+          id: island
+          // La apertura del lanzador usa este offset de puerta (ver Island.qml).
+          autoHideOffset: shellLayer.autoOffset
+          // El aviso de espacios filtra por output: cada pantalla enseña los
+          // suyos (ver Workspaces.forOutput).
+          outputName: modelData.name
+          // `islandPositionX` es una CENTENAJE de lo que sobra, así que con el
+          // panel más ancho que la pantalla (launcher de 760 en un portátil de
+          // 1280) el margen sale negativo y el island se salía por un lado.
+          //
+          // Se acota a la pantalla: primero se desplaza al centro, y si aun así
+          // no cabe (paneles más anchos que la pantalla, que en la práctica no
+          // pasa porque los ajustes por defecto son de portátil), se alinea a la
+          // izquierda. Nunca se recorta el contenido, que es lo que degraded
+          // visible; se recorta la posición.
+          x: Math.max(0, Math.min(
+            Math.round((window.width - width) * (Settings.islandPositionX / 100)),
+            window.width - width))
+          // Pill/OSD/menús arriba: y = margen superior. Lanzador: la animación
+          // activa `island.descend` y la y cae abajo del todo (borde inferior al
+          // margen); durante la expansión la píldora crece hacia arriba porque
+          // la y sigue exactamente a la altura (sin Behavior → `yAnimated=false`),
+          // dejando el borde inferior fijo. El `Math.min` es el mismo tope que en
+          // la `x`, y por el mismo motivo: en un portátil bajo (768 px) un
+          // launcher de 560 deja 208 px de hueco, y sin acotar el borde inferior
+          // se salía de la pantalla. El Behavior solo suaviza el descenso
+          // y la vuelta arriba.
+          //
+          // En NOTCH la píldora está PEGADA al borde superior y no se mueve: ni
+          // el margen cuenta (y = 0) ni el lanzador la baja (se queda arriba y
+          // el panel crece hacia abajo, que es lo que se pidió para esa forma).
+          y: Settings.islandShape === "notch"
+            ? 0
+            : (island.descend ? Math.max(Settings.islandTopMargin, window.height - height - Settings.islandBottomMargin) : Settings.islandTopMargin)
+          Behavior on y {
+            enabled: island.yAnimated
+            NumberAnimation {
+              duration: 240
+              easing.type: Easing.OutCubic
+            }
+          }
+        }
+
+        // ── Burbuja de estado satélite (estilo "status circle" del Duo) ────
+        // Círculo compacto a la derecha del pill: la batería es un anillo
+        // completo alrededor del icono de red central. Al hacer clic se
+        // transforma EN SITU en el panel de ajustes rápidos (morph como el pill
+        // central): botones redondos que alternan con clic izquierdo y abren sus
+        // ajustes con clic derecho. Se oculta cuando el island deja el estado
+        // pill (cualquier morph); al volver se muestra ya recogida.
+        StatusBubble {
+          id: bubble
+          // Posición de reposo: a la derecha del pill; si el panel expandido no
+          // cabe se desplaza a la izquierda manteniendo 8px de margen a cada lado.
+          readonly property real endX: Math.min(island.x + island.width + 8, Math.max(Settings.islandTopMargin, window.width - bubble.width - 8))
+          // Posición de nacimiento: medio solapada con el borde derecho del
+          // pill, que es de donde sale al aparecer.
+          readonly property real startX: island.x + island.width - 18
+          // 0 = recogida dentro del pill, 1 = desplegada fuera. Al aparecer
+          // (sobre todo en el modo "Con el ratón") recorre startX→endX mientras
+          // se funde y crece: se ve salir del propio pill.
+          property real reveal: (window.bubbleVisible && (bubble.expanded || window.statusShown)) ? 1 : 0
+          Behavior on reveal {
+            NumberAnimation { duration: 340; easing.type: Easing.OutQuint }
+          }
+          x: startX + (endX - startX) * reveal
+          y: island.y
+          visible: reveal > 0.002
+          enabled: window.bubbleVisible
+          opacity: reveal
+          // Crece desde el borde pegado al pill (izquierda): el "pop" va de
+          // dentro hacia fuera.
+          scale: 0.8 + 0.2 * reveal
+          transformOrigin: Item.Left
+        }
+
+        // ── Burbuja de medios (música/vídeo, MPRIS) ─────────────────────────
+        // Espejo izquierdo de la burbuja de estado: miniatura + anillo de
+        // progreso alrededor (como la batería, para el tiempo de la pista). Al
+        // hacer clic se transforma EN SITU en el panel del reproductor (morph
+        // como el pill): portada pixelada de fondo + controles. Solo se muestra
+        // si hay un reproductor MPRIS activo (Media.available), también mientras
+        // esté expandida (para mostrar el aviso "sin reproductor").
+        MediaBubble {
+          id: mediaBubble
+          // Anclada a la IZQUIERDA del pill, con 8 px de separación. La fila es
+          // de dos ahora que el indicador de espacios vive dentro del pill, así
+          // que no hay nada delante a lo que desplazar el borde.
+          //
+          // `x` es una binding pura y NO lleva `Behavior`. Es deliberado: el
+          // destino YA se está moviendo —el ancho de la burbuja se reparte
+          // frame a frame durante los 380 ms de su morph—, así que un
+          // `Behavior` encima no suavizaría nada, solo PERSIGUE: la burbuja
+          // iría unos px por detrás y llegaría al resto de golpe. Sin Behavior,
+          // `x` es función exacta del ancho en cada frame y los bordes se
+          // mantienen separados 8 px en todo momento.
+          // El `Math.max` es el guard de siempre, para que si el island se
+          // acerca al borde la de medios no se salga por el otro lado.
+          readonly property real endX: Math.max(Settings.islandTopMargin, island.x - 8 - mediaBubble.width)
+          readonly property real startX: island.x - 18
+          // 0 = recogida dentro del pill, 1 = desplegada fuera. Ver StatusBubble:
+          // sale deslizándose desde el pill, fundiéndose y creciendo.
+          property real reveal: (window.bubbleVisible && (mediaBubble.expanded || window.mediaShown)) ? 1 : 0
+          Behavior on reveal {
+            NumberAnimation { duration: 340; easing.type: Easing.OutQuint }
+          }
+          // x sigue sin `Behavior`: con `reveal` a 1 es exactamente `endX`, así
+          // que durante el morph el borde sigue al ancho frame a frame.
+          x: startX + (endX - startX) * reveal
+          y: island.y
+          visible: reveal > 0.002
+          enabled: window.bubbleVisible
+          opacity: reveal
+          // Crece desde el borde pegado al pill (derecha).
+          scale: 0.8 + 0.2 * reveal
+          transformOrigin: Item.Right
+        }
+
+        // Ni el grabador ni el temporizador tienen burbuja: la cuenta de los
+        // dos es una CARA del pill central (Island.qml/faceBox, la que cambia
+        // la rueda) y sus dos paneles nacen del pill, así que no hay nada que
+        // colocar en la fila ni que encadenar. La fila, entonces, es de dos:
+        // estado a la derecha y medios a la izquierda. El indicador de espacios
+        // de trabajo —que era la tercera— vive ahora dentro del propio pill
+        // (Island.qml), como un aviso transitorio al cambiar de workspace.
+      }   // fin shellLayer
+
+      // Cuando el island deja el estado pill (morph → OSD/notif/menús/lanzador)
+      // las burbujas se recogen y vuelven a su forma de píldora.
+      onBubbleVisibleChanged: {
+        if (!window.bubbleVisible) {
+          bubble.collapse();
+          mediaBubble.collapse();
+        }
+      }
+
+      // ── MODO CAPTURA (Mod+Shift+S) ──────────────────────────────────────────
+      // VIVE DENTRO de la ventana del island (antiguo ScreenshotOverlay): su
+      // superficie ya cubre la pantalla completa, así que el dim y el arrastre
+      // llegan hasta la franja del pill sin tocar la zona exclusiva (las apps
+      // no se mueven: lo que ves al seleccionar es exactamente lo que grim
+      // captura). La entrada se abre a toda la ventana vía la mask de arriba;
+      // aquí se dibuja el dim, el rectángulo de selección y el menú inferior.
+      // Estilo Win+Shift+S: llega con Rectángulo activo, arrastras, el menú se
+      // oculta al empezar y al soltar se guarda solo (sin el UI de niri).
+
+      // Al abrir el menú, entrega el foco QML a la tarjeta para las teclas.
+      Connections {
+        target: Screenshot
+        function onMenuOpenChanged(): void {
+          if (Screenshot.menuOpen)
+            menu.forceActiveFocus();
+        }
+      }
+
+      // Guard de foco (igual que el launcher/fondos/energía): la
+      // (re)activación de la ventana al conceder el teclado pisa el
+      // `forceActiveFocus` de apertura; mientras el menú esté abierto se
+      // re-afirma en cuanto se pierde.
+      Timer {
+        interval: 60
+        repeat: true
+        running: Screenshot.menuOpen && !Screenshot.selecting
+        onTriggered: {
+          if (Screenshot.menuOpen && !Screenshot.selecting && !menu.activeFocus)
+            menu.forceActiveFocus();
+        }
+      }
+
+      // Oscurecido de la pantalla (toda la ventana, incluida la franja del pill).
+      // En modo picking (ventana con clic) es mucho más suave para que se vean
+      // las ventanas con claridad mientras eliges.
+      Rectangle {
+        anchors.fill: parent
+        color: Qt.rgba(0.03, 0.04, 0.07, 0.45)
+        visible: Screenshot.menuOpen || Screenshot.selecting || Screenshot.picking
+        opacity: (Screenshot.menuOpen || Screenshot.selecting) ? 1 : (Screenshot.picking ? 0.38 : 0)
+        Behavior on opacity {
+          NumberAnimation {
+            duration: 140
+          }
+        }
+      }
+
+      // Selección de rectángulo (modo rect, arrastre con el ratón).
+      Rectangle {
+        visible: Screenshot.selecting
+        x: Screenshot.selRect.x
+        y: Screenshot.selRect.y
+        width: Screenshot.selRect.width
+        height: Screenshot.selRect.height
+        radius: 2
+        color: Qt.alpha(Settings.accent, 0.10)
+        border.color: Settings.accent
+        border.width: 1.5
+      }
+
+      // Etiqueta con el tamaño de la selección, encima del rectángulo.
+      Rectangle {
+        visible: Screenshot.selecting
+        radius: 7
+        color: Qt.rgba(0.03, 0.04, 0.07, 0.85)
+        border.color: Qt.alpha(Settings.foreground, 0.15)
+        border.width: 1
+        width: sizeLabel.implicitWidth + 16
+        height: 20
+        x: Math.max(2, Screenshot.selRect.x + Screenshot.selRect.width - width - 6)
+        y: Math.max(2, Screenshot.selRect.y - height - 6)
+
+        Text {
+          id: sizeLabel
+          anchors.centerIn: parent
+          text: Math.round(Screenshot.selRect.width) + " × " + Math.round(Screenshot.selRect.height)
+          font.pixelSize: 11
+          font.weight: Font.DemiBold
+          color: Settings.foreground
+          textFormat: Text.PlainText
+        }
+      }
+
+      // ── Destaque en vivo de la ventana bajo el cursor (modo picking) ───────
+      Item {
+        id: pickHilite
+        // Solo se dibuja en el output que contiene la ventana bajo el cursor.
+        readonly property bool onThisOutput: x + width > 0 && x < parent.width && y + height > 0 && y < parent.height
+        visible: Screenshot.picking && Screenshot.hoveredWinId >= 0 && pickHilite.onThisOutput
+        x: Screenshot.hoveredWinRect.x - modelData.x
+        y: Screenshot.hoveredWinRect.y - modelData.y
+        width: Screenshot.hoveredWinRect.width
+        height: Screenshot.hoveredWinRect.height
+
+        // Borde accent fino + halo suave exterior (efecto "foco" tipo macOS).
+        Rectangle {
+          anchors.fill: parent
+          radius: 12
+          color: Qt.alpha(Settings.accent, 0.05)
+          border.color: Settings.accent
+          border.width: 2.5
+        }
+        // Halo suave EXTERIOR (rect ligeramente mayor que la ventana;
+        // z:-1 para que quede bajo el borde accent nítido).
+        Rectangle {
+          x: -6
+          y: -6
+          width: parent.width + 12
+          height: parent.height + 12
+          radius: 18
+          color: "transparent"
+          border.color: Qt.alpha(Settings.accent, 0.30)
+          border.width: 6
+          opacity: 0.7
+          z: -1
+        }
+
+        // Chip con el título de la ventana (arriba, o dentro si no cabe).
+        Item {
+          id: chip
+          anchors.horizontalCenter: parent.horizontalCenter
+          y: pickHilite.y > 36 ? -height - 6 : 6
+          width: Math.max(60, Math.min(pickHilite.width - 24, 320))
+          height: 24
+          visible: titleChip.text !== ""
+          Rectangle {
+            anchors.fill: parent
+            radius: 12
+            color: Qt.rgba(0.03, 0.04, 0.07, 0.92)
+            border.color: Qt.alpha(Settings.accent, 0.6)
+            border.width: 1
+          }
+          Text {
+            id: titleChip
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            verticalAlignment: Text.AlignVCenter
+            text: Screenshot.hoveredTitle
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+            color: Settings.foreground
+            elide: Text.ElideRight
+            maximumLineCount: 1
+          }
+        }
+
+        // Pista inferior: cómo capturar / cancelar. Debajo de la ventana
+        // si cabe en el output; si no (ventanas casi a pantalla completa),
+        // pegada por dentro del borde inferior para no quedar recortada.
+        Rectangle {
+          anchors.horizontalCenter: parent.horizontalCenter
+          y: (pickHilite.y + pickHilite.height + 26 <= modelData.height) ? pickHilite.height + 6 : pickHilite.height - 26
+          width: hintTxt.implicitWidth + 14
+          height: 20
+          radius: 10
+          color: Qt.rgba(0.03, 0.04, 0.07, 0.92)
+          border.color: Qt.alpha(Settings.foreground, 0.15)
+          border.width: 1
+          Text {
+            id: hintTxt
+            anchors.centerIn: parent
+            // En modo grabador la acción no es capturar sino grabar, y
+            // la diferencia se dice con una palabra: es la misma
+            // mecánica pero el usuario acaba de salir de un panel que
+            // pone "Elegir", no de uno que pone "Captura".
+            text: Screenshot.target === "rec" ? "Clic para grabar · Esc cancela"
+              : "Clic para capturar · Esc cancela"
+            font.pixelSize: 10
+            color: Qt.alpha(Settings.foreground, 0.85)
+          }
+        }
+      }
+
+      // Pista SOLO del grabador en modo rectángulo. En captura normal la
+      // tarjeta inferior ya dice qué hace cada botón, así que no hace
+      // falta una pista; aquí la tarjeta está oculta (el modo ya venía
+      // elegido del panel del grabador) y sin esto el overlay sería un dim
+      // con una cruz y ninguna explicación de qué va a pasar al soltar.
+      // Se dibuja mientras se espera, no durante el arrastre: con el dedo o
+      // el ratón abajo estorba, y el rectángulo que se está formando ya se
+      // ve solo.
+      Rectangle {
+        id: recHint
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 28
+        visible: Screenshot.target === "rec"
+          && Screenshot.menuOpen
+          && !Screenshot.selecting
+          && Screenshot.mode === "rect"
+        width: recHintTxt.implicitWidth + 16
+        height: 24
+        radius: 12
+        color: Qt.rgba(0.03, 0.04, 0.07, 0.92)
+        border.color: Qt.alpha(Settings.foreground, 0.15)
+        border.width: 1
+
+        Text {
+          id: recHintTxt
+          anchors.centerIn: parent
+          text: Lang.tr("shot.dragHint")
+          font.pixelSize: 11
+          color: Qt.alpha(Settings.foreground, 0.9)
+        }
+      }
+
+      // Área de arrastre (pantalla completa): en modo rect, pulsar aquí inicia
+      // la selección y oculta el menú; en ventana el clic captura la ventana
+      // destacada (o cancela si se pulsa en el fondo); en pantalla, cancela.
+      MouseArea {
+        id: dragArea
+        anchors.fill: parent
+        visible: Screenshot.menuOpen || Screenshot.selecting || Screenshot.picking
+        enabled: Screenshot.menuOpen || Screenshot.selecting || Screenshot.picking
+        focus: Screenshot.selecting || Screenshot.picking
+        hoverEnabled: true
+
+        // Esc durante el arrastre: cancela la selección y vuelve el menú.
+        // Esc durante picking: cancela la elección y también vuelve el menú.
+        Keys.onEscapePressed: {
+          if (Screenshot.picking)
+            Screenshot.cancelPick();
+          else
+            Screenshot.cancelSelection();
+        }
+        cursorShape: (Screenshot.mode === "rect" && (Screenshot.menuOpen || Screenshot.selecting)) ? Qt.CrossCursor : Qt.ArrowCursor
+
+        onPressed: mouse => {
+          if (Screenshot.picking) {
+            Screenshot.clickPick(Qt.point(mouse.x, mouse.y), modelData.x, modelData.y);
+            return;
+          }
+          if (Screenshot.mode === "rect") {
+            Screenshot.beginSelection(Qt.point(mouse.x, mouse.y), modelData.x, modelData.y);
+          } else {
+            Screenshot.close();
+          }
+        }
+        onPositionChanged: mouse => {
+          if (Screenshot.picking) {
+            Screenshot.updateCursor(Qt.point(mouse.x, mouse.y), modelData.x, modelData.y);
+          } else if (Screenshot.selecting) {
+            Screenshot.updateSelection(Qt.point(mouse.x, mouse.y));
+          }
+        }
+        onReleased: mouse => {
+          if (Screenshot.selecting) {
+            Screenshot.endSelection(Qt.point(mouse.x, mouse.y));
+          }
+        }
+      }
+
+      // Pista de picking: al pasar el cursor sobre una ventana, el borde accent
+      // + chip la destacan; un clic la captura. El anillo de foco de niri la
+      // confirma en amarillo justo antes de la captura (screenshot-window-id.sh).
+
+      // ── Menú inferior COMPACTO: elige la forma de captura (solo iconos) ─────
+      Item {
+        id: menu
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 28
+        width: 3 * 48 + 2 * 8 + 2 * 10   // 3 botones (3×48) + huecos (2×8) + márgenes (2×10)
+        height: 48 + 2 * 10
+
+        // Se oculta en cuanto empiezas a arrastrar una selección.
+        visible: Screenshot.menuOpen && !Screenshot.selecting
+        opacity: Screenshot.selecting ? 0 : 1
+        Behavior on opacity {
+          NumberAnimation {
+            duration: 120
+          }
+        }
+
+        Rectangle {
+          id: card
+          anchors.fill: parent
+          radius: 18
+          // EN MODO GRABADOR LA TARJETA NO SE DIBUJA, pero el Item
+          // `menu` que la contiene SIGUE existiendo y con foco. No es
+          // descuido: el overlay se reutiliza tal cual para elegir la
+          // zona o la ventana que se va a grabar, y en ese caso el
+          // menu de "rectángulo / ventana / pantalla completa" no
+          // corresponde —el modo ya lo eligió el panel del grabador— y
+          // ofrecerlo dejaría cambiar a un modo que luego no se grabaría.
+          // Lo que se ve es el dim, la cruz y la pista de abajo.
+          //
+          // Y el `menu` se mantiene visible a propósito, no por el
+          // dibujo sino porque es el que tiene el `focus` y los `Keys`
+          // de Escape. Un Item invisible no puede tomar el foco, así que
+          // ocultar el `menu` entero dejaría al overlay sin receptor de
+          // teclado: Escape dejaría de cerrar. Al ser invisible la
+          // tarjeta, además, su `MouseArea` protector deja de existir y
+          // el arrastre pasa a toda la pantalla, que es justo lo que
+          // hace falta para dibujar el rectángulo.
+          visible: Screenshot.target === "shot"
+          color: Qt.rgba(0.086, 0.094, 0.125, 0.97)
+          border.color: Qt.alpha(Settings.foreground, 0.09)
+          border.width: 1
+
+          // Protege la tarjeta: los clics sobre su cuerpo no llegan al arrastre.
+          MouseArea {
+            anchors.fill: parent
+          }
+
+          Row {
+            anchors.fill: parent
+            anchors.margins: 10
+            spacing: 8
+
+            Repeater {
+              model: [
+                {
+                  id: "rect",
+                  name: "Rectángulo"
+                },
+                {
+                  id: "window",
+                  name: "Ventana"
+                },
+                {
+                  id: "screen",
+                  name: "Pantalla completa"
+                }
+              ]
+
+              delegate: Item {
+                required property var modelData
+
+                readonly property bool sel: Screenshot.mode === modelData.id
+                readonly property bool hovered: btnArea.containsMouse
+                readonly property color icColor: sel ? Settings.accent : (hovered ? Settings.foreground : Qt.alpha(Settings.muted, 0.8))
+
+                width: 48
+                height: 48
+
+                // Fondo del botón: selección (accent), hover o reposo.
+                Rectangle {
+                  anchors.fill: parent
+                  radius: 13
+                  color: sel ? Qt.alpha(Settings.accent, 0.18) : (hovered ? Qt.alpha(Settings.foreground, 0.10) : Qt.alpha(Settings.foreground, 0.03))
+                  border.color: sel ? Qt.alpha(Settings.accent, 0.6) : Qt.alpha(Settings.foreground, hovered ? 0.25 : 0.08)
+                  border.width: 1
+                  Behavior on color {
+                    ColorAnimation {
+                      duration: 130
+                    }
+                  }
+                  Behavior on border.color {
+                    ColorAnimation {
+                      duration: 130
+                    }
+                  }
+                }
+
+                // ── Icono dibujado a mano según la forma ───────────────────
+                Item {
+                  id: iconCanvas
+                  anchors.centerIn: parent
+                  width: 26
+                  height: 24
+                  readonly property color ico: parent.icColor
+
+                  // Rectángulo: marco de recorte con esquinas tipo "crop".
+                  Item {
+                    visible: modelData.id === "rect"
+                    anchors.fill: parent
+                    Rectangle {
+                      x: 4
+                      y: 5
+                      width: 18
+                      height: 12
+                      radius: 3
+                      color: "transparent"
+                      border.color: parent.parent.ico
+                      border.width: 1.5
+                    }
+                    Rectangle {
+                      x: 3
+                      y: 2
+                      width: 6
+                      height: 2
+                      color: parent.parent.ico
+                    }
+                    Rectangle {
+                      x: 3
+                      y: 2
+                      width: 2
+                      height: 6
+                      color: parent.parent.ico
+                    }
+                    Rectangle {
+                      x: 17
+                      y: 2
+                      width: 6
+                      height: 2
+                      color: parent.parent.ico
+                    }
+                    Rectangle {
+                      x: 21
+                      y: 2
+                      width: 2
+                      height: 6
+                      color: parent.parent.ico
+                    }
+                    Rectangle {
+                      x: 3
+                      y: 18
+                      width: 6
+                      height: 2
+                      color: parent.parent.ico
+                    }
+                    Rectangle {
+                      x: 3
+                      y: 14
+                      width: 2
+                      height: 6
+                      color: parent.parent.ico
+                    }
+                    Rectangle {
+                      x: 17
+                      y: 18
+                      width: 6
+                      height: 2
+                      color: parent.parent.ico
+                    }
+                    Rectangle {
+                      x: 21
+                      y: 14
+                      width: 2
+                      height: 6
+                      color: parent.parent.ico
+                    }
+                  }
+
+                  // Ventana: marco con barra de título.
+                  Item {
+                    visible: modelData.id === "window"
+                    anchors.fill: parent
+                    Rectangle {
+                      x: 4
+                      y: 5
+                      width: 18
+                      height: 12
+                      radius: 2.5
+                      color: "transparent"
+                      border.color: parent.parent.ico
+                      border.width: 1.5
+                    }
+                    Rectangle {
+                      x: 4.5
+                      y: 6
+                      width: 17
+                      height: 3.5
+                      radius: 1.5
+                      color: parent.parent.ico
+                    }
+                  }
+
+                  // Pantalla completa: monitor con pie.
+                  Item {
+                    visible: modelData.id === "screen"
+                    anchors.fill: parent
+                    Rectangle {
+                      x: 4
+                      y: 5
+                      width: 18
+                      height: 12
+                      radius: 2
+                      color: "transparent"
+                      border.color: parent.parent.ico
+                      border.width: 1.5
+                    }
+                    Rectangle {
+                      x: 11
+                      y: 17
+                      width: 4
+                      height: 3
+                      color: parent.parent.ico
+                    }
+                    Rectangle {
+                      x: 6
+                      y: 19.5
+                      width: 14
+                      height: 2
+                      radius: 1
+                      color: parent.parent.ico
+                    }
+                  }
+                }
+
+                MouseArea {
+                  id: btnArea
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: {
+                    if (modelData.id === "rect")
+                      Screenshot.setMode("rect");
+                    else
+                      Screenshot.capture(modelData.id);
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Foco de teclado del menú (la ventana concede el teclado con
+        // WlrKeyboardFocus.Exclusive; aquí se reciben las teclas).
+        focus: Screenshot.menuOpen && !Screenshot.selecting
+        Keys.onPressed: e => {
+          if (e.key === Qt.Key_Escape) {
+            e.accepted = true;
+            Screenshot.close();
+          } else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) {
+            e.accepted = true;
+            var order = ["rect", "window", "screen"];
+            var i = order.indexOf(Screenshot.mode);
+            var d = e.key === Qt.Key_Left ? -1 : 1;
+            var j = (i + d + order.length) % order.length;
+            Screenshot.setMode(order[j]);
+          } else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
+            e.accepted = true;
+            if (Screenshot.mode !== "rect")
+              Screenshot.capture(Screenshot.mode);
+          } else if (e.key === Qt.Key_1) {
+            e.accepted = true;
+            Screenshot.setMode("rect");
+          } else if (e.key === Qt.Key_2) {
+            e.accepted = true;
+            Screenshot.setMode("window");
+          } else if (e.key === Qt.Key_3) {
+            e.accepted = true;
+            Screenshot.setMode("screen");
+          }
+        }
+      }
+      // Esc en modo captura, sin QQuickShortcut: el destructor de ese elemento
+      // segfaulta en el teardown de Qt 6.11 (QShortcutMap al cerrar la shell).
+      // Se maneja con Keys del menú (con foco) y del dragArea (con foco durante
+      // el arrastre). Nota: la ventana no admite Keys attach (no es un Item);
+      // por eso el dragArea lleva su propio manejador.
+    }
+  }
+}

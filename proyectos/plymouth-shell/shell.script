@@ -1,0 +1,82 @@
+# shell.script — arranque a juego con la shell: tu fondo oscurecido + arco de acento.
+#
+# Los PNG los genera `boot-sync.sh` desde tu settings.json (acento + wallpaper);
+# este .script es FIJO y no hay que tocarlo:
+#   wallpaper.jpg  fondo a 1920x1080 con el velo negro del 22% ya cocinado
+#                  (igual que la pantalla de bloqueo)
+#   spinner.png    arco de acento de 128 px (lo gira este script)
+#
+# API usada: la del módulo `script` de Plymouth (Window / Image / Sprite /
+# Plymouth.SetRefreshFunction). El giro rota el PNG con 64 pasos cacheados
+# (patrón arch-breeze, sin tirones). Si wallpaper.jpg falta (primer arranque
+# antes del primer sync), queda el fondo negro + arco.
+#
+# Con `quiet` en el kernel no hay mensajes que pintar (message_callback vacío
+# a propósito). Sin LUKS no hay prompt de contraseña, pero se dejan los
+# callbacks para que el splash no se quede raro si algún día lo hay.
+
+Window.SetBackgroundTopColor (0, 0, 0);
+Window.SetBackgroundBottomColor (0, 0, 0);
+
+# ── Fondo ────────────────────────────────────────────────────────────
+bg.image = Image ("wallpaper.jpg");
+bg.scaled = bg.image.Scale (Window.GetWidth (), Window.GetHeight ());
+bg.sprite = Sprite (bg.scaled);
+bg.sprite.SetPosition (Window.GetX (), Window.GetY (), 0);
+
+# ── Arco ─────────────────────────────────────────────────────────────
+spinner.base = Image ("spinner.png");
+spinner.sprite = Sprite (spinner.base);
+spinner.x = Window.GetX () + Window.GetWidth () / 2 - spinner.base.GetWidth () / 2;
+spinner.y = Window.GetY () + Window.GetHeight () / 2 - spinner.base.GetHeight () / 2;
+spinner.sprite.SetPosition (spinner.x, spinner.y, 10000);
+spinner.angle = 0;
+spinner.steps = 64;
+spinner.cache = [];
+spinner.i = 0;
+
+fun spinner_frame (n)
+{
+  n = Math.Int (n) % spinner.steps;
+  if (!spinner.cache[n])
+    spinner.cache[n] = spinner.base.Rotate (Math.Pi * 2 * n / spinner.steps);
+  return spinner.cache[n];
+}
+
+fun refresh_callback ()
+{
+  spinner.i++;
+  spinner.i %= spinner.steps;
+  spinner.sprite.SetImage (spinner_frame (spinner.i));
+}
+
+Plymouth.SetRefreshFunction (refresh_callback);
+
+# ── Callbacks que Plymouth espera ────────────────────────────────────
+fun message_callback (text)
+{
+}
+
+fun quit_callback ()
+{
+}
+
+fun boot_progress_callback (duration, progress)
+{
+}
+
+fun display_normal_callback ()
+{
+  spinner.sprite.SetOpacity (1);
+}
+
+fun display_password_callback (prompt, bullets)
+{
+  spinner.sprite.SetOpacity (0);
+}
+
+Plymouth.SetMessageFunction (message_callback);
+Plymouth.SetQuitFunction (quit_callback);
+Plymouth.SetBootProgressFunction (boot_progress_callback);
+Plymouth.SetDisplayNormalFunction (display_normal_callback);
+Plymouth.SetDisplayPasswordFunction (display_password_callback);

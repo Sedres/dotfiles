@@ -1,0 +1,418 @@
+/* >>> MATUGEN (bloque generado por gtk-accent.sh; NO editar a mano) >>> */
+@define-color accent       #ffb1c4;
+@define-color accent-tint  #473438;
+@define-color accent-fg    #ffdce4;
+@define-color accent-ring  rgba(255, 177, 196, 0.35);
+@define-color accent-dim   #9e6e7a;
+@define-color fg           #efdfe1;
+@define-color fg-dim       #9e8c8f;
+/* <<< MATUGEN <<< */
+
+/* ============================================================================
+   MONOCROMO (opencode) — tema GTK3 para Thunar y apps GTK3 del sistema
+   ----------------------------------------------------------------------------
+   Paleta calcada del terminal: la TUI de opencode, en grises y sin color.
+     - fondo #0A0A0A · panel/cabecera #141414 · realce #1E1E1E
+     - texto y acento los pone matugen (bloque de arriba)
+   Prácticamente opaco (como se ve opencode). Ya NO hay cristal azul: el blur
+   de Niri (window-rules.kdl) queda ahí pero sin transparencia que difuminar.
+
+   NOTA (descubierto por sondeo de selectores): este Thunar NO usa el id
+   "#thunar-window" ni "#ThunarLocationBar". Los selectores anclados a esos ids
+   eran no-ops; todo va con tipos pelados (window, toolbar, treeview, iconview,
+   row...) que son los que enlazan de verdad. Y ojo: este GTK3 no soporta
+   "!important", así que la jerarquía se gana por especificidad y orden.
+   ========================================================================== */
+
+/* MONOCROMO + VIDRIO (2026-10-16): colores del terminal (opencode) con un
+   poco de transparencia para que niri difumine el fondo detrás. El alfa del
+   último número manda: 1 = opaco del todo, 0.85 = el cristal sutil de ahora. */
+@define-color base          rgba(10, 10, 10, 0.85);
+@define-color base-glass    rgba(10, 10, 10, 0.85);
+@define-color surface       rgba(20, 20, 20, 0.90);
+@define-color surface-hover #1E1E1E;
+@define-color border        #2B2B2B;
+@define-color border-soft   #1E1E1E;
+/* La paleta (acento, texto, atenuado) la genera gtk-accent.sh en el bloque de
+   arriba, desde matugen: @accent, @accent-tint, @accent-fg, @accent-ring,
+   @accent-dim, @fg y @fg-dim. */
+
+/* ── Base oscura: todas las ventanas GTK3 (Thunar, diálogos, zathura...) ──── */
+window, dialog, .background {
+    background-color: @base;
+    color: @fg;
+}
+window:backdrop, dialog:backdrop, .background:backdrop {
+    background-color: rgba(6, 6, 6, 0.85);
+}
+
+/* ── Cabeceras de diálogos ────────────────────────────────────────────────── */
+headerbar, .titlebar {
+    background-color: @surface;
+    color: @fg;
+    border: none;
+    border-bottom: 1px solid @border;
+    box-shadow: none;
+    min-height: 42px;
+    padding: 4px 8px;
+}
+headerbar:backdrop { background-color: rgba(16, 16, 16, 0.90); }
+
+/* ── Botones: planos, redondeados, hover con vidrio suave ────────────────────
+   El "cuadro negro" histórico salía de pintar el hover con @surface-hover
+   (oscuro) a través de la regla genérica button:hover, que por especificidad
+   (0,1,1) gana a toolbar button:hover (0,0,2). Los botones van ahora PLANOS:
+   transparentes y sin borde, así no hay caja alrededor de iconos/texto; el
+   hover es un tinte claro tipo vidrio. */
+button {
+    background-color: transparent;
+    color: @fg;
+    border: none;
+    border-radius: 8px;
+    box-shadow: none;
+    padding: 4px 10px;
+    min-height: 26px;
+}
+button:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+button:active, button:checked, button:selected {
+    background-color: @accent-tint;
+    color: @accent-fg;
+}
+button:disabled { color: @fg-dim; opacity: 0.6; }
+button.flat {
+    background: transparent;
+    border: none;
+}
+button.flat:hover { background-color: rgba(255, 255, 255, 0.08); }
+button.flat:checked { background-color: @accent-tint; color: @accent; }
+
+/* ── Campos de texto ──────────────────────────────────────────────────────── */
+entry {
+    background-color: rgba(20, 20, 20, 0.92);
+    color: @fg;
+    border: 1px solid @border;
+    border-radius: 8px;
+    padding: 4px 8px;
+    box-shadow: none;
+}
+entry:focus {
+    border-color: @accent;
+    box-shadow: 0 0 0 1px @accent-ring;
+}
+entry selection { background-color: @accent-tint; color: @accent-fg; }
+
+/* ── Menús y popovers (clic derecho) ──────────────────────────────────────── */
+menu, .menu, popover > contents {
+    background-color: @surface;
+    color: @fg;
+    border: 1px solid @border;
+    border-radius: 10px;
+    padding: 4px;
+}
+menu menuitem, .menu menuitem, popover > contents > list {
+    color: @fg;
+    border-radius: 6px;
+    padding: 5px 10px;
+}
+menu menuitem:hover, .menu menuitem:hover {
+    background-color: @accent-tint;
+    color: @accent-fg;
+}
+
+/* ── Tooltips ─────────────────────────────────────────────────────────────── */
+tooltip {
+    background-color: rgba(30, 30, 30, 0.95);
+    color: @fg;
+    border: 1px solid @border;
+    border-radius: 8px;
+    padding: 4px 8px;
+}
+
+/* ── Barras de desplazamiento: finas y discretas ──────────────────────────── */
+scrollbar slider {
+    background-color: rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    min-width: 6px;
+    min-height: 6px;
+    margin: 2px;
+}
+scrollbar slider:hover { background-color: rgba(238, 238, 238, 0.5); }
+
+/* ── Selección de texto / filas ───────────────────────────────────────────── */
+selection { background-color: @accent-tint; color: @accent-fg; }
+
+/* ── Pestañas (Thunar con varias pestañas) ────────────────────────────────── */
+notebook > header {
+    background-color: @surface;
+    border: none;
+    border-bottom: 1px solid @border;
+}
+notebook > header tabs tab {
+    background-color: transparent;
+    color: @fg-dim;
+    border-radius: 8px 8px 0 0;
+    padding: 6px 14px;
+}
+notebook > header tabs tab:hover { background-color: @surface-hover; color: @fg; }
+notebook > header tabs tab:checked {
+    background-color: #1E1E1E;
+    color: @accent;
+    box-shadow: inset 0 -2px 0 @accent;
+}
+
+/* ── Barra de progreso (copiar/mover) ─────────────────────────────────────── */
+progressbar trough {
+    background-color: #1E1E1E;
+    border: 1px solid @border;
+    border-radius: 8px;
+    min-height: 10px;
+}
+progressbar progress {
+    background-color: @accent;
+    border-radius: 8px;
+    background-image: linear-gradient(to bottom, @accent, @accent-dim);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   THUNAR — interior que habla el idioma de Niri
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Barra de herramientas superior: flotante sobre el cristal (type pelado) */
+toolbar {
+    background: transparent;
+    border: none;
+    padding: 8px 10px 2px 10px;
+}
+/* Botones de la barra: transparentes, sin borde; el hover ya es vidrio suave
+   gracias al button:hover genérico de arriba (aquí no pintamos caja). */
+toolbar button {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 4px 8px;
+}
+toolbar button:checked {
+    background-color: @accent-tint;
+    border: none;
+    color: @accent;
+}
+
+/* Barra de ruta: si el tema trae el nodo ThunarLocationBar lo vestimos de
+   isla; si no, los botones quedan transparentes sobre el base (igual de
+   limpio). */
+#ThunarLocationBar, .ThunarLocationBar,
+#ThunarLocationButtons, .ThunarLocationButtons {
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid @border-soft;
+    border-radius: 10px;
+    margin: 0 10px 6px 10px;
+    padding: 3px;
+}
+#ThunarLocationBar button, .ThunarLocationBar button {
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    padding: 3px 9px;
+    color: @fg-dim;
+}
+#ThunarLocationBar button:active, .ThunarLocationBar button:active {
+    background-color: @accent-tint;
+    color: @accent;
+}
+#ThunarLocationBar entry, .ThunarLocationBar entry {
+    background: rgba(20, 20, 20, 0.90);
+    border: none;
+    border-radius: 7px;
+}
+
+/* Contenedores de desplazamiento transparentes para que se vea el base */
+scrolledwindow { background: transparent; }
+
+/* ── Fondo del núcleo: vista principal + lateral ─────────────────────────────
+   Tipos pelados (treeview/iconview/view) que son los que de verdad enlazan en
+   este Thunar. */
+treeview, iconview, treeview.view, .view {
+    background-color: transparent;   /* el vidrio lo pone la ventana (una capa) */
+    color: @fg;
+}
+
+/* Panel lateral: toque más sutil + marcadores redondeados */
+.sidebar, treeview.sidebar {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: @fg;
+}
+.sidebar row, treeview.sidebar row {
+    background: transparent;
+    border-radius: 8px;
+    border: none;
+    padding: 5px 9px;
+    min-height: 26px;
+}
+.sidebar row:hover, treeview.sidebar row:hover { background-color: @surface-hover; }
+.sidebar row:selected, treeview.sidebar row:selected {
+    background-color: @accent-tint;
+    color: @accent-fg;
+    box-shadow: inset 2px 0 0 @accent;   /* marca lateral de acento */
+}
+
+/* Filas de la vista principal: limpias, selección con subrayado */
+treeview row, iconview item {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 4px 8px;
+    min-height: 30px;
+}
+treeview row:nth-child(even) {
+    background-color: rgba(255, 255, 255, 0.02); /* zebra sutil */
+}
+treeview row:hover { background-color: @surface-hover; }
+treeview row:selected {
+    background-color: @accent-tint;
+    color: @accent-fg;
+    box-shadow: inset 0 -2px 0 @accent;  /* subrayado de acento, como la isla */
+}
+/* Cabeceras de columna en vista detallada */
+treeview column-header button {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid @border;
+    border-radius: 0;
+    color: @fg-dim;
+    padding: 4px 8px;
+}
+treeview column-header button:hover {
+    color: @fg; background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* Barra de estado: discreta, al pie */
+statusbar {
+    background-color: rgba(20, 20, 20, 0.90);
+    color: @fg-dim;
+    border-top: 1px solid @border;
+    padding: 3px 10px;
+}
+
+/* Diálogos de Thunar (propiedades, confirmar copia...): coherentes con la base */
+dialog .titlebar { background-color: @surface; }
+
+/* ── Último recurso: fondo base para widgets sin estilo explícito ────────────
+   GTK pinta la vista/lateral con el gris heredado del tema si ninguna regla
+   los alcanza. Este selector universal llena esos huecos con el base.
+   IMPORTANTE: no debe pintar los nodos de CONTENIDO (iconos, textos...), o se
+   vería un cuadrado oscuro tras cada icono/letra dentro de cualquier caja más
+   clara; por eso image/label/text/etc. quedan transparentes justo debajo. */
+/* Este selector universal NO debe pintar fondo propio: si lo pintara con alfa,
+   los contenedores anidados apilarían opacidad y el cristal se perdería. Se deja
+   transparente y el vidrio lo aporta solo la ventana (window/.background). */
+* { background-color: transparent; }
+
+/* Nodos de contenido: transparentes siempre (el fondo lo pinta el contenedor) */
+image, label, text, arrow, separator, spinner, check, radio, switch { background: transparent; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ARREGLOS (2026-10-16) — selector de archivos, popovers y cabeceras
+   ─────────────────────────────────────────────────────────────────────────
+   Contexto: el "fondo negro" que salía al pulsar «Seleccionar archivo» NO es
+   Thunar, es el GtkFileChooserDialog del sistema (lo abre el portal
+   xdg-desktop-portal-gtk, que es GTK3 y lee ESTE mismo archivo).
+
+   Qué se corrige aquí:
+   1) Adwaita pinta con "background-image" (degradados). Si no se anula, tapa
+      el background-color plano del tema: por eso la cabecera del diálogo
+      salía gris Adwaita (#2a2a2a) en vez de @surface.
+   2) Los popovers y menús flotantes (los "submenús") llevan la clase
+      .background, así que la regla genérica de arriba los pintaba de @base
+      (#0A0A0A ≈ negro). Aquí se les da @surface (#141414).
+   3) El selector de archivos no tenía NINGUNA regla: su barra lateral, migas
+      de pan, lista y buscador quedaban todos planos en negro.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* (1) Sin gradientes de Adwaita en los nodos que vestimos */
+headerbar, .titlebar, button, entry, menu, .menu,
+popover, popover.background, popover > contents,
+placessidebar, pathbar, .path-bar, filechooser,
+treeview, iconview, .view, notebook > header, statusbar, tooltip {
+    background-image: none;
+}
+
+/* Cabeceras: ahora sí toman @surface (antes quedaban en gris Adwaita) */
+headerbar, .titlebar { background-color: @surface; }
+
+/* (2) Popovers y menús flotantes: del negro base a @surface */
+popover.background, popover {
+    background-color: @surface;
+    color: @fg;
+    border: 1px solid @border;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+popover.background > contents, popover > contents {
+    background-color: @surface;
+    border-radius: 10px;
+}
+popover modelbutton, popover.background modelbutton {
+    background: transparent;
+    color: @fg;
+    border-radius: 6px;
+    padding: 5px 10px;
+}
+popover modelbutton:hover {
+    background-color: @accent-tint;
+    color: @accent-fg;
+}
+
+/* (3) Selector de archivos (GtkFileChooser).
+   OJO: aquí NO se pinta fondo propio (@base/@surface), porque la ventana ya
+   aporta el vidrio y pintar otra capa encima apilaría alfa y lo volvería
+   opaco. Todo transparente para que se vea el mismo cristal que la ventana. */
+filechooser, .filechooser { background-color: transparent; color: @fg; }
+
+/* Barra lateral de «Lugares»: un pelín más clara, para separarse de la lista.
+   OJO con la especificidad: el view interno del sidebar lleva la clase .view
+   (0,1,0), que gana a "placessidebar" (0,0,1) y a su .sidebar. Por eso hay que
+   colar "placessidebar .view" para que el tinte llegue de verdad. */
+placessidebar, placessidebar.view, .sidebar,
+placessidebar .view, placessidebar list, placessidebar treeview,
+placessidebar scrolledwindow {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: @fg;
+}
+placessidebar, filechooser placessidebar { border-right: 1px solid @border-soft; }
+placessidebar row, placessidebar .view row, placessidebar list row {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 5px 8px;
+    min-height: 26px;
+}
+placessidebar row:hover,
+placessidebar .view row:hover { background-color: @surface-hover; }
+placessidebar row:selected,
+placessidebar .view row:selected {
+    background-color: @accent-tint;
+    color: @accent-fg;
+    box-shadow: inset 2px 0 0 @accent;
+}
+
+/* Migas de pan (pathbar) */
+pathbar, .path-bar { background: transparent; }
+pathbar button, .path-bar button {
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    padding: 3px 9px;
+    color: @fg-dim;
+}
+pathbar button:hover { background-color: rgba(255, 255, 255, 0.08); color: @fg; }
+pathbar button:checked { background-color: @accent-tint; color: @accent; }
+
+/* Lista, buscador y pie del diálogo */
+filechooser treeview, filechooser scrolledwindow { background-color: transparent; }
+filechooser searchbar {
+    background-color: @surface;
+    border-bottom: 1px solid @border;
+}
+filechooser .dialog-action-box { border-top: 1px solid @border; }

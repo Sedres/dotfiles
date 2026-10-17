@@ -1,0 +1,27 @@
+# Cosas de los proyectos de `quickshell/` (la shell y su panel de ajustes).
+#
+# Cada proyecto tiene además su propio `.gitignore` para lo suyo, y esos mandan
+# sobre este para sus propios ficheros: aquí solo va lo que es del editor o del
+# sistema y que no tiene nada que ver con ningún programa en concreto. Las reglas
+# de gitignore se suman, así que esto no pisa nada de abajo.
+#
+# Los ajustes de cada máquina y el binario de `bluenight` los ignora
+# `shell/.gitignore`, con el porqué escrito ahí.
+
+*~
+*.bak
+*.tmp
+*.orig
+*.rej
+*.swp
+*.swo
+
+# El sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editores
+.idea/
+.vscode/
+compile_commands.json
+.cache/

@@ -1,0 +1,18 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = usr/share/applications/*.desktop
+Type = Path
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = usr/local/share/applications/*.desktop
+Type = Path
+
+[Action]
+Description = Actualizando la lista del launcher (island)...
+When = PostTransaction
+Exec = /usr/local/bin/quickshell-refresh-launcher

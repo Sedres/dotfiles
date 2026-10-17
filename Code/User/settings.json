@@ -1,0 +1,82 @@
+{
+  "Lua.runtime.nonstandardSymbol": [
+    "/**/",
+    "`",
+    "+=",
+    "-=",
+    "*=",
+    "/=",
+    "<<=",
+    ">>=",
+    "&=",
+    "|=",
+    "^="
+  ],
+  "Lua.runtime.plugin": "~\\AppData\\Roaming\\Code\\User\\globalStorage\\overextended.cfxlua-vscode\\plugin.lua",
+  "Lua.runtime.version": "Lua 5.4",
+  "Lua.workspace.ignoreDir": [
+    ".vscode",
+    ".git",
+    ".github",
+    "node_modules",
+    "\\[cfx\\]"
+  ],
+  "Lua.workspace.library": [
+    "~\\AppData\\Roaming\\Code\\User\\globalStorage\\overextended.cfxlua-vscode\\library\\runtime",
+    "~\\AppData\\Roaming\\Code\\User\\globalStorage\\overextended.cfxlua-vscode\\library\\natives\\CFX-NATIVE",
+    "~\\AppData\\Roaming\\Code\\User\\globalStorage\\overextended.cfxlua-vscode\\library\\natives\\GTAV"
+  ],
+  "[css]": {
+    "editor.defaultFormatter": "vscode.css-language-features"
+  },
+  "[html]": {
+    "editor.defaultFormatter": "vscode.html-language-features"
+  },
+  "[javascript]": {
+    "editor.defaultFormatter": "vscode.typescript-language-features"
+  },
+  "[jsonc]": {
+    "editor.defaultFormatter": "vscode.json-language-features"
+  },
+  "chat.agent.enabled": false,
+  "chat.checkpoints.enabled": false,
+  "chat.customAgentInSubagent.enabled": false,
+  "chat.editing.confirmEditRequestRemoval": false,
+  "chat.editing.confirmEditRequestRetry": false,
+  "chat.undoRequests.restoreInput": false,
+  "explorer.confirmDelete": false,
+  "git.openRepositoryInParentFolders": "never",
+  "liveServer.settings.donotShowInfoMsg": true,
+  "liveServer.settings.donotVerifyTags": true,
+  "material-code.primaryColor": "#4285F4",
+  "window.autoDetectColorScheme": true,
+  "workbench.colorTheme": "iNiR Material",
+  "workbench.preferredDarkColorTheme": "One Dark Pro Night Flat",
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "workbench.sideBar.location": "right",
+  "workbench.startupEditor": "none",
+  "remote.SSH.remotePlatform": {
+    "192.168.1.10": "linux"
+  },
+  "workbench.productIconTheme": "fluent-icons",
+  "[lua]": {
+    "editor.defaultFormatter": "sumneko.lua"
+  },
+  "chat.disableAIFeatures": true,
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnPaste": true,
+  "workbench.editor.empty.hint": "hidden",
+  "security.workspace.trust.banner": "never",
+  "workbench.preferredLightColorTheme": "Bearded Theme Aquarelle Cymbidium",
+  "git.autofetch": true,
+  "workbench.editorAssociations": {
+    "{git,gitlens,chat-editing-snapshot-text-model,copilot,git-graph,git-graph-3}:/**/*.qrc": "default",
+    "*.qrc": "qt-core.qrcEditor"
+  },
+  "[qml]": {
+    "editor.defaultFormatter": "TheQtCompany.qt-qml"
+  },
+  "qt-qml.qmlls.useQmlImportPathEnvVar": true,
+  "qt-core.showWelcomePageOnActivation": false
+}

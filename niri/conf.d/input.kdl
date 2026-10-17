@@ -1,0 +1,122 @@
+// ============================================================================
+//  ENTRADA (input)
+//  Teclado, touchpad y ratón.
+//  Documentación: https://niri-wm.github.io/niri/Configuration:-Input
+//
+//  HARDWARE DETECTADO (MSI GL65):
+//    - Touchpad real: "CUST0001:00 06CB:CDA1 Touchpad" (Elan I2C multitáctil)
+//    - "06CB:CDA1 Mouse": interfaz de ratón del mismo pad (normal, no tocar)
+//    - "PS/2 Generic Mouse": fantasma del i8042 (inocuo si el I2C funciona)
+//  Los mensajes "kernel bug: Touch jump detected" del journal son el firmware
+//  Elan enviando saltos de coordenadas; libinput los descarta automáticamente.
+// ============================================================================
+
+input {
+    workspace-auto-back-and-forth
+    // warp-mouse-to-focus
+    // focus-follows-mouse
+    keyboard {
+        // Ritmo de repetición: 25 pulsaciones/s (una cada 40 ms). Con el paso
+        // fino de volumen (2%) eso da un tope de ~50 %/s al mantener pulsada la
+        // tecla, que es lo que se nota como "rápido" sin pasarse.
+        //
+        // El arranque baja de 300 a 250 ms: son los milisegundos que se dewanan
+        // antes de que la rampa empiece, y se notan más de lo que parece.
+        repeat-rate 25
+        repeat-delay 250
+        track-layout "window"
+        xkb {
+            // Disposición de teclado
+            layout "es"
+
+            // Ejemplos útiles:
+            // layout "us,es"                      -> conmutar con combo
+            // options "grp:win_space_toggle"     -> Win+Espacio cambia layout
+            // options "ctrl:nocaps"               -> CapsLock actúa como Ctrl
+        }
+
+        // NumLock activado al iniciar sesión
+        numlock 
+    }
+
+    touchpad {
+        // ── Clic con toque (tap-to-click) ───────────────────────────────────
+        // Comportamiento estándar de Windows/macOS.
+        tap
+        // Mapa de toques: 1 dedo = botón izquierdo, 2 = derecho, 3 = medio.
+        // (Esta es la convención por defecto; el orden puede ser
+        //  "left-right-middle" o "left-middle-right".)
+        tap-button-map "left-right-middle"
+
+        // Arrastrar: toca, levanta ligeramente y arrastra sin levantar el dedo.
+        drag true
+        // drag-lock   // al levantar el dedo un instante, no suelta el arrastre
+
+        // ── Scroll ──────────────────────────────────────────────────────────
+        // Dos dedos, como en Windows.
+        scroll-method "two-finger"
+        // Velocidad del scroll (1.0 = por defecto; 0.5 más lento, 2.0 más rápido)
+        scroll-factor 1.0
+        // Dirección "natural": deslizar hacia abajo baja el contenido
+        // (es el comportamiento por defecto en Windows y macOS).
+        natural-scroll
+
+        // ── Movimiento del cursor ───────────────────────────────────────────
+        // -1.0 .. 1.0 (0.0 = por defecto). Sube a 0.2-0.4 si lo sientes lento.
+        accel-speed 0
+        // Aceleración adaptativa (la de Windows); "flat" la desactiva.
+        accel-profile "adaptive"
+
+        // ── Rechazo de palma (IMPORTANTE en el GL65) ────────────────────────
+        // Ignora el touchpad mientras escribes: evita clics/saltos al teclear.
+        dwt
+        // Lo mismo mientras usas un TrackPoint (no hay en el GL65, inofensivo).
+        dwtp
+
+        // ── Click físico (superficie clicable del GL65) ─────────────────────
+        // La superficie entera hace clic: 1 dedo = izquierdo (en la zona central
+        // y superior), 2 dedos = derecho, 3 dedos = medio. Sin depender de la
+        // zona del pad, como un touchpad de precisión.
+        // (Si libinput no lo soportara, lo ignora con un warning y sigue usando
+        //  el método por defecto; entonces comenta esta línea.)
+        click-method "clickfinger"
+
+        // ── Opcional ────────────────────────────────────────────────────────
+        // Se apaga solo cuando hay un ratón externo conectado:
+        // disabled-on-external-mouse
+    }
+
+    mouse {
+        // natural-scroll
+        accel-profile "flat"
+        // Configuración por defecto (vacío)
+    }
+
+    // Foco SOLO con clic o teclado (focus-follows-mouse DESACTIVADO).
+    // Estuvo activo para el picker de captura de ventanas, pero el picker
+    // actual de la shell ya resalta la ventana con su propio borde y heredó
+    // este efecto secundario: pasar el cursor por una ventana le robaba el
+    // foco sin hacer clic. Si algún día lo quieres de vuelta, descomenta la
+    // línea de abajo (0% = solo si la ventana ya está completamente visible):
+    // focus-follows-mouse max-scroll-amount="0%"
+
+    // El GL65 NO tiene TrackPoint. Dejarlo activo no hace nada; si algún día
+    // conectas uno, descomenta y ajusta:
+    // trackpoint {
+    //     natural-scroll
+    // }
+}
+
+// ── Gestos (gestures) ───────────────────────────────────────────────────────
+// Esquinas activas: niri abre la vista general (overview, "todos los
+// escritorios") al llevar el cursor a la esquina SUPERIOR-IZQUIERDA — viene
+// activado por defecto desde 25.05 y funciona DURANTE arrastres, así que se
+// disparaba al seleccionar una captura cerca de esa esquina. Se desactiva:
+//   gestures { hot-corners { off } }
+// (Alternativa si algún día quieres la overview por esquina: sustituir "off"
+//  por una o varias de top-left / top-right / bottom-left / bottom-right.)
+gestures {
+    hot-corners {
+        off
+    }
+}

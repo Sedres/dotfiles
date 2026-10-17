@@ -1,0 +1,13 @@
+// ============================================================================
+//  DEPURACIÓN (debug)
+//  Opciones de rendering / GPU. No sueles necesitar tocar nada aquí.
+//  Documentación: https://niri-wm.github.io/niri/Configuration:-Debug-Options
+// ============================================================================
+
+debug {
+    // Fuerza el uso de un render-DRM concreto (útil con NVIDIA / multimonitor)
+    render-drm-device "/dev/dri/renderD129"
+
+    // Ignora un render-DRM específico
+    ignore-drm-device "/dev/dri/renderD128"
+}

@@ -1,0 +1,6 @@
+[Unit]
+Description=Sincroniza el tema de SDDM con la shell
+
+[Service]
+Type=oneshot
+ExecStart=/home/sedres/.config/proyectos/sddm-shell/sincronizar.sh

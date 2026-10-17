@@ -1,0 +1,60 @@
+// ============================================================================
+//  INICIO Y MISCELÁNEO (startup)
+//  Programas al iniciar sesión, rutas de capturas y overlay de atajos.
+// ============================================================================
+
+// ── Programas al arrancar ────────────────────────────────────────────────────
+// Dynamic Island (Quickshell). Sustituye a waybar:
+//   - comenta la línea de "waybar" de abajo si ya no lo usas
+//   - la shell se lanza con `qs -c shell` (config nombrada, ver ~/.config/quickshell/shell)
+// spawn-at-startup "waybar"
+spawn-at-startup "qs" "-c" "shell"
+
+// Panel de configuración (independiente de la shell; ventana oculta hasta el
+// atajo Mod+.). Más ligero que reintentar el daemon en cada toggle.
+// OPTIMIZACIÓN: comentado para no cargar esta instancia de Quickshell en el
+// arranque (ahorra RAM/CPU al iniciar sesión). El script del atajo
+// (SettingsPanel/scripts/settings-panel.sh) la levanta si no la encuentra viva,
+// así que no hace falta arrancarla aquí: solo se paga el ~1s la primera vez.
+// spawn-at-startup "qs" "-c" "settings-panel"
+
+// Pasa las variables de sesión gráfica (DISPLAY, WAYLAND_DISPLAY...) a D-Bus
+// para que gnome-keyring / portales puedan mostrar diálogos (requerido en WMs ligeros).
+spawn-sh-at-startup "dbus-update-activation-environment --all"
+
+// Bluetooth lo pone la propia shell al arrancar, sin esperar a ningún script:
+// services/BtState aplica el estado guardado (power + pairable + discoverable
+// permanente) y services/BtWatch escanea y mantiene el Poly Voyager.
+// Ver services/BtState.qml y services/BtWatch.qml.
+
+// Otros ejemplos:
+// spawn-at-startup "mako"            -> notificaciones
+// spawn-at-startup "nm-applet"       -> icono de red
+// spawn-sh-at-startup "sleep 2 && wl-paste --watch cliphist store"  -> historial de portapapeles
+
+// ── Variables de entorno de sesión ────────────────────────────────────────────
+environment {
+    // Aplicaciones Qt (Dolphin, VLC, etc.) siguen el tema GTK del sistema.
+    // Como GTK está en modo oscuro, las apps Qt se ven oscuras también,
+    // sin necesidad de instalar qt6ct/kvantum.
+    QT_QPA_PLATFORMTHEME "gtk3"
+}
+
+// ── Base visual tipo glass ───────────────────────────────────────────────────
+// El blur solo se aprecia a través de superficies semitransparentes.
+blur {
+    passes 2 // 3 -> 1 por rendimiento (el blur ahora es casi gratis)
+    offset 6.5 // algo más suave que el default
+    noise 0 // ruido quitado por rendimiento (antes 0.015)
+    saturation 0.9 // el cristal hace 'pop' los colores del fondo
+}
+
+// ── Capturas de pantalla ─────────────────────────────────────────────────────
+// La ruta admite formato strftime(3). "~" se expande al home.
+screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+
+// ── Overlay de atajos ────────────────────────────────────────────────────────
+hotkey-overlay {
+    // skip-at-startup   // no mostrar la ventana "Atajos importantes" al inicio
+    skip-at-startup     // ocultar el overlay de atajos al arrancar la sesión
+}

@@ -1,0 +1,264 @@
+// ============================================================================
+//  ATAJOS DE TECLADO (binds)
+//  "Mod" = Super (tecla de Windows) en sesión normal.
+//  Documentación: https://niri-wm.github.io/niri/Configuration:-Key-Bindings
+//
+//  Para averiguar el nombre de una tecla: hev / wev
+//  Casi todo se puede ejecutar también con: niri msg action <accion>
+// ============================================================================
+
+binds {
+
+    // ── Overlay e información ────────────────────────────────────────────────
+    // Mod+Shift+/ (la misma tecla que Mod+?) muestra los atajos importantes
+    Mod+Shift+Slash { show-hotkey-overlay; }
+
+    // ── Aplicaciones ─────────────────────────────────────────────────────────
+    Mod+T hotkey-overlay-title="Open a Terminal: kitty" { spawn "kitty"; }
+    Mod+W hotkey-overlay-title="Open the browser: Google-Chrome" { spawn "google-chrome-stable" "--ozone-platform=wayland"; }
+    Mod+E hotkey-overlay-title="Open file explorer: Thunar" { spawn "thunar"; }
+    Mod+L hotkey-overlay-title="Lock the Screen" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "lock" "lock"; }
+
+    // Accesibilidad: alternar lector de pantalla (orca)
+    Super+Alt+S allow-when-locked=true hotkey-overlay-title=null { spawn-sh "pkill orca || exec orca"; }
+
+    // ── Volumen (PipeWire / WirePlumber) ───────────────────────────────────
+    // ANTES estas cuatro llamaban a la shell por IPC (`qs ... ipc call shell
+    // volume up`). Medido en esta máquina, ese camino cuesta ~27 ms POR
+    // PULSACIÓN: son 25 procesos de Quickshell por segundo al mantener la tecla,
+    // y con el repeat del teclado (25/s) se encolan. `wpctl` directo son ~7 ms.
+    //
+    // El OSD NO se pierde por esto: `Audio.qml` tiene un watcher `pactl
+    // subscribe` que ve el cambio del sink y abre el aviso él solo (services/
+    // Audio.qml, onPactlEvent → readVolume → showOsd). Por eso el pill sigue
+    // apareciendo y el slider del panel sigue sincronizado sin pasar por la shell.
+    //
+    // Dos velocidades, como se pide con Fn en otros portátiles pero aquí con Alt
+    // (Fn no es un modificador en niri: `niri validate` lo rechaza, y el KLC del
+    // GL65 ni siquiera anuncia KEY_FN — el firmware se lo come antes del kernel):
+    //   · tecla sola  → 2 % por pulsación, para ajuste fino y para la rampa
+    //   · Alt + tecla → 10 % por pulsación, para traverse de golpe
+    // Alt+XF86Audio* estaba libre, así que no pisa ningún otro atajo.
+    //
+    // El `cooldown-ms` sustituye al filtro StepGuard de la shell: es el
+    // rate-limit NATIVO de niri, no cuesta un proceso y —lo importante— no se
+    // come las repeticiones. StepGuard usaba una ventana de 160 ms contra un
+    // periodo de repetición de 40 ms, así que descartaba ~71 % de las
+    // repeticiones legítimas (6 pasos/s en vez de 25). Con 25 ms solo se filtran
+    // los dobles de verdad, que llegan en el mismo instante.
+    XF86AudioRaiseVolume allow-when-locked=true cooldown-ms=25 { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.02+ -l 1.0"; }
+    XF86AudioLowerVolume allow-when-locked=true cooldown-ms=25 { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.02- -l 1.0"; }
+    Alt+XF86AudioRaiseVolume allow-when-locked=true cooldown-ms=25 { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.10+ -l 1.0"; }
+    Alt+XF86AudioLowerVolume allow-when-locked=true cooldown-ms=25 { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.10- -l 1.0"; }
+
+    // El mute SÍ sigue por la shell: no se repite (es un solo toque) y así el
+    // OSD lo abre la propia shell, con su animación y su icono.
+    XF86AudioMute        allow-when-locked=true { spawn "qs" "-c" "shell" "ipc" "call" "shell" "volume" "mute"; }
+    XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+
+    // ── Multimedia (playerctl / MPRIS) ───────────────────────────────────────
+    XF86AudioPlay        allow-when-locked=true { spawn-sh "playerctl play-pause"; }
+    XF86AudioStop        allow-when-locked=true { spawn-sh "playerctl stop"; }
+    XF86AudioPrev        allow-when-locked=true { spawn-sh "playerctl previous"; }
+    XF86AudioNext        allow-when-locked=true { spawn-sh "playerctl next"; }
+
+    // ── Brillo — la shell escribe el sysfs (o brightnessctl) y muestra el OSD ─
+    XF86MonBrightnessUp   allow-when-locked=true { spawn "qs" "-c" "shell" "ipc" "call" "shell" "brightness" "up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "qs" "-c" "shell" "ipc" "call" "shell" "brightness" "down"; }
+
+    // ── Overview y cierre ────────────────────────────────────────────────────
+    Mod+O repeat=false { toggle-overview; }
+    Mod+Q repeat=false { close-window; }
+
+    // ── Foco: mueves el cursor activo entre columnas/ventanas ────────────────
+    // (flechas y vi-style hjkl)
+    Mod+Left  { focus-column-left; }
+    Mod+Down  { focus-window-down; }
+    Mod+Up    { focus-window-up; }
+    Mod+Right { focus-column-right; }
+    Mod+H     { focus-column-left; }
+    Mod+J     { focus-window-down; }
+    Mod+K     { focus-window-up; }
+
+    // ── Mover ventanas dentro de la columna / entre columnas ─────────────────
+    // Mod+Shift = mover (igual que iNiR); Mod+Ctrl queda libre para monitores.
+    Mod+Shift+Left  { move-column-left; }
+    Mod+Shift+Down  { move-window-down; }
+    Mod+Shift+Up    { move-window-up; }
+    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+H     { move-column-left; }
+    Mod+Shift+J     { move-window-down; }
+    Mod+Shift+K     { move-window-up; }
+    Mod+Shift+L     { move-column-right; }
+
+    // ── Monitores ─────────────────────────────────────────────────────────────
+    // Mod+Ctrl = foco entre monitores · Mod+Ctrl+Shift = mover columna a otro.
+    // Solo tienen efecto con más de un monitor conectado.
+    Mod+Ctrl+Left  { focus-monitor-left; }
+    Mod+Ctrl+Down  { focus-monitor-down; }
+    Mod+Ctrl+Up    { focus-monitor-up; }
+    Mod+Ctrl+Right { focus-monitor-right; }
+    Mod+Ctrl+Shift+Left  { move-column-to-monitor-left; }
+    Mod+Ctrl+Shift+Down  { move-column-to-monitor-down; }
+    Mod+Ctrl+Shift+Up    { move-column-to-monitor-up; }
+    Mod+Ctrl+Shift+Right { move-column-to-monitor-right; }
+
+    // ── Workspaces (escritorios virtuales) ───────────────────────────────────
+    Mod+U              { focus-workspace-down; }
+    Mod+I              { focus-workspace-up; }
+    Mod+Ctrl+U         { move-column-to-workspace-down; }
+    Mod+Ctrl+I         { move-column-to-workspace-up; }
+
+    Mod+Shift+U         { move-workspace-down; }
+    Mod+Shift+I         { move-workspace-up; }
+
+    // ── Navegación con la rueda del ratón ────────────────────────────────────
+    // Mismo esquema que el teclado: Mod = foco · Mod+Ctrl = mover ws · Mod+Shift = mover columna
+    Mod+WheelScrollDown      cooldown-ms=150 { focus-workspace-down; }
+    Mod+WheelScrollUp        cooldown-ms=150 { focus-workspace-up; }
+    Mod+Ctrl+WheelScrollDown cooldown-ms=150 { move-column-to-workspace-down; }
+    Mod+Ctrl+WheelScrollUp   cooldown-ms=150 { move-column-to-workspace-up; }
+    Mod+WheelScrollRight      { focus-column-right; }
+    Mod+WheelScrollLeft       { focus-column-left; }
+    Mod+Shift+WheelScrollRight { move-column-right; }
+    Mod+Shift+WheelScrollLeft  { move-column-left; }
+
+    // ── Workspace por número ─────────────────────────────────────────────────
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+    Mod+Ctrl+1 { move-column-to-workspace 1; }
+    Mod+Ctrl+2 { move-column-to-workspace 2; }
+    Mod+Ctrl+3 { move-column-to-workspace 3; }
+    Mod+Ctrl+4 { move-column-to-workspace 4; }
+    Mod+Ctrl+5 { move-column-to-workspace 5; }
+    Mod+Ctrl+6 { move-column-to-workspace 6; }
+    Mod+Ctrl+7 { move-column-to-workspace 7; }
+    Mod+Ctrl+8 { move-column-to-workspace 8; }
+    Mod+Ctrl+9 { move-column-to-workspace 9; }
+
+    // ── Redimensionar columnas / ventanas (presets) ──────────────────────────
+    Mod+R  { switch-preset-column-width; }
+    Mod+Ctrl+Shift+R { switch-preset-window-height; }
+    // Mod+Shift+R y Mod+Ctrl+R ya NO son presets: los ocupa el grabador de
+    // pantalla, más abajo. Se renunció a `switch-preset-column-width-back` (la
+    // acción ya la hace Mod+R, y en un preset de columna ir "hacia atrás" es lo
+    // mismo que ir "hacia delante") y a `reset-window-height`, que tampoco
+    // echaba de menos: el otro preset de altura sigue en Mod+Ctrl+Shift+R y
+    // Mod+F sigue llevando la ventana a los bordes.
+
+    // ── Maximizar / pantalla completa ────────────────────────────────────────
+    Mod+D       { maximize-column; }
+    Mod+F       { maximize-window-to-edges; }   // pegado a los bordes
+    Mod+Shift+F { fullscreen-window; }          // pantalla completa real
+    Mod+Ctrl+F  { expand-column-to-available-width; }
+
+    // ── Ventanas flotantes ────────────────────────────────────────────────────
+    Mod+Shift+V { switch-focus-between-floating-and-tiling; }
+
+    // ── Capturas de pantalla ─────────────────────────────────────────────────
+    // Todas pasan por los scripts de la shell para que la confirmación sea
+    // SIEMPRE el banner del island (preview + texto en español): las acciones
+    // nativas de niri mandan su propio aviso ("Screenshot captured") y, con los
+    // scripts de ventana/pantalla, duplicaban la notificación de la shell.
+    Print      { spawn "sh" "/home/sedres/.local/bin/screenshot-print.sh"; }   // toda la pantalla
+    Ctrl+Print { spawn "sh" "/home/sedres/.local/bin/screenshot-screen.sh"; }  // solo el monitor enfocado
+    Alt+Print  { spawn "sh" "/home/sedres/.local/bin/screenshot-window-focused.sh"; } // solo la ventana enfocada
+
+    // Captura con menú de la shell (estilo Win+Shift+S): oscurece la pantalla
+    // con el menú inferior y eliges la forma (rectángulo / ventana / pantalla).
+    Mod+Shift+S hotkey-overlay-title="Captura: menú (Win+Shift+S)" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "screenshot" "menu"; }
+
+    // ── Sesión ───────────────────────────────────────────────────────────────
+    // Desactiva temporalmente los atajos (útil para VMs/escritorio remoto)
+    Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+    Mod+Shift+E { quit; }              // cerrar sesión (con confirmación)
+    Ctrl+Alt+Delete { quit; }
+    Mod+Shift+P { power-off-monitors; } // apagar pantallas
+
+    // ── Menú de energía de la shell (Apagar / Reiniciar / Suspender / …) ─────
+    Mod+Shift+Q hotkey-overlay-title="Power menu: apagar/reiniciar/suspender" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "power" "toggle"; }
+
+    // ── Selector de fondos de pantalla (miniaturas en el pill) ───────────────
+    Mod+Shift+W hotkey-overlay-title="Wallpapers: selector de fondos" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "wallpaper" "toggle"; }
+
+    // ── Lanzador de aplicaciones (el pill se divide y baja al centro) ────────
+    Mod+Space hotkey-overlay-title="Launcher: aplicaciones" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "launcher" "toggle"; }
+
+    // ── Panel de ajustes rápidos de la shell (la burbuja de estado expandida) ─
+    // Se abre con Mod+P o con un clic en la burbuja; se cierra con clic fuera,
+    // Escape, el ✕ o con Mod+P otra vez (toggle). No tiene auto-cierre.
+    Mod+P hotkey-overlay-title="Ajustes rápidos: panel de la shell" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "panel" "toggle"; }
+
+    // ── Calculadora de la shell (el pill se transforma en calculadora) ───────
+    Mod+Shift+C hotkey-overlay-title="Calculadora" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "calculator" "toggle"; }
+
+    // ── Centro multimedia de la shell (la burbuja de medios expandida) ────────
+    // Mod+M abre/cierra el reproductor MPRIS (toggle), igual que un clic en la
+    // burbuja de medios; se cierra con clic fuera, Escape o Mod+M de nuevo.
+    Mod+M hotkey-overlay-title="Centro multimedia: reproductor (MPRIS)" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "media" "toggle"; }
+
+    // ── Temporizador / cronómetro (Mod+Shift+T) ──────────────────────────────
+    // Mod+Shift+T abre/cierra la CONFIG dentro del pill central (Duración con
+    // presets, cuenta atrás o cronómetro, arrancar). Al arrancar, la cuenta
+    // atrás salta a una burbuja fija a la izquierda; su clic despliega las
+    // opciones (pausa, reiniciar, cancelar). Se cierra con clic fuera o Escape.
+    // Mod+Ctrl+T es la vía rápida: arranca o pausa al instante con la última
+    // configuración, sin abrir nada (útil cuando ya está sonando el minutero).
+    Mod+Shift+T hotkey-overlay-title="Temporizador: configurar (cuenta atrás / cronómetro)" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "timer" "toggle"; }
+    Mod+Ctrl+T hotkey-overlay-title="Temporizador: arrancar/pausar al instante" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "timer" "quick"; }
+
+    // ── Grabador de pantalla (Mod+Shift+R) ────────────────────────────────────
+    // Mod+Shift+R abre/cierra un panel DENTRO del pill central. Sin grabación
+    // es la CONFIG: qué grabar (pantalla completa / región / ventana),
+    // fotogramas, audio y el botón de grabar. Al arrancar, el panel se recoge y
+    // el pill se queda con la cuenta (punto rojo + tiempo) en vez de la hora; la
+    // RUEDA del ratón o del touchpad sobre el pill alterna entre las dos caras.
+    // Con una grabación ya en marcha, este mismo atajo abre el CONTROL: el
+    // fichero que se está escribiendo y los botones de pausar y parar. Clic
+    // fuera o Escape cierran.
+    // Mod+Ctrl+R es la vía rápida: graba (o para) al instante con la última
+    // configuración, sin abrir nada.
+    // El verbo `rec` lleva SIEMPRE dos argumentos: el "" del final es el que
+    // sobra en `toggle` y `quick`, y Quickshell no acepta la llamada sin él.
+    Mod+Shift+R hotkey-overlay-title="Grabador: menú o, grabando, control" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "rec" "toggle" ""; }
+    Mod+Ctrl+R hotkey-overlay-title="Grabador: grabar/parar al instante" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "rec" "quick" ""; }
+
+    // ── Panel de configuración (independiente de la shell) ───────────────────
+    // Ventana NORMAL de niri (tiled), no un overlay: se coloca en el layout al
+    // abrirla. Se cierra con el ✕, con Escape o con este mismo atajo (toggle).
+    //
+    // Va por SCRIPT y no por `qs ... ipc call` directo porque ese NO arranca la
+    // instancia: solo habla con una que ya esté corriendo, y aquí la línea de
+    // spawn-at-startup está comentada a propósito (por RAM). Con el atajo
+    // directo, niri se comía el "No running instances" y no pasaba nada.
+    // El script la levanta si falta y espera su `ping` antes de pedir el toggle.
+    Mod+Comma hotkey-overlay-title="Ajustes: panel de configuración" { spawn "~/.config/quickshell/settings-panel/scripts/settings-panel.sh" "toggle"; }
+    // Ruta con «~», y con «~» y no con $HOME, porque NO SON LO MISMO.
+    //
+    // niri ejecuta lo de `spawn` SIN SHELL, y por eso no expande las variables de
+    // entorno: `$HOME` llega literal al ejecutable, la ruta no existe y no pasa
+    // nada. Ese fallo es mudo —niri no da error, el proceso no arranca y el atajo
+    // parece roto— y es EXACTAMENTE lo que pasó aquí al cambiar la ruta del panel
+    // a $HOME por parecer más portable.
+    //
+    // El `~` sí lo expande niri, así que esta forma es a la vez portable y
+    // correcta. Comprobado con `niri msg action spawn`, que es el mismo camino que
+    // el atajo: con `~` abre el panel y con `$HOME` no hace nada.
+
+    // ── Historial del portapapeles (Windows-like) ─────────────────────────────
+    Mod+V hotkey-overlay-title="Portapapeles: historial" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "clipboard" "toggle"; }
+
+    // ── Selector de emojis (estilo Win+.) ─────────────────────────────────────
+    // Mod+. era el panel de ajustes, que se mudó a Mod+, (el clásico de
+    // ajustes). Elegir un emoji lo copia al portapapeles y cierra; luego
+    // Ctrl+V donde toque.
+    Mod+Period hotkey-overlay-title="Emojis: selector" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "emoji" "toggle"; }
+
+}

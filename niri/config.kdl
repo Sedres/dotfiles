@@ -1,0 +1,36 @@
+// ============================================================================
+//  NIRI - ARCHIVO PRINCIPAL
+//  Punto de entrada de configuración. Cada sección vive en su propio archivo
+//  dentro de conf.d/ y se carga aquí mediante `include`.
+//
+//  Los archivos se vigilan y recargan en vivo: edita, guarda y se aplica solo.
+//  Validación:  niri validate
+//  Recargar:    niri msg action load-config-file
+//
+//  Estructura:
+//    conf.d/input.kdl         -> teclado, touchpad, mouse, trackpoint
+//    conf.d/layout.kdl        -> gaps, focus-ring, border, shadow, struts
+//    conf.d/startup.kdl       -> programas al iniciar, capturas, overlay
+//    conf.d/animations.kdl    -> animaciones
+//    conf.d/window-rules.kdl  -> reglas por ventana (esquinas, flotantes...)
+//    conf.d/keybinds.kdl      -> atajos de teclado
+//    conf.d/debug.kdl         -> opciones de depuración / GPU
+//    conf.d/local.kdl         -> (opcional) ajustes propios de esta máquina
+// ============================================================================
+
+// Pide a las aplicaciones que omitan sus decoraciones propias para que niri
+// pueda dibujar el borde y las esquinas sin un rectángulo opaco detrás.
+prefer-no-csd
+
+include "conf.d/input.kdl"
+include "conf.d/layout.kdl"
+include "conf.d/startup.kdl"
+include "conf.d/animations.kdl"
+include "conf.d/window-rules.kdl"
+include "conf.d/keybinds.kdl"
+include "conf.d/cursor.kdl"
+include "conf.d/debug.kdl"
+
+// Ajustes locales por máquina (monitores, etc.). Va al final para que tenga
+// prioridad sobre lo anterior. Crea el archivo solo si lo necesitas.
+include optional=true "conf.d/local.kdl"

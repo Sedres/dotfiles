@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=Shell
+Type=sddm-theme
+Description=El login de la shell: foto borrosa, panel ancho negro con filo de silueta y el acento del escritorio. El mismo lenguaje que la pantalla de bloqueo.
+Author=sedres
+License=MIT
+Version=1.1.0
+Theme-Id=shell
+Theme-API=2.0
+MainScript=Main.qml
+ConfigFile=configs/shell.conf
+QtVersion=6

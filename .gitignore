@@ -1,0 +1,57 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Repo de configuración EN VIVO (~/.config). Se versiona TODO menos:
+#   - datos/cachés de aplicaciones (grandes y efímeros)
+#   - credenciales y secretos (NUNCA)
+# Lo que no vive en ~/.config está en `sistema/` (ver sistema/README.md).
+#
+# OJO: en .gitignore el `#` solo comenta al PRINCIPIO de línea. Nada de
+# comentarios pegados a un patrón, o el patrón deja de funcionar.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Datos de aplicaciones: no son config (y pesan) ───────────────────────────
+/google-chrome/
+/discord/
+/YouTube Music/
+/Proton/
+/configstore/
+/go/
+/session/
+/procps/
+
+# ── Credenciales y secretos: NUNCA al repo ───────────────────────────────────
+# gh/ = tokens de GitHub (hosts.yml)
+# pulse/ = cookie de autenticación de PulseAudio
+# opencode/service.json = contraseña del servicio de opencode
+/gh/
+/pulse/
+/opencode/service.json
+
+# ── Copias pesadas de proyectos (temas de Plymouth descartados) ──────────────
+/proyectos/backups/
+
+# ── VS Code: solo la config, ni cachés ni estado ─────────────────────────────
+/Code/*
+!/Code/User/
+/Code/User/*
+!/Code/User/settings.json
+!/Code/User/keybindings.json
+!/Code/User/tasks.json
+!/Code/User/chatLanguageModels.json
+!/Code/User/snippets/
+
+# ── Registros de las apps propias (gridcraft/wordcraft/photocraft) ───────────
+/gridcraft/logs/
+/wordcraft/logs/
+/photocraft/logs/
+
+# ── Copias y temporales ──────────────────────────────────────────────────────
+*.bak
+*.bak-*
+*~
+*.tmp
+*.orig
+*.rej
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

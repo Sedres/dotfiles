@@ -1,0 +1,91 @@
+# Índice de temas Plymouth (orden = los previews 1-80)
+# Uso:  sudo bash ~/.config/proyectos/instalar-plymouth.sh <NUM|NOMBRE>
+
+── pack_1 ─────────────────────────────────────────────
+ 1  abstract_ring        display abstract ring
+ 2  abstract_ring_alt    display another abstract ring
+ 3  alienware            display alienware logo
+ 4  angular              display kinda fireworks
+ 5  angular_alt          display kinda fireworks, alternate
+ 6  black_hud            display a black animated hud
+ 7  blockchain           display blockchain animation
+ 8  circle               display a sci-fi circle
+ 9  circle_alt           display colorful concentric circles
+10  circle_flow          display colorful concentric circles flow
+11  circle_hud           display circle hud
+12  circuit              display a animated circuit
+13  colorful             display colorful rings forming a tunnel
+14  colorful_loop        display a beautiful colorful loop
+15  colorful_sliced      display colorful sliced sphere
+16  connect              display connecting dots animation
+17  cross_hud            display a HUD
+18  cubes                display cubes floating in a sphere
+19  cuts                 display ninja style cuts
+20  cuts_alt             display ninja style cuts
+
+── pack_2 ─────────────────────────────────────────────
+21  cyanide              display a sci-fi ring
+22  cybernetic           display sci-fi startup
+23  dark_planet          display a black blobby planet
+24  darth_vader          display darth vader from starwars
+25  deus_ex              display rotating triangle infinitely
+26  dna                  display animated DNA
+27  double               display double circles
+28  dragon               display a dragon
+29  flame                display blue flames
+30  glitch               display a glitching sci-fi hud
+31  glowing              display a sci-fi glowing sphere
+32  green_blocks         display cube made with green blocks
+33  green_loader         display a green loading icon
+34  hexagon              display a small hexagon style geometry
+35  hexagon_2            display hexagon
+36  hexagon_alt          display alternate hexagon
+37  hexagon_dots         display hexagon dots
+38  hexagon_dots_alt     display hexagon dots alternate
+39  hexagon_hud          display hexagon hud
+40  hexagon_red          display many red hexagons
+
+── pack_3 ─────────────────────────────────────────────
+41  hexa_retro           display retro styled hexagons
+42  hud                  display a sci-fi loader
+43  hud_2                display sci-fi HUD
+44  hud_3                display sci-fi HUD
+45  hud_space            display opening spaceship doors
+46  ibm                  display ibm style startup
+47  infinite_seal        display infinite style seal
+48  ironman              display iron man hud
+49  liquid               display liquid style loader
+50  loader               display a cool loader
+51  loader_2             display a loader
+52  loader_alt           display a loader
+53  lone                 display an amazing particals animation
+54  metal_ball           display an inside-out metal ball
+55  motion               display a sweet purple ball in motion
+56  optimus              display optimus prime head
+57  owl                  display an owl
+58  pie                  display a clock style pie
+59  pixels               display floating pixel balls 
+60  polaroid             display a nice colorful loader
+
+── pack_4 ─────────────────────────────────────────────
+61  red_loader           display a red loading sphere
+62  rings                display orbital rings
+63  rings_2              display rings
+64  rog                  display ROG logo
+65  rog_2                display ROG logo
+66  seal                 display seal
+67  seal_2               display seal
+68  seal_3               display another seal animation
+69  sliced               display a sliced sphere
+70  sphere               display a colorful sphere
+71  spin                 display spinning circles
+72  spinner_alt          display a spinner
+73  splash               display a animated particle circle
+74  square               display a nice bonds animation forming a square inside circle
+75  square_hud           display a sci-fi square hud
+76  target               display targeting animation
+77  target_2             display a sci-fi targeting HUD
+78  tech_a               display tech rings
+79  tech_b               display alt tech rings
+80  unrap                display a... sci-fi triangle thingy, i don't know what to put here anymore...
+

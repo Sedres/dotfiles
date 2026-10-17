@@ -1,0 +1,195 @@
+/* >>> MATUGEN (bloque generado por gtk-accent.sh; NO editar a mano) >>> */
+@define-color accent       #ffb1c4;
+@define-color accent-tint  #473438;
+@define-color accent-fg    #ffdce4;
+@define-color accent-ring  rgba(255, 177, 196, 0.35);
+@define-color accent-dim   #9e6e7a;
+@define-color fg           #efdfe1;
+@define-color fg-dim       #9e8c8f;
+/* <<< MATUGEN <<< */
+
+/* ============================================================================
+   MONOCROMO (opencode) — tema GTK4 (espejo de gtk-3.0/gtk.css)
+   ----------------------------------------------------------------------------
+   Paleta calcada del terminal (TUI de opencode): grises, sin color, opaco.
+     - fondo #0A0A0A · panel/cabecera #141414 · realce #1E1E1E
+     - texto y acento los pone matugen (bloque de arriba)
+   OJO: esto solo afecta a apps GTK4 "planas". Las apps libadwaita (Nautilus,
+   GNOME Settings, etc.) cargan su propio tema por encima y pueden ignorar
+   buena parte de esto; no es un bug, es cómo funciona libadwaita.
+   ========================================================================== */
+
+@define-color base          rgba(10, 10, 10, 0.85);
+@define-color surface       rgba(20, 20, 20, 0.90);
+@define-color surface-hover #1E1E1E;
+@define-color border        #2B2B2B;
+@define-color border-soft   #1E1E1E;
+/* La paleta (acento, texto, atenuado) la genera gtk-accent.sh en el bloque de
+   arriba, desde matugen (ver gtk-3.0). */
+
+/* ── Base: ventana y contenedores raíz ───────────────────────────────────── */
+window, .background {
+    background-color: @base;
+    color: @fg;
+}
+window:backdrop, .background:backdrop {
+    background-color: rgba(6, 6, 6, 0.85);
+}
+
+/* Nodos de contenido siempre transparentes (el fondo lo pone la ventana) */
+image, label, text, arrow, separator, spinner, check, radio, switch, box, grid {
+    background-color: transparent;
+}
+
+/* ── Cabeceras ───────────────────────────────────────────────────────────── */
+headerbar, .titlebar {
+    background-color: @surface;
+    background-image: none;
+    color: @fg;
+    border: none;
+    border-bottom: 1px solid @border;
+    box-shadow: none;
+    min-height: 42px;
+    padding: 4px 8px;
+}
+headerbar:backdrop, .titlebar:backdrop { background-color: rgba(16, 16, 16, 0.90); }
+
+/* ── Botones: planos, hover tipo gris ────────────────────────────────────── */
+button {
+    background-color: transparent;
+    background-image: none;
+    color: @fg;
+    border: none;
+    border-radius: 8px;
+    box-shadow: none;
+    padding: 4px 10px;
+    min-height: 26px;
+}
+button:hover { background-color: rgba(255, 255, 255, 0.08); }
+button:active, button:checked, button:selected {
+    background-color: @accent-tint;
+    color: @accent-fg;
+}
+button:disabled { color: @fg-dim; opacity: 0.6; }
+
+/* ── Campos de texto ─────────────────────────────────────────────────────── */
+entry, spinbutton, searchentry {
+    background-color: @surface;
+    background-image: none;
+    color: @fg;
+    border: 1px solid @border;
+    border-radius: 8px;
+    padding: 4px 8px;
+    box-shadow: none;
+}
+entry:focus, spinbutton:focus, searchentry:focus {
+    border-color: @accent;
+    box-shadow: 0 0 0 1px @accent-ring;
+}
+
+/* ── Popovers y menús flotantes ──────────────────────────────────────────── */
+popover.background, popover {
+    background-color: @surface;
+    background-image: none;
+    color: @fg;
+    border: 1px solid @border;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+popover.background > contents, popover > contents {
+    background-color: @surface;
+    border-radius: 10px;
+}
+popover modelbutton {
+    background: transparent;
+    color: @fg;
+    border-radius: 6px;
+    padding: 5px 10px;
+}
+popover modelbutton:hover {
+    background-color: @accent-tint;
+    color: @accent-fg;
+}
+
+/* ── Tooltips ────────────────────────────────────────────────────────────── */
+tooltip, tooltip.background {
+    background-color: rgba(30, 30, 30, 0.95);
+    background-image: none;
+    color: @fg;
+    border: 1px solid @border;
+    border-radius: 8px;
+    padding: 4px 8px;
+}
+
+/* ── Barras de desplazamiento finas ──────────────────────────────────────── */
+scrollbar slider {
+    background-color: rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    min-width: 6px;
+    min-height: 6px;
+    margin: 2px;
+}
+scrollbar slider:hover { background-color: rgba(238, 238, 238, 0.5); }
+
+/* ── Selección de texto / filas ──────────────────────────────────────────── */
+selection { background-color: @accent-tint; color: @accent-fg; }
+
+/* ── Pestañas ────────────────────────────────────────────────────────────── */
+notebook > header {
+    background-color: @surface;
+    border: none;
+    border-bottom: 1px solid @border;
+}
+notebook > header tabs tab {
+    background-color: transparent;
+    color: @fg-dim;
+    border-radius: 8px 8px 0 0;
+    padding: 6px 14px;
+}
+notebook > header tabs tab:hover { background-color: @surface-hover; color: @fg; }
+notebook > header tabs tab:checked {
+    background-color: @surface-hover;
+    color: @accent;
+    box-shadow: inset 0 -2px 0 @accent;
+}
+
+/* ── Barra de progreso ───────────────────────────────────────────────────── */
+progressbar trough {
+    background-color: @surface-hover;
+    border: 1px solid @border;
+    border-radius: 8px;
+    min-height: 10px;
+}
+progressbar progress {
+    background-color: @accent;
+    border-radius: 8px;
+    background-image: linear-gradient(to bottom, @accent, @accent-dim);
+}
+
+/* ── Selector de archivos GTK4 (si algún día se usa) ───────────────────────── */
+filechooser, .filechooser { background-color: transparent; color: @fg; }
+placessidebar, placessidebar list, placessidebar scrolledwindow {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: @fg;
+}
+placessidebar row, placessidebar list row {
+    background: transparent;
+    border-radius: 8px;
+    padding: 5px 8px;
+    min-height: 26px;
+}
+placessidebar row:hover { background-color: @surface-hover; }
+placessidebar row:selected {
+    background-color: @accent-tint;
+    color: @accent-fg;
+    box-shadow: inset 2px 0 0 @accent;
+}
+pathbar, .path-bar { background: transparent; }
+pathbar button, .path-bar button {
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    padding: 3px 9px;
+    color: @fg-dim;
+}
+pathbar button:hover { background-color: rgba(255, 255, 255, 0.08); color: @fg; }

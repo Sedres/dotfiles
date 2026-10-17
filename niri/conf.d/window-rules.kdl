@@ -1,0 +1,98 @@
+// ============================================================================
+//  REGLAS DE VENTANA (window-rules)
+//  Comportamiento por aplicación. EL ORDEN IMPORTA: la primera regla que
+//  coincide es la que se aplica.
+//  Documentación: https://niri-wm.github.io/niri/Configuration:-Window-Rules
+// ============================================================================
+
+// ── Esquinas redondeadas para TODAS las ventanas ─────────────────────────────
+window-rule {
+    geometry-corner-radius 15
+    clip-to-geometry true
+
+    // Activa blur para cualquier aplicación que use un fondo transparente.
+    // xray es eficiente y muestra el wallpaper como fondo del cristal.
+    background-effect {
+        blur true
+        xray true
+    }
+}
+
+// Ajusta el radio según tu gusto (5-16 suele verse bien).
+// Quita clip-to-geometry si alguna app muestra contenido cortado.
+
+// ── Foot: cristal real sobre lo que queda debajo ──────────────────────────────
+// Foot pide blur él mismo con blur=yes en su config (blur nativo por el
+// protocolo ext-background-effect). La regla de niri se queda como respaldo
+// para que el efecto siga al recargar el config sin reabrir foot.
+window-rule {
+    match app-id=r#"^foot$"#
+
+    background-effect {
+        blur true
+        xray false   // incluye las ventanas de debajo, no solo el wallpaper
+    }
+}
+
+// ── Kitty: cristal pero barato (xray=true = solo difumina el wallpaper) ──────
+// xray=true: Niri precalcula el blur sobre el wallpaper (prácticamente gratis).
+// Si algún día quieres ver las ventanas de detrás a través de la terminal,
+// cambia a xray false (modo caro: re-blur continuo de lo que hay detrás).
+window-rule {
+    match app-id=r#"^kitty$"#
+
+    background-effect {
+        blur true
+        xray true
+    }
+}
+
+// ── WezTerm: soluciona su bug de configuración inicial ───────────────────────
+window-rule {
+    match app-id=r#"^org\.wezfurlong\.wezterm$"#
+    default-column-width {}
+}
+
+// ── Firefox Picture-in-Picture: flotante por defecto ─────────────────────────
+window-rule {
+    match app-id=r#"firefox$"# title="^Picture-in-Picture$"
+    open-floating true
+}
+
+// ── Thunar: opaco, como la TUI del terminal ──────────────────────────────────
+// El cristal anterior lo aportaba esta opacidad; ahora el tema GTK ya es
+// monocromo opaco (#0A0A0A / #141414), así que aquí se deja a 1.0.
+// (Si algún día quieres cristal, baja el alfa en gtk.css Y pon esto a ~0.9.)
+window-rule {
+    match app-id=r#"^thunar$"#
+    opacity 1.0
+}
+
+// ── Selector de archivos / diálogos GTK3 del portal ──────────────────────────
+// «Seleccionar archivo» (web, apps...) NO lo dibuja la app: lo abre el portal
+// xdg-desktop-portal-gtk, así que su ventana tiene app-id "xdg-desktop-portal-gtk".
+// Mismo tratamiento que Thunar para que el diálogo sea coherente.
+window-rule {
+    match app-id=r#"^xdg-desktop-portal-gtk$"#
+    opacity 1.0
+}
+
+// ── Ejemplos que puedes añadir ───────────────────────────────────────────────
+
+// Flotante por defecto para diálogos:
+// window-rule {
+//     match title="^Save$" app-id=".*"
+//     open-floating true
+// }
+
+// Una app sin redondear:
+// window-rule {
+//     match app-id="alacritty"
+//     geometry-corner-radius 0
+// }
+
+// Ocultar de la captura de pantalla (gestores de contraseñas):
+// window-rule {
+//     match app-id=r#"^org\.keepassxc\.KeePassXC$"#
+//     block-out-from "screen-capture"
+// }

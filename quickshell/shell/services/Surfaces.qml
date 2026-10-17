@@ -1,0 +1,155 @@
+pragma Singleton
+
+import Quickshell
+import QtQuick
+
+import qs.services
+
+// Las superficies de la shell y quién tiene que cerrar quién.
+//
+// El island se MUEVE (morph) según cuál esté puesta, así que solo puede haber
+// una: si dos quedan a la vez, la lista de `states` de Island.qml se queda sin
+// ningún `when` que cuadre y la píldora conserva las medidas del morph anterior
+// con los contenidos de las dos dentro — el «se queda pillado» que se veía al
+// abrir los fondos con el panel del grabador puesto.
+//
+// Antes cada `open()` de cada servicio repetía su propia lista de «lo que hay que
+// cerrar», y por eso se colaban: `Media.open()` solo cerraba el panel y la vista
+// «hoy»; `Power`, `Wallpapers` y `Launcher` no cerraban la burbuja de medios; ni
+// ellos ni el overlay de captura cerraban los dos paneles del pill; y
+// `Chrono.openOptions()` no cerraba el menú de energía, ni los fondos, ni el
+// lanzador (con esos dos abiertos a la vez el island se quedaba sin estado, que
+// es justo el fallo que decía el comentario de `states`). Aquí está la tabla
+// entera y `open()` la aplica: abrir una superficie es un `Surfaces.open("nombre")`
+// y no se puede olvidar de nadie.
+Singleton {
+  id: root
+
+  // Los nombres, en orden de PRIORIDAD. Solo importa para el caso de que dos
+  // quedaran puestas a la vez, que hoy no puede pasar porque `open()` cierra las
+  // demás: si llegara a pasar, `active` se queda con la primera que encuentre y
+  // el resultado está definido, en vez de dejar el island sin estado. El orden
+  // reproduce el que tenían los `when` de Island.qml: el grabador y el
+  // temporizador por delante de todo, luego los tres menús, y la vista «hoy» al
+  // final (era la única a la que ningún otro `when` negaba, así que era la que
+  // siempre perdía).
+  readonly property var order: [
+    "record", "chrono", "power", "wallpaper", "launcher",
+    "clipboard", "emoji", "calc", "today", "panel", "media", "screenshot"
+  ]
+
+  // La única superficie puesta, o "" si el island está en reposo. Se DERIVA de
+  // las banderas de los servicios en vez de guardarse: así no puede
+  // desincronizarse de quien las mueva, y que sea solo una no es una promesa de
+  // cada `open()` sino una consecuencia de cómo está escrito.
+  //
+  // MAPA de qué bandera mira cada nombre (los nombres son alias cortos, no los
+  // ids de los servicios): power→Power.menuActive, wallpaper→Wallpapers.menuActive,
+  // launcher→Launcher.menuActive, clipboard→Clipboard.menuActive,
+  // emoji→Emoji.menuActive, calc→Calculator.menuActive, panel→Panel.expanded,
+  // media→Media.expanded, today→Today.active, screenshot→Screenshot.menuOpen,
+  // chrono→Chrono.configOpen|expanded, record→Record.menuOpen|expanded.
+  // Quien añada una superficie la registra aquí (order, active, morphs, caught
+  // y _close) y en Island.qml (bandera, estado, contenido y transiciones).
+  readonly property string active:
+      Record.menuOpen || Record.expanded ? "record"
+    : Chrono.configOpen || Chrono.expanded ? "chrono"
+    : Power.menuActive ? "power"
+    : Wallpapers.menuActive ? "wallpaper"
+    : Launcher.menuActive ? "launcher"
+    : Clipboard.menuActive ? "clipboard"
+    : Emoji.menuActive ? "emoji"
+    : Calculator.menuActive ? "calc"
+    : Today.active ? "today"
+    : Panel.expanded ? "panel"
+    : Media.expanded ? "media"
+    : Screenshot.menuOpen ? "screenshot"
+    : ""
+
+  // Las que hacen MORF: las que cambian las medidas de la píldora, o sea las que
+  // tienen un estado propio en Island.qml. Las otras tres son burbujas u overlay
+  // aparte y para el island cuentan solo como «no está en reposo».
+  //
+  // Se escribe como un conjunto de las MISMAS banderas que usa `active` de
+  // arriba, y no como `root.active === "..."`, por un motivo que costó trabajo
+  // encontrar (ver el comentario de las seis banderas del root en Island.qml):
+  // el motor de estados de `Island.qml` decide qué estado está puesto
+  // evaluando `when` como `!root.morphs` (pill) y `root.launcher` (launcher).
+  // Si `morphs` se actualizara ANTES que `root.launcher` —y con este
+  // `root.active` de en medio así pasaba—, había un instante en que `morphs`
+  // ya valía `true` y `launcher` todavía `false`: los dos `when` falsos a la
+  // vez, ningún estado activo, el motor caía al estado vacío `""` y la
+  // transición `pill→launcher` no llegaba a buscarse nunca. El launcher se
+  // veía como un rectángulo negro.
+  readonly property bool morphs: Record.menuOpen || Record.expanded
+    || Chrono.configOpen || Chrono.expanded
+    || Power.menuActive
+    || Wallpapers.menuActive
+    || Launcher.menuActive
+    || Clipboard.menuActive
+    || Emoji.menuActive
+    || Calculator.menuActive
+    || Today.active
+
+  // Las que comparten el capturador de clics de PanelCatcher (la ventana
+  // invisible que se come el clic de fuera). Lista aparte porque ese `visible`
+  // también tenía su propia enumeración, que se podía desincronizar de la tabla.
+  readonly property bool caught: root.active === "panel" || root.active === "media"
+    || root.active === "today" || root.active === "chrono" || root.active === "record"
+    || root.active === "clipboard" || root.active === "calc"
+
+  // ── Abrir ──────────────────────────────────────────────────────────────────
+  // "Lo último gana": se descarta cualquier OSD o banner abierto (para que la
+  // píldora pueda morfificar) y se cierran TODAS las demás superficies.
+  //
+  // Quien llama pone su propia bandera DESPUÉS de esto, nunca antes: así un
+  // `open()` que acabe llamando a otro `open()` (al cancelar el overlay de
+  // captura en modo grabador se devuelve al panel del grabador) no se queda a
+  // medias con las dos banderas puestas.
+  function open(name: string): void {
+    root.supersede()
+    for (var i = 0; i < root.order.length; ++i)
+      if (root.order[i] !== name)
+        root._close(root.order[i])
+  }
+
+  // Cerrar todas sin abrir ninguna. Lo usan los tres OSD (audio, brillo) y el
+  // banner de notificación, que compiten por el mismo sitio de la píldora y
+  // también son «lo último gana»: antes solo cerraban cuatro superficies
+  // (hoy, energía, fondos y lanzador) y se dejaban el panel, la burbuja de medios
+  // y los dos paneles del pill abiertos debajo del OSD.
+  function closeAll(): void {
+    for (var i = 0; i < root.order.length; ++i)
+      root._close(root.order[i])
+  }
+
+  // Todo lo que hay que apagar para que algo se pueda ver: los otros dos OSD, el
+  // banner pendiente y todas las superficies. No ENCIENDE nada: de su propio
+  // `osdActive` se encarga quien llama, al final.
+  function supersede(): void {
+    Audio.osdActive = false
+    Brightness.osdActive = false
+    Notifications.closeCurrent()
+    root.closeAll()
+  }
+
+  // Cómo se cierra cada una. Lo único que no es «baja tu bandera» es la captura:
+  // `Screenshot.close()` en modo «rec» devuelve el PANEL DEL GRABADOR
+  // (`Record.openMenu()`), así que cerrar el overlay desde aquí se llamaría a sí
+  // mismo sin fin. `resetRec()` solo lo deja como estaba, que es lo que quiere
+  // quien abre otra cosa.
+  function _close(name: string): void {
+    if (name === "panel") Panel.close()
+    else if (name === "media") Media.close()
+    else if (name === "today") Today.close()
+    else if (name === "power") Power.close()
+    else if (name === "wallpaper") Wallpapers.close()
+    else if (name === "launcher") Launcher.close()
+    else if (name === "clipboard") Clipboard.close()
+    else if (name === "emoji") Emoji.close()
+    else if (name === "calc") Calculator.close()
+    else if (name === "screenshot") Screenshot.resetRec()
+    else if (name === "chrono") Chrono.closeAll()
+    else if (name === "record") Record.closeAll()
+  }
+}

@@ -1,0 +1,8 @@
+[Unit]
+Description=Vigila settings.json de la shell para el arranque (Plymouth)
+
+[Path]
+PathChanged=/home/sedres/.config/quickshell/shell/config/settings.json
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,155 @@
+# ============================================================================
+#  PROMPT — el idioma de la isla, llevado al terminal
+#
+#  El escritorio (Quickshell + niri) dice las cosas de una sola forma: UNA
+#  píldora oscura flotante, el texto claro encima y, separando lo que hay
+#  dentro, un filete fino; el color lo pone el tema, que sale del fondo. Este
+#  prompt copia eso con lo que da un terminal:
+#
+#   · Una sola CÁPSULA para toda la línea, con los extremos redondeados de
+#     Theme.pill (radio = alto / 2) y los datos dentro separados por el mismo
+#     filete de la isla: aquí es una barra «│» pintada del color del fondo, o
+#     sea un hueco en la píldora por el que se ve lo de debajo, que es
+#     exactamente lo que hace Theme.silhouette.
+#   · Los COLORES se piden POR NOMBRE (bright-black, bright-white…), no en hex.
+#     Los pone la terminal, que ya los regenera desde el fondo del escritorio
+#     (kitty-matugen.sh -> paleta-matugen.py -> kitty/theme.conf, y kitty lo
+#     recarga en caliente con SIGUSR1). Escritos a mano aquí habría dos
+#     verdades, y la de aquí se quedaría con el fondo de la semana pasada. Por
+#     eso NO se usa el bloque [palettes.ii] del final: se conserva tal cual (lo
+#     escribía el sistema de temas viejo) pero `palette` se deja sin poner.
+#   · Lo único que no se deja al terminal es lo que SIGNIFICA algo, que en la
+#     shell tampoco es configurable (Theme): el blanco del acento —el mismo del
+#     anillo de foco de niri— y el rojo de «esto ha fallado».
+#   · Los glifos son los tres del set «md» que ya usa la shell (Glyphs.qml:
+#     carpeta, rama y reloj). No se estrena ninguno: un glifo que falte en la
+#     fuente se pinta como un cuadrado vacío y no hay forma de saberlo desde
+#     aquí.
+#
+#  La línea de arriba es la información y aparece SOLO si tiene algo que decir
+#  (sin repo, ni rama; sin tardanza, ni duración); debajo se escribe. Es la misma
+#  división que hace la isla, que flota por encima del trabajo.
+#
+#  Cuidado al tocar los formatos: starship pinta el texto fijo de un módulo
+#  aunque el módulo no tenga nada que contar. Los filetes van en los módulos que
+#  solo existen cuando tienen contenido (rama, estado de git, duración), NUNCA
+#  en los que pueden salir vacíos, o quedaría un filete suelto colgando dentro
+#  de la píldora. Por eso el de git_status va sin filete y sin un solo espacio
+#  fijo: en un repo limpio no tiene nada que decir y desaparece entero, y el
+#  aire de delante lo pone el espacio con el que cierra la rama.
+# ============================================================================
+
+# La línea que se escribe va pegada a lo anterior, que ya deja su aire.
+add_newline = false
+
+format = """
+[\ue0b6](fg:bright-black)$hostname$directory$git_branch$git_state$git_status$cmd_duration[\ue0b4](fg:bright-black)
+$character"""
+
+[character]
+# El galón, con el mismo símbolo en los dos estados y solo el color cambiando,
+# porque el color es lo que significa algo: blanco = acento de la isla y anillo
+# de foco de niri (#ffffff); rojo = Theme.danger, literal.
+success_symbol = "[❯](bold fg:#ffffff)"
+error_symbol = "[❯](bold fg:#ff8f8f)"
+vimcmd_symbol = "[❮](bold fg:#ffffff)"
+
+[hostname]
+# Solo al entrar por SSH: en tu máquina la isla no repite el nombre, y aquí
+# tampoco. Lleva él el filete de detrás porque a quien sigue (la carpeta) le
+# toca ir primero cuando no hay SSH.
+ssh_only = true
+format = """[ $hostname ](fg:bright-white bg:bright-black)[ │ ](fg:black bg:bright-black)"""
+
+[directory]
+# Abre la píldora (los extremos van en `format`, arriba, para que la cápsula sea
+# una sola aunque un módulo no salga). El icono va en el tono atenuado de la
+# isla (color7 = on_surface_variant, el que la shell usa para lo secundario) y
+# la ruta en el foreground.
+truncation_length = 6
+truncation_symbol = "…/"
+home_symbol = "~"
+read_only = " \uf456"
+format = """[ 󰉋 ](fg:white bg:bright-black)[$path ](fg:bright-white bg:bright-black)[$read_only](fg:#fab387 bg:bright-black)"""
+
+[directory.substitutions]
+"Desktop" = "  "
+"Documents" = "  "
+"Downloads" = "  "
+"Music" = " 󰎈 "
+"Pictures" = "  "
+"Videos" = "  "
+"GitHub" = " 󰊤 "
+
+[git_branch]
+# El glifo es el de la shell y el `…` de la rama larga, su truncation_symbol. La
+# rama remota solo sale si no es la misma, que es cuando aporta algo.
+symbol = "󰘬"
+truncation_length = 12
+truncation_symbol = "…"
+format = """[ │ ](fg:black bg:bright-black)[$symbol $branch(:$remote_branch) ](fg:bright-white bg:bright-black)"""
+
+[git_state]
+# Rebase, merge, cherry-pick…: mientras dura, el prompt tiene que decirlo. En
+# ámbar, que es el tono de «atención» de la isla (el mismo de la batería baja).
+format = """[ │ ](fg:black bg:bright-black)[ $state($progress_current/$progress_total) ](fg:#fab387 bg:bright-black)"""
+
+[git_status]
+# Sin emoji: el escritorio no tiene ni uno y una 🏎️ en medio de una barra
+# monocroma canta. Los símbolos ya están en la fuente (flechas, ●, ✗) y los
+# colores son los semánticos de Theme: verde para lo que ya está listo, rojo
+# para lo que se ha borrado o está en conflicto. Va sin filete propio y pegado a
+# la rama, que es su sitio: se lee «main ● ?», no «main │ ● ?».
+conflicted = "[ ✗](bold fg:#ff8f8f)"
+ahead = " ⇑"
+behind = " ⇓"
+diverged = " ↕"
+untracked = " ?"
+stashed = " ≡"
+modified = " ●"
+staged = "[ +$count](fg:#6fd98f)"
+renamed = " »"
+deleted = "[ -$count](fg:#ff8f8f)"
+# El formato NO lleva nada fijo (ni un espacio): en un repo limpio, el módulo
+# no tiene nada y desaparece del todo. El aire de delante lo pone el espacio con
+# el que cierra el formato de la rama.
+format = """[$all_status$ahead_behind](fg:bright-white bg:bright-black)"""
+
+[cmd_duration]
+# Solo si el comando se hizo notar. Con `min_time = 0` salía un «0s» en cada
+# prompt, que era la mitad de la suciedad que tenía esto.
+min_time = 2000
+show_milliseconds = false
+format = """[ │ ](fg:black bg:bright-black)[ 󰪢 $duration ](fg:bright-white bg:bright-black)"""
+
+# Auto-generated by ii wallpaper theming system
+# Do not edit manually - changes will be overwritten
+# This file provides Material You colors to your Starship prompt
+
+[palettes.ii]
+primary = '#BAC9D1'
+onPrimary = '#253239'
+secondary = '#C0C7CD'
+onSecondary = '#2A3136'
+tertiary = '#B4CAD6'
+onTertiary = '#1F333D'
+surface = '#121314'
+onSurface = '#E4E2E3'
+background = '#1B1C1B'
+foreground = '#ADA9A4'
+black = '#1B1C1B'
+red = '#C48B9F'
+green = '#9FBCA8'
+yellow = '#C0B18E'
+blue = '#8FA3B7'
+magenta = '#AC9EB5'
+cyan = '#A0C5C6'
+white = '#ADA9A4'
+bright_black = '#5E5F62'
+bright_red = '#D5ADBB'
+bright_green = '#B8D4C1'
+bright_yellow = '#D4C9AC'
+bright_blue = '#AFC4D8'
+bright_magenta = '#CDBFD5'
+bright_cyan = '#C0E6E7'
+bright_white = '#E3E2E4'

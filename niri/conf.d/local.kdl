@@ -1,0 +1,19 @@
+// ============================================================================
+//  AJUSTES LOCALES (opcional)
+//  ESTE ARCHIVO ES OPCIONAL: si no existe, niri no falla (include optional).
+//  Úsalo para cosas que cambian según la máquina: monitores, DPI, etc.
+//  Al cargarse AL FINAL, tiene prioridad sobre el resto de archivos.
+// ============================================================================
+
+// ── Monitores ────────────────────────────────────────────────────────────────
+// Para ver tus outputs: niri msg outputs
+// output "eDP-1" {
+//     mode "1920x1080@140.030"   // resolución y refresco
+//     scale 2                    // escala de densidad (integer o 1.5, 1.25...)
+//     position x=1280 y=0         // posición en el espacio global
+//     transform "normal"          // normal | 90 | 180 | 270 | flipped...
+// }
+
+// ── Otros ajustes típicos por máquina ────────────────────────────────────────
+// modo por defecto trabajando en vertical:
+// layout { center-focused-column "always" }

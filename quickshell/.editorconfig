@@ -1,0 +1,32 @@
+# Sangría y finales de línea del proyecto.
+# Está en la RAÍZ a propósito: los `editorconfig` se heredan hacia abajo, así que
+# desde aquí también el panel. Estaba dentro de `shell/` cuando solo había
+# ese programa, y con dos el sitio de la regla es el repositorio entero.
+#
+# Todo el código QML/JS del repo va a 2 espacios (medido sobre el proyecto entero).
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{qml,js}]
+indent_style = space
+indent_size = 2
+max_line_length = 100
+
+[*.{c,h}]
+indent_style = space
+indent_size = 4
+
+# Los scripts del repo son POSIX sh / bash.
+[*.{sh,bash}]
+indent_style = space
+indent_size = 2
+
+[*.{json,md,xml,kdl,yml,yaml}]
+indent_style = space
+indent_size = 2

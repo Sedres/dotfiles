@@ -1,0 +1,49 @@
+{
+  "_comentario": "PLANTILLA. Copiala a config/settings.json solo si quieres cambiar algún valor; la shell arranca igual sin ella, usando los defaults de services/Settings.qml. Los cambios se guardan solos aquí, así que este fichero es de cada máquina: no se versiona (ver .gitignore).",
+
+  "clockFormat": "hh:mm",
+  "background": "#000000",
+  "foreground": "#e8edf4",
+  "accent": "#6fc2ff",
+  "muted": "#8b95a5",
+
+  "islandPositionX": 50,
+  "islandTopMargin": 10,
+  "islandBottomMargin": 2,
+  "islandShape": "pill",
+  "islandWorkspaces": "always",
+  "islandWorkspacesDuration": 1600,
+
+  "osdDuration": 2400,
+  "osdIconFont": "Symbols Nerd Font",
+  "osdIconSet": "md",
+  "minBrightness": 10,
+  "notifyDuration": 5000,
+
+  "timerLastSec": 600,
+  "timerLastMode": "countdown",
+  "timerSound": true,
+  "nightIntensity": 63,
+
+  "recordLastMode": "window",
+  "recordFps": 60,
+  "recordAudio": true,
+  "recordMic": false,
+  "recordAudioBackend": "pulse",
+  "recordDir": "",
+  "screenshotDir": "",
+  "screenshotClip": true,
+
+  "powerOffCmd": "systemctl poweroff",
+  "rebootCmd": "systemctl reboot",
+  "suspendCmd": "systemctl suspend",
+  "lockCmd": "",
+  "language": "es",
+
+  "wallpaper": "",
+  "wallpaperDir": "",
+
+  "terminalCmd": "foot -e",
+  "notifMuted": false,
+  "btPower": false
+}

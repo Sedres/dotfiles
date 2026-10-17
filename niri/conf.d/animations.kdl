@@ -1,0 +1,24 @@
+// ============================================================================
+//  ANIMACIONES (animations) — MÁXIMA LIGEREZA
+//  Documentación: https://niri-wm.github.io/niri/Configuration:-Animations
+//  Sin shaders custom: Niri usa su animación por defecto (scale+fade),
+//  que no calcula ruido por píxel -> la más barata posible.
+//  (Antes: shader "smoke" de https://github.com/liixini/shaders)
+// ============================================================================
+
+animations {
+    // off
+
+    window-open {
+        duration-ms 250
+        curve "ease-out-cubic"
+    }
+
+    window-close {
+        duration-ms 250
+        curve "ease-out-cubic"
+    }
+
+    // Otros ejemplos de curvas: "ease-out", "ease-in-out", "linear"
+    // slowdown 3.0  // ralentiza todas las animaciones (valores < 1 aceleran)
+}

@@ -1,0 +1,58 @@
+// ============================================================================
+//  LAYOUT (layout)
+//  Cómo se posicionan y dimensionan las ventanas.
+//  Documentación: https://niri-wm.github.io/niri/Configuration:-Layout
+// ============================================================================
+
+layout {
+    // Espacio entre ventanas (px lógicos)
+    gaps 10
+
+    // Cuándo centrar la columna al cambiar de foco:
+    // "never" | "always" | "on-overflow"
+    center-focused-column "never"
+
+    // Ancho por defecto de las ventanas nuevas
+    default-column-width { proportion 0.5; }
+
+    // Anchos entre los que alterna Mod+R
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+
+    // Anillo de foco: luz de cristal. El grosor y la opacidad se eligen para
+    // que la ventana elegida en la captura con clic (pick-window) se vea claro:
+    // 2 px y azul casi opaco se distinguen del fondo incluso en 1 segundo.
+    focus-ring {
+        width 1
+        active-color "#ffb1c4d9"
+        inactive-color "#ffb1c414"
+
+        // Gradiente en lugar de color sólido (opcional):
+        // active-gradient from="#80c8ff" to="#c7ff7f" angle=45
+    }
+
+    // Borde permanente: el "canto" del cristal (1 px de luz, casi blanco)
+    border {
+        // on
+        width 1
+        active-color "#ffb1c440"
+        inactive-color "#ffb1c41a"
+        urgent-color "#ff8fa3b3" // ventanas que piden atención
+    }
+
+    // Sombra: separación suave del cristal sobre el fondo (ligera optimizada)
+    shadow {
+        // on
+        softness 20 // 40 -> 20 (más barata por frame)
+        spread 4        // 8 -> 4
+        offset x=0 y=6
+        color "#00000099"
+    }
+
+    // Struts: encogen el área ocupada por las ventanas
+    // (útil para barras tipo panel que no usan layer-shell)
+    struts { }
+}

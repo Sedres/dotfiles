@@ -1,0 +1,22 @@
+// ── Cursor ────────────────────────────────────────────────────────────────
+// Tema de cursor "Vision Cursor" (minimalista, estilo Windows 11), instalado
+// en ~/.local/share/icons/Vision-{Black,White}. Los dos están disponibles;
+// aquí se activa el NEGRO. Para cambiar al blanco, basta con poner
+// xcursor-theme "Vision-White".
+cursor {
+    // 32 px: el tema trae 32/48/64/96/128, así que 32 es el menor nativo y no
+    // hay que escalar nada. niri además exporta XCURSOR_THEME/XCURSOR_SIZE a
+    // los procesos hijos, para que las apps muestren el mismo cursor que el
+    // compositor.
+    xcursor-theme "Vision-Black"
+    xcursor-size 32
+}
+
+// ── OJO al cambiar esto ──────────────────────────────────────────────────────
+// niri solo recarga el cursor si el bloque `cursor` cambia de VALOR
+// (src/niri.rs: `if config.cursor != old_config.cursor`). Tocar el archivo o
+// hacer `touch` NO recarga nada, aunque niri lea la config: la textura ya
+// cacheada se sigue pintando. Por eso "cambia el tamaño pero no la skin".
+// Si tocas el tema y no se nota: cambia un valor real (p.ej. pon
+// xcursor-size 48 y déjalo, o alterna el nombre del tema) para forzar el
+// reload. Editar solo los comentarios de este archivo sí es inofensivo.

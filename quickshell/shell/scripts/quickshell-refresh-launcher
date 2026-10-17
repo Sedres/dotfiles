@@ -1,0 +1,70 @@
+#!/bin/sh
+# Refresca la lista de aplicaciones del launcher del island (quickshell).
+# Lo invoca el hook de pacman /etc/pacman.d/hooks/launcher-refresh.hook
+# (PostTransaction, Type=Path) cada vez que un paquete instala/actualiza/
+# quita .desktop. No queda ningún proceso residente: este script solo existe
+# durante la transacción de pacman. Nunca debe fallar ni bloquear la salida
+# de pacman.
+#
+# INSTALACIÓN (los dos ficheros; se necesita sudo porque uno va a /usr/local/bin
+# y el otro a /etc/pacman.d/hooks):
+#   sudo install -m 755 scripts/quickshell-refresh-launcher \
+#        /usr/local/bin/quickshell-refresh-launcher
+#   sudo install -m 644 scripts/launcher-refresh.hook \
+#        /etc/pacman.d/hooks/launcher-refresh.hook
+#
+# La versión anterior de este script no pasaba WAYLAND_DISPLAY y el refresco
+# nunca llegaba: pacman los hooks corren como ROOT, sin tu sesión gráfica, y
+# `qs` localiza su instancia "en el display actual" (comparando
+# WAYLAND_DISPLAY). Sin esa variable se queda en un silencioso
+# "No running instances ... display unk". Por eso se descubre el socket.
+
+# ── Autodetección de usuario y runtime ───────────────────────────────────────
+# Pacman corre los hooks como root, y la sesión gráfica que hay que avisar es
+# la del usuario dueño del runtime. Antes esto estaba clavado ("sedres" y
+# /run/user/1000), que en otro equipo no era su usuario ni su uid: el hook se
+# limitaba a no hacer nada.
+#
+# Se busca el runtime de /run/user que tenga un socket de Wayland. Es la misma
+# lista de la que se saca el display unas líneas más abajo, así que se recorren
+# una sola vez y en un solo bucle.
+runtime=""
+for d in /run/user/*; do
+    [ -d "$d/quickshell" ] || continue
+    for sock in "$d"/wayland-*; do
+        [ -S "$sock" ] || continue
+        runtime="$d"
+        WAYLAND_DISPLAY=$(basename "$sock")
+        break
+    done
+    [ -n "$runtime" ] && break
+done
+
+# ¿Quickshell está en marcha? Si no, no hay nada que refrescar.
+[ -n "$runtime" ] || exit 0
+[ -d "$runtime/quickshell" ] || exit 0
+
+# El usuario dueño de ese runtime (uid 1000 → "sedres" en esta máquina, "juan"
+# en la de al lado). `stat` del propio directorio, que es lo que evita tener que
+# adivinarlo.
+uid=$(stat -c %u "$runtime" 2>/dev/null)
+user=$(getent passwd "$uid" 2>/dev/null | cut -d: -f1)
+
+# Sin usuario resoluble, con runtime ni display, o sin `qs`, no hay a quién
+# avisar: se sale sin ruido (que es lo que pacman espera de un hook).
+[ -n "$uid" ] || exit 0
+[ -n "$user" ] || exit 0
+[ -n "$WAYLAND_DISPLAY" ] || exit 0
+
+# D-Bus de sesión (por si algún camino del IPC lo necesita más adelante).
+[ -z "$DBUS_SESSION_BUS_ADDRESS" ] && [ -S "$runtime/bus" ] \
+  && DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus"
+
+# timeout: garantía de que pacman nunca se quede esperando a quickshell.
+timeout 15 /usr/bin/runuser -u "$user" -- /usr/bin/env \
+  XDG_RUNTIME_DIR="$runtime" \
+  WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+  DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" \
+  /usr/bin/qs -c shell ipc call shell launcher refresh >/dev/null 2>&1
+
+exit 0  # aunque el IPC fallara, pacman termina sin ruido.

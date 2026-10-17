@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=shell
+Description=Fondo actual oscurecido + arco de acento de la quickshell (generado por boot-sync.sh)
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/shell
+ScriptFile=/usr/share/plymouth/themes/shell/shell.script

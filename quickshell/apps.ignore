@@ -1,0 +1,10 @@
+# apps.ignore — aplicaciones que NO se muestran en el launcher del island.
+# Un patrón por línea (admite globs como *). Los comentarios (#) se ignoran.
+#
+# VACÍO a propósito: el launcher ya no aplica ningún filtro (decisión del
+# usuario: quiere verlo TODO y buscar con el cuadro de búsqueda). La única
+# ocultación que queda es la de los .desktop con NoDisplay/Hidden=true,
+# marcada por el propio paquete (list-apps.sh).
+#
+# Si algún día quieres ocultar algo, añade aquí su id (ej. "footclient" o
+# "kcm_*"); el launcher vuelve a respetarlo al instante tras un re-escaneo.
