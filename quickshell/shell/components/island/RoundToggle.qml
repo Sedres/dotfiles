@@ -32,10 +32,6 @@ import qs.services
 //    (la misma pareja on/off que usa Android). El color lo pone quien lo usa:
 //    verde con el túnel arriba, no el acento, porque el acento no dice nada
 //    sobre si el tráfico sale o no.
-//  - kind "screen": monitor (md-monitor de la Nerd Font). No es un interruptor:
-//    se usa como fila-botón que abre la hoja «Pantalla» (con `active` en off, la
-//    fila queda neutra). Vive aquí para reutilizar el mismo cuerpo de fila
-//    completa que la VPN.
 //  - Clic izquierdo = acción principal (toggled); clic derecho = hoja de
 //    ajustes (settingsRequested), como recuerda el badge › de la esquina.
 Item {
@@ -44,7 +40,7 @@ Item {
   implicitWidth: 165
   implicitHeight: 74
 
-  property string kind: "wifi"            // "wifi" | "ethernet" | "bluetooth" | "power" | "night" | "vpn" | "screen"
+  property string kind: "wifi"            // "wifi" | "ethernet" | "bluetooth" | "power" | "night" | "vpn"
   property bool active: false
   property bool available: true
   property bool connected: false
@@ -68,16 +64,14 @@ Item {
       return root.connected ? Glyphs.bluetoothConnected : Glyphs.bluetooth
     if (root.kind === "ethernet") return Glyphs.ethernet
     if (root.kind === "power") return Glyphs.lightning
-    if (root.kind === "screen") return Glyphs.monitor
     if (root.kind === "vpn")
       return root.on ? Glyphs.shieldCheck : Glyphs.shieldSlash
     return Glyphs.wifiHigh
   }
 
-  // El glifo de cable (md-lan) y el de monitor (md-monitor) son de la Nerd Font
-  // de símbolos; el resto son Phosphor. Se elige aquí para que el `Text` del
-  // círculo no tenga que saberlo.
-  readonly property string glyphFamily: (root.kind === "ethernet" || root.kind === "screen")
+  // El glifo de cable (md-lan) es de la Nerd Font de símbolos; el resto son
+  // Phosphor. Se elige aquí para que el `Text` del círculo no tenga que saberlo.
+  readonly property string glyphFamily: root.kind === "ethernet"
     ? Theme.fontSymbols : Theme.fontPhosphor
 
   // Tinta del glifo con el tile ENCENDIDO: el color del propio tile a pleno

@@ -1067,12 +1067,10 @@ del panel y las teclas). El primero es la referencia de la que se lee el nivel.
 
 **Sin ningún backlight** (sobremesa sin ddcci, o una máquina que no expone
 ninguno) el slider de brillo no tiene nada que mover, así que su fila se oculta
-y en su lugar aparece —solo en ese caso— una **fila «Pantalla»** con el mismo
-cuerpo de fila completa que la VPN (glifo de monitor + «Pantalla ›»), que abre
-la hoja «Pantalla» (zoom por monitor de niri y luz nocturna). Sin ella, esa hoja
-quedaría inalcanzable en un sobremesa. Y sin batería (sobremesa) el anillo del
-pill se pinta completo con el **color de acento** del tema —no hay nivel que
-coloree, así que no finge un verde de batería llena—.
+del todo (ni slider muerto ni píldora). Un backlight real nunca tiene máximo 0,
+así que 0 significa "no detectado". Y sin batería (sobremesa) el anillo del pill
+se pinta completo con el **color de acento** del tema —no hay nivel que coloree,
+así que no finge un verde de batería llena—.
 
 ## Particularidades de Quickshell 0.3.1 (Arch)
 
@@ -1255,17 +1253,16 @@ gdbus call --session --dest org.freedesktop.Notifications --object-path \
 
 ## Red: Wi‑Fi, cable y la IP estática
 
-El tile de red de la vista principal **no es fijo**: se adapta al soporte que
-manda (`Network.primary`).
+En la vista principal hay **dos fichas de red separadas**, una por soporte (antes
+era una sola que se adaptaba a `Network.primary`):
 
-- **Sin cable** (o cable sin conexión) es el tile de siempre: icono Wi‑Fi y el
-  SSID como estado. Clic **izquierdo** enciende/apaga la radio; clic **derecho**
-  abre la hoja del Wi‑Fi.
-- **Con cable conectado** el tile pasa a icono/etiqueta de cable y su clic
-  **derecho** abre la hoja de la **red cableada** (un héroe con el nombre de la
-  conexión, sus datos y sus enlaces). El clic **izquierdo sigue apagando y
-  encendiendo el Wi‑Fi**: con el cable llevando el tráfico, apagar el Wi‑Fi es
-  justo lo que suele quererse.
+- **Wi‑Fi**: está **siempre**. Clic **izquierdo** enciende/apaga la radio; clic
+  **derecho** abre la hoja del Wi‑Fi.
+- **Cable**: aparece **solo con cable enchufado**. No hay nada que encender (el
+  cable se enchufa), así que las **dos** pulsaciones abren la hoja de la **red
+  cableada** (un héroe con el nombre de la conexión, sus datos y sus enlaces).
+  Sin cable no se muestra: no habría conexión activa que editar y sería una ficha
+  muerta.
 
 ### La IP estática (Avanzado)
 

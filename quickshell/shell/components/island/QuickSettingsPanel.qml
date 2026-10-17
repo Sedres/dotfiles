@@ -112,28 +112,40 @@ Item {
         columnSpacing: 10
         rowSpacing: 10
 
-        // El tile de red se ADAPTA al soporte que manda (`Network.primary`): con
-        // cable conectado pasa a icono/etiqueta de cable y su hoja (clic derecho)
-        // lleva a los ajustes de la RED CABLEADA. El clic izquierdo sigue siendo
-        // el encendido/apagado del Wi‑Fi en todo momento — con cable, apagar el
-        // wifi (que ya no lleva el tráfico) es justo lo que se suele querer.
+        // DOS fichas de red SEPARADAS, una por soporte (antes era una sola que
+        // se adaptaba a `Network.primary` según cuál mandara):
+        //  - Wi‑Fi: SIEMPRE está. El clic izquierdo enciende/apaga la radio; la
+        //    hoja (clic derecho) lleva a los ajustes de Wi‑Fi.
+        //  - Cable: aparece SOLO con cable enchufado. Sin él no hay conexión
+        //    cableada que editar (la hoja edita la conexión ACTIVA) y sería una
+        //    ficha muerta. No hay nada que encender —el cable se enchufa—, así
+        //    que las dos pulsaciones abren la hoja de la red cableada.
         RoundToggle {
           width: (tileGrid.width - 10) / 2
           height: 74
-          readonly property bool wired: Network.primary === "ethernet"
-          kind: wired ? "ethernet" : "wifi"
-          active: wired ? Network.ethernet : Network.radioOn
-          connected: wired ? Network.ethernet : (Network.connected && Network.ssid !== "")
-          label: wired ? Lang.tr("tile.ethernet") : Lang.tr("tile.wifi")
+          kind: "wifi"
+          active: Network.radioOn
+          connected: Network.connected && Network.ssid !== ""
+          label: Lang.tr("tile.wifi")
           status: {
-            if (wired) return Network.ethernet
-              ? Lang.tr("net.wired.on") : Lang.tr("net.wired.off")
             if (!Network.radioOn) return Lang.tr("tile.off")
             if (Network.connected && Network.ssid !== "") return Network.ssid
             return Lang.tr("tile.searching")
           }
           onToggled: Network.toggleWifi()
-          onSettingsRequested: panel.host.setView(wired ? "wired" : "wifi")
+          onSettingsRequested: panel.host.setView("wifi")
+        }
+
+        RoundToggle {
+          visible: Network.ethernet
+          width: (tileGrid.width - 10) / 2
+          height: 74
+          kind: "ethernet"
+          active: Network.ethernet
+          label: Lang.tr("tile.ethernet")
+          status: Lang.tr("net.wired.on")
+          onToggled: panel.host.setView("wired")
+          onSettingsRequested: panel.host.setView("wired")
         }
 
         RoundToggle {
@@ -211,25 +223,6 @@ Item {
         onSettingsRequested: panel.host.setView("vpn")
       }
 
-      // ── Pantalla · fila COMPLETA (SOLO sin backlight) ─────────────────────
-      // Sin backlight no hay nada que regular y la fila de brillo se oculta; sin
-      // embargo la hoja «Pantalla» (zoom por monitor de niri, luz nocturna) no
-      // puede quedar inalcanzable. Esta fila-botón la abre, con el MISMO cuerpo
-      // de fila completa que la VPN (kind "screen", `active` en off = neutra).
-      // Con backlight no aparece: manda el slider de brillo.
-      RoundToggle {
-        visible: Brightness.maxBrightness <= 0
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 62
-        kind: "screen"
-        label: "Pantalla"
-        status: "Zoom y luz nocturna"
-        textRightMargin: 34
-        onToggled: panel.host.setView("brillo")
-        onSettingsRequested: panel.host.setView("brillo")
-      }
-
       // ── Sliders (brillo y volumen) como DOS filas independientes ──────────
       // Cada fila es SU píldora: superficie propia, tenue en reposo y más
       // clara en hover, con su propia hoja — brillo → Pantalla, volumen →
@@ -246,8 +239,7 @@ Item {
         // Se oculta si no hay backlight (`maxBrightness == 0`): en una máquina
         // sin panel ni monitores con ddcci no hay nada que regular y un slider
         // muerto solo estorba. Un backlight real nunca tiene máximo 0, así que
-        // 0 significa "no detectado". La hoja «Pantalla» sigue accesible por la
-        // fila «Pantalla» de más abajo, que solo aparece en ese caso.
+        // 0 significa "no detectado".
         Item {
           id: rowBrillo
           visible: Brightness.maxBrightness > 0
