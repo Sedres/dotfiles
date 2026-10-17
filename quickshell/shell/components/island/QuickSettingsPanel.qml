@@ -36,6 +36,10 @@ Item {
   // De dónde se abrió la hoja de ajustes IPv4 ("red"), para que su ‹ vuelva al
   // sitio correcto: la lista de Wi‑Fi o la hoja de la red cableada.
   property string redOrigin: "wifi"
+  // Perfil CONCRETO a editar en la hoja IPv4 (""  = la conexión del origen). Lo
+  // fija el botón de ajustes de una red GUARDADA en la lista de Wi‑Fi: así se
+  // edita SU IP sin necesidad de estar conectado a ella.
+  property string redProfile: ""
 
   // ── Tamaños de la vista "toggles" CALCULADOS, nunca a mano ────────────────
   // La altura total sale del contenido real de `togglesCol` (la cuadrícula de
@@ -62,10 +66,11 @@ Item {
     // les toca —Wi‑Fi, cable, o la del origen del editor— y su IPv4, no al
     // arrancar: es un dato que no cambia solo y que solo se mira cuando hay algo
     // que pintar (igual que los perfiles de la VPN).
-    if (panel.view === "wifi") Network.refreshNetDetails("wifi")
-    else if (panel.view === "wired") Network.refreshNetDetails("ethernet")
+    if (panel.view === "wifi") Network.refreshNetDetails("wifi", "")
+    else if (panel.view === "wired") Network.refreshNetDetails("ethernet", "")
     else if (panel.view === "red")
-      Network.refreshNetDetails(panel.redOrigin === "wired" ? "ethernet" : "wifi")
+      Network.refreshNetDetails(panel.redOrigin === "wired" ? "ethernet" : "wifi",
+        panel.redProfile)
     // La VPN relee su estado (servidor, protocolo, carga) al abrir la hoja, no al
     // arrancar: son dos procesos de red que no pintan nada hasta que hay algo que
     // enseñar. El `connected`, en cambio, NO se lee aquí —lo trae Network con
@@ -589,6 +594,7 @@ Item {
           cursorShape: Qt.PointingHandCursor
           onClicked: {
             panel.redOrigin = "wifi"
+            panel.redProfile = ""
             panel.host.setView("red")
           }
         }
@@ -671,6 +677,12 @@ Item {
           // Fila desplegada pidiendo la contraseña de una red nueva protegida.
           property bool expanded: false
           property bool showPass: false
+
+          // Ancho del botón de ajustes (engranaje) de ESTA red: solo si está
+          // guardada y no está desplegada pidiendo contraseña. Se calcula UNA vez
+          // y lo consultan tanto el texto (que cede justo ese sitio) como el
+          // propio botón, así no hay dos sitios que puedan discrepar.
+          readonly property int gearW: saved && !expanded ? 30 : 0
 
           width: wifiList.width
           height: row.expanded ? (row.failed ? 146 : 116) : 60
@@ -806,7 +818,7 @@ Item {
               anchors.left: sigBox.right
               anchors.leftMargin: 12
               anchors.right: actionBtn.left
-              anchors.rightMargin: 8
+              anchors.rightMargin: 8 + row.gearW
               anchors.verticalCenter: parent.verticalCenter
               spacing: 3
 
@@ -836,6 +848,49 @@ Item {
                   font.pixelSize: 11
                   color: Settings.muted
                   textFormat: Text.PlainText
+                }
+              }
+            }
+
+            // Ajustes de ESTA red (solo si ya está GUARDADA): abre su IPv4 sin
+            // necesidad de conectarse a ella. Va pegado a la acción de conectar,
+            // y con ancho 0 cuando no hay engranaje el nombre no pierde sitio.
+            // Va DESPUÉS de `netArea`, así que se queda el clic para sí.
+            Item {
+              id: gearBtn
+              anchors.right: actionBtn.left
+              anchors.verticalCenter: parent.verticalCenter
+              width: row.gearW
+              height: 30
+              clip: true
+
+              Rectangle {
+                anchors.centerIn: parent
+                width: 26
+                height: 26
+                radius: 13
+                color: gearArea.containsMouse ? Qt.alpha(Settings.foreground, 0.12) : "transparent"
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                Text {
+                  anchors.centerIn: parent
+                  text: Glyphs.mdSettings
+                  font.family: Theme.fontSymbols
+                  font.pixelSize: 14
+                  color: gearArea.containsMouse ? Settings.foreground : Qt.alpha(Settings.muted, 0.9)
+                  textFormat: Text.PlainText
+                }
+              }
+
+              MouseArea {
+                id: gearArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                  panel.redOrigin = "wifi"
+                  panel.redProfile = row.ssid
+                  panel.host.setView("red")
                 }
               }
             }
@@ -1101,6 +1156,7 @@ Item {
             label: Lang.tr("net.advanced")
             onActivated: {
               panel.redOrigin = "wired"
+              panel.redProfile = ""
               panel.host.setView("red")
             }
           }
@@ -1171,12 +1227,18 @@ Item {
         width: parent.width
         spacing: 12
 
-        // Qué conexión se está editando (nombre + interfaz).
+        // Qué conexión se está editando (nombre + interfaz). Un perfil GUARDADO
+        // al que no estás conectado no tiene interfaz: se dice tal cual, en vez
+        // de un paréntesis vacío.
         Text {
           width: parent.width
-          text: Network.activeConnection === ""
-            ? Lang.tr("net.noactive")
-            : Lang.trf("ipv4.forConn", { c: Network.activeConnection, d: Network.activeConnectionDevice })
+          text: {
+            if (Network.activeConnection === "") return Lang.tr("net.noactive")
+            if (Network.activeConnectionDevice === "")
+              return Lang.trf("ipv4.forConnOff", { c: Network.activeConnection })
+            return Lang.trf("ipv4.forConn",
+              { c: Network.activeConnection, d: Network.activeConnectionDevice })
+          }
           font.pixelSize: 12
           color: Settings.muted
           wrapMode: Text.WordWrap
@@ -1265,10 +1327,12 @@ Item {
           }
         }
 
-        // Nota explicativa (el cambio reinicia la conexión).
+        // Nota explicativa. Con la conexión ACTIVA el cambio la reinicia; en un
+        // perfil guardado que no está conectado solo se guarda, y se aplicará al
+        // conectarse — decirlo evita pensar que «Aplicar» no hizo nada.
         Text {
           width: parent.width
-          text: Lang.tr("ipv4.note")
+          text: Network.applyNeedsUp ? Lang.tr("ipv4.note") : Lang.tr("ipv4.noteOff")
           font.pixelSize: 10
           color: Qt.alpha(Settings.muted, 0.85)
           wrapMode: Text.WordWrap

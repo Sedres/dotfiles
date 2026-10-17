@@ -1276,8 +1276,11 @@ Las dos hojas de red (Wi‑Fi y cableada) saltan a una **misma** hoja de ajustes
 IPv4, porque en NetworkManager la IP vive en el perfil de la conexión, no en el
 tipo de enlace. Pero **cada hoja edita SU conexión** (no «la activa»):
 
-- En Wi‑Fi la fila **«Avanzado»** aparece con el **Wi‑Fi conectado** (ya no se
-  exige que sea el que lleva el tráfico) y edita **la conexión Wi‑Fi**.
+- En Wi‑Fi, cada red **guardada** de la lista lleva un **engranaje** que abre sus
+  ajustes IPv4. Así se le pone la IP estática a una red *sin* estar conectado a
+  ella (se edita el perfil guardado). Además, con el **Wi‑Fi conectado** aparece
+  arriba la fila **«Avanzado»**, que edita **la conexión Wi‑Fi** (ya no se exige
+  que sea la que lleva el tráfico).
 - En cableada hay un enlace **«Avanzado ›»** que edita **la conexión cableada**.
   (El atajo «Wi‑Fi ›» que había aquí sobra: el Wi‑Fi tiene ya su propia ficha.)
 
@@ -1303,6 +1306,25 @@ editor IPv4 solo mira la conexión de ESE tipo.
 
 > En Wi‑Fi, reactivar la conexión es un **reconecte breve**: el precio de pasar
 > de DHCP a estática o al revés. La hoja lo avisa con una nota al pie.
+
+#### Editar una red guardada a la que NO estás conectado
+
+El engranaje de la lista no pasa por `editTarget`: fija **`Network.editProfile`**,
+el **nombre** del perfil, y la lectura busca ese perfil en `nmcli con show` (que
+lista TODOS los guardados, activos o no) en vez de en `dev status` (que solo ve
+los montados). Como ese perfil puede estar **inactivo**, hay dos cuidados:
+
+- `Network.applyNeedsUp` es `false`: «Aplicar» guarda el perfil pero **no hace
+  `nmcli connection up`**. Levantarlo lo **conectaría**, y eso no se ha pedido: se
+  aplicará cuando te conectes. La hoja lo dice («Se guarda en el perfil…»).
+- La cabecera y los datos se adaptan: sin dispositivo no hay interfaz que enseñar,
+  así que se lee «Red guardada «X» (sin conectar)» y no aparece la fila de la
+  interfaz ni la dirección en vivo.
+
+Los dos objetivos (`editTarget` por tipo y `editProfile` por nombre) se leen en
+**un solo proceso** que emite las dos listas con centinelas `#dev` y `#con`; el
+objetivo solo decide qué lista se mira. Así una lectura ya en marcha sirve para
+cualquiera de los dos y cambiar de hoja a media lectura no mezcla datos.
 
 ### Leer el perfil con `-t`, o el `--` se cuela como dirección
 

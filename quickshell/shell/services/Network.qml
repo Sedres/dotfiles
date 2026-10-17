@@ -312,6 +312,21 @@ Singleton {
   // sea la primaria (ni al revés).
   property string editTarget: ""
 
+  // Nombre de un PERFIL concreto que editar, o "" para lo de arriba. Lo usa la
+  // lista de Wi‑Fi: el botón de ajustes de una red GUARDADA abre SU IPv4 sin
+  // necesidad de estar conectado a ella (la IP se lee del perfil, no del
+  // dispositivo). Con esto el editor deja de depender de que haya conexión.
+  property string editProfile: ""
+  // ¿El perfil editado (`editProfile`) es el que está activo ahora? Solo si lo
+  // está tiene sentido REACTIVARLO al aplicar: un perfil inactivo se modifica y
+  // ya se aplicará cuando se conecte (no se levanta solo).
+  property bool editProfileActive: false
+
+  // ¿«Aplicar» debe REACTIVAR la conexión? Sí salvo que se esté editando un
+  // perfil concreto que está INACTIVO: levantarlo lo CONECTARÍA, y eso no es lo
+  // que se ha pedido (solo se guarda el perfil; se aplicará al conectarse).
+  readonly property bool applyNeedsUp: network.editProfile === "" || network.editProfileActive
+
   property bool ipv4Loaded: false             // la lectura terminó (dato fresco)
   property bool ipv4Manual: false             // método = manual (IP estática)
   property string ipv4Address: ""             // "192.168.1.50/24" (vacío = DHCP)
@@ -326,17 +341,38 @@ Singleton {
   property string netError: ""
   property bool netBusy: false
 
+  // Lee TODO lo que hace falta en UNA pasada, en dos secciones marcadas:
+  //  - `#dev` (`dev status`): estado de cada interfaz y conexión montada. Es lo
+  //    que permite preferir la PRIMARIA y editar por TIPO.
+  //  - `#con` (`con show`): TODOS los perfiles guardados —activos o no— con su
+  //    tipo, su marca de activo y su dispositivo. Es lo que permite editar un
+  //    PERFIL concreto aunque no esté conectado (ver `editProfile`).
+  // Las dos en el MISMO proceso: así una lectura ya en marcha sirve para
+  // cualquiera de los dos objetivos (el objetivo solo decide qué sección se
+  // mira) y cambiar de hoja mientras corre no deja datos de la forma equivocada.
   Process {
     id: activeConnProcess
     command: ["sh", "-c",
-      "LC_ALL=C nmcli -t -f DEVICE,TYPE,STATE,CONNECTION dev status 2>/dev/null"]
+      "echo '#dev'; LC_ALL=C nmcli -t -f DEVICE,TYPE,STATE,CONNECTION dev status 2>/dev/null; " +
+      "echo '#con'; LC_ALL=C nmcli -t -f NAME,TYPE,ACTIVE,DEVICE con show 2>/dev/null"]
     stdout: SplitParser {
-      onRead: (data) => network._connRows.push(data)
+      onRead: (data) => network.onConnLine(data)
     }
     onExited: (code, status) => network.commitActiveConn()
   }
 
-  property var _connRows: []
+  property var _devRows: []
+  property var _conRows: []
+  property string _connSection: ""
+
+  function onConnLine(raw: string): void {
+    var line = raw.trim()
+    if (line === "") return
+    if (line === "#dev") { network._connSection = "d"; return }
+    if (line === "#con") { network._connSection = "c"; return }
+    if (network._connSection === "d") network._devRows.push(raw)
+    else if (network._connSection === "c") network._conRows.push(raw)
+  }
 
   // Lee `ipv4.*` del perfil elegido. Se usa `-f` con `-t` (y NO `-g`) porque
   // con `-t` cada valor sale en su propia línea CON la clave delante
@@ -355,26 +391,19 @@ Singleton {
 
   property var _ipv4Rows: []
 
-  function refreshNetDetails(kind: string): void {
-    var changed = network.editTarget !== kind
+  function refreshNetDetails(kind: string, profile: string): void {
+    var changed = network.editTarget !== kind || network.editProfile !== profile
     network.editTarget = kind
+    network.editProfile = profile
     network.netError = ""
     network.ipv4Loaded = false
-    // Al cambiar de hoja (Wi‑Fi ⇄ cable) se limpia lo leído antes: así la hoja
-    // nueva no enseña ni un instante el nombre/IP de la OTRA conexión mientras
-    // llega la lectura (la lectura es asíncrona).
-    if (changed) {
-      network.activeConnection = ""
-      network.activeConnectionType = ""
-      network.activeConnectionDevice = ""
-      network.ipv4Manual = false
-      network.ipv4Address = ""
-      network.ipv4Gateway = ""
-      network.ipv4Dns = ""
-      network.ipv4Live = ""
-    }
+    // Al cambiar de objetivo (hoja Wi‑Fi ⇄ cable ⇄ una red guardada) se limpia lo
+    // leído antes: así la hoja nueva no enseña ni un instante el nombre/IP de la
+    // OTRA conexión mientras llega la lectura (la lectura es asíncrona).
+    if (changed) network._clearDetails()
     if (activeConnProcess.running) return
-    network._connRows = []
+    network._devRows = []
+    network._conRows = []
     activeConnProcess.running = true
   }
 
@@ -398,9 +427,13 @@ Singleton {
   }
 
   function commitActiveConn(): void {
+    // Un PERFIL concreto (botón de ajustes de una red guardada): se resuelve por
+    // nombre en `con show`, esté o no activo, y su IP sale del perfil guardado.
+    if (network.editProfile !== "") { network.commitNamedProfile(); return }
+
     var best = null
-    for (var i = 0; i < network._connRows.length; i++) {
-      var row = network._connRows[i].trim()
+    for (var i = 0; i < network._devRows.length; i++) {
+      var row = network._devRows[i].trim()
       if (row === "") continue
       var r = network.splitDevRow(row)
       if (r === null) continue
@@ -426,14 +459,7 @@ Singleton {
     if (best === null) {
       // Sin conexión física activa no hay nada que editar: la hoja lo dirá y el
       // botón de aplicar quedará muerto.
-      network.activeConnection = ""
-      network.activeConnectionType = ""
-      network.activeConnectionDevice = ""
-      network.ipv4Manual = false
-      network.ipv4Address = ""
-      network.ipv4Gateway = ""
-      network.ipv4Dns = ""
-      network.ipv4Live = ""
+      network._clearDetails()
       network.ipv4Loaded = true
       return
     }
@@ -441,21 +467,95 @@ Singleton {
     network.activeConnection = best.name
     network.activeConnectionType = best.type
     network.activeConnectionDevice = best.device
+    network.readIpv4(best.device)
+  }
 
-    // El nombre va al comando entre comillas simples (no es sensible: es un
-    // nombre de perfil) y necesita su escape de comilla simple.
-    var safe = network.shellQuote(best.name)
-    var devSafe = network.shellQuote(best.device)
+  // Resuelve el perfil pedido en `con show` y lee su IPv4. Puede no estar: el
+  // perfil se borró entre pintar el botón y pulsarlo. Entonces se comporta como
+  // "sin conexión", que es la verdad — no se inventa una conexión.
+  function commitNamedProfile(): void {
+    var found = null
+    for (var i = 0; i < network._conRows.length; i++) {
+      var raw = network._conRows[i].trim()
+      if (raw === "") continue
+      var r = network.splitConRow(raw)
+      if (r === null) continue
+      if (network.unescapeNm(r.name) !== network.editProfile) continue
+      found = r
+      break
+    }
+    if (found === null) {
+      network._clearDetails()
+      network.ipv4Loaded = true
+      return
+    }
+    network.activeConnection = network.unescapeNm(found.name)
+    network.activeConnectionType = network.mapConType(found.type)
+    network.activeConnectionDevice = found.device
+    network.editProfileActive = found.active
+    network.readIpv4(found.device)
+  }
+
+  // `con show` da `NAME:TYPE:ACTIVE:DEVICE`. Los TRES últimos campos no llevan
+  // ':' (tipo, "yes"/"no" y dispositivo), así que se parte desde la DERECHA por
+  // los tres últimos ':' y el nombre queda entero a la izquierda — aunque lleve
+  // ':' escapado (lo deshace `unescapeNm`). Ojo: NO vale reutilizar `splitNmRow`
+  // dos veces, porque tras quitar dos campos solo queda UN ':' y `splitNmRow`
+  // exige dos.
+  function splitConRow(raw: string): var {
+    var d = raw.lastIndexOf(":")
+    if (d < 0) return null
+    var rest1 = raw.slice(0, d)
+    var a = rest1.lastIndexOf(":")
+    if (a < 0) return null
+    var rest2 = rest1.slice(0, a)
+    var t = rest2.lastIndexOf(":")
+    if (t < 0) return null
+    return {
+      name: rest2.slice(0, t),
+      type: rest2.slice(t + 1),
+      active: rest1.slice(a + 1) === "yes",
+      device: raw.slice(d + 1)
+    }
+  }
+
+  // El TYPE de `con show` es el de CONEXIÓN ("802-11-wireless"/"802-3-ethernet"),
+  // no el vocabulario de `dev status` ("wifi"/"ethernet"). Se traduce para que
+  // `activeConnectionType` signifique lo mismo venga de donde venga.
+  function mapConType(t: string): string {
+    if (t === "802-11-wireless") return "wifi"
+    if (t === "802-3-ethernet") return "ethernet"
+    return ""
+  }
+
+  // "Sin conexión que editar": la hoja lo dice y «Aplicar» queda muerto.
+  function _clearDetails(): void {
+    network.activeConnection = ""
+    network.activeConnectionType = ""
+    network.activeConnectionDevice = ""
+    network.editProfileActive = false
+    network.ipv4Manual = false
+    network.ipv4Address = ""
+    network.ipv4Gateway = ""
+    network.ipv4Dns = ""
+    network.ipv4Live = ""
+  }
+
+  // Lee `ipv4.*` del perfil ya resuelto (`activeConnection`) y, si hay
+  // dispositivo, también su dirección EN VIVO en dos bloques de UN proceso:
+  // primero el perfil guardado (`-f` con clave) y tras el centinela `#live` la
+  // dirección de la interfaz (`ip -o`, campo 4 = "192.168.1.42/24"). Sin
+  // dispositivo (perfil inactivo) no hay sección `#live`: no hay interfaz.
+  function readIpv4(device: string): void {
+    var safe = network.shellQuote(network.activeConnection)
+    var cmd = "LC_ALL=C nmcli -t -f ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns" +
+      " con show '" + safe + "' 2>/dev/null; "
+    if (device !== "") {
+      cmd += "echo '#live'; ip -4 -o addr show dev '" +
+        network.shellQuote(device) + "' 2>/dev/null | awk '{print $4}' | head -n1"
+    }
     network._ipv4Rows = []
-    // Dos bloques en UN proceso: primero el perfil guardado (`-f` con clave) y
-    // tras el centinela `#live` la dirección EN VIVO de la interfaz (`ip -o`,
-    // campo 4 = "192.168.1.42/24"). Así la hoja puede enseñar lo que hay ahora
-    // además de lo que está guardado, sin un segundo nmcli.
-    ipv4Process.command = ["sh", "-c",
-      "LC_ALL=C nmcli -t -f ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns" +
-      " con show '" + safe + "' 2>/dev/null; " +
-      "echo '#live'; " +
-      "ip -4 -o addr show dev '" + devSafe + "' 2>/dev/null | awk '{print $4}' | head -n1"]
+    ipv4Process.command = ["sh", "-c", cmd]
     ipv4Process.running = true
   }
 
@@ -513,10 +613,15 @@ Singleton {
   // `nmcli connection modify` guarda el perfil, pero el cambio de IPv4 no se
   // aplica a una conexión YA activa: hace falta reactivarla, y de ahí el
   // `connection up`. Eso reinicia la conexión (en Wi‑Fi, un reconecte breve) —
-  // es el precio de cambiar de DHCP a estática o al revés.
+  // es el precio de cambiar de DHCP a estática o al revés. Salvo que la conexión
+  // editada NO esté activa (`applyNeedsUp`): entonces solo se guarda el perfil,
+  // porque levantarla la conectaría sin haberlo pedido.
   function applyIpv4(manual: bool, address: string, gateway: string, dns: string): void {
     if (network.activeConnection === "" || network.netBusy) return
     var safe = network.shellQuote(network.activeConnection)
+    var up = network.applyNeedsUp ? "1" : "0"
+    var reactivate = "if [ $rc -eq 0 ] && [ " + up + " -eq 1 ]; then " +
+      "LC_ALL=C nmcli connection up '" + safe + "' 2>&1; rc=$?; fi; exit $rc"
     var cmd
     if (manual) {
       cmd = "LC_ALL=C nmcli connection modify '" + safe + "'" +
@@ -524,18 +629,14 @@ Singleton {
         " ipv4.addresses '" + network.shellQuote(address) + "'" +
         " ipv4.gateway '" + network.shellQuote(gateway) + "'" +
         " ipv4.dns '" + network.shellQuote(dns) + "'" +
-        " ipv4.ignore-auto-dns yes 2>&1; rc=$?; " +
-        "if [ $rc -eq 0 ]; then LC_ALL=C nmcli connection up '" + safe +
-        "' 2>&1; rc=$?; fi; exit $rc"
+        " ipv4.ignore-auto-dns yes 2>&1; rc=$?; " + reactivate
     } else {
       // Volver a DHCP: se LIMPIAN los valores estáticos (dirección, puerta de
       // enlace y DNS vacíos) para que no queden restos del modo manual, y se
       // devuelve el DNS automático (`ignore-auto-dns no`).
       cmd = "LC_ALL=C nmcli connection modify '" + safe + "'" +
         " ipv4.method auto ipv4.addresses '' ipv4.gateway '' ipv4.dns ''" +
-        " ipv4.ignore-auto-dns no 2>&1; rc=$?; " +
-        "if [ $rc -eq 0 ]; then LC_ALL=C nmcli connection up '" + safe +
-        "' 2>&1; rc=$?; fi; exit $rc"
+        " ipv4.ignore-auto-dns no 2>&1; rc=$?; " + reactivate
     }
     network.netError = ""
     network.netBusy = true
@@ -556,8 +657,9 @@ Singleton {
     }
     // Releer lo GUARDADO (no lo que se tecleó) y refrescar el entorno: si el
     // cambio reinició la conexión, el icono/tile tienen que enterarse. Se relee
-    // con el MISMO objetivo (la hoja abierta sigue abierta).
-    network.refreshNetDetails(network.editTarget)
+    // con el MISMO objetivo (la hoja abierta sigue abierta), incluido el perfil
+    // concreto si se estaba editando una red guardada.
+    network.refreshNetDetails(network.editTarget, network.editProfile)
     network.refresh()
   }
 

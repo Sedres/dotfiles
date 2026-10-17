@@ -85,6 +85,10 @@ Singleton {
   // glifo de la fila "Avanzado" de las hojas de red. Comprobado en el cmap de
   // la fuente de este equipo (0xF062E).
   readonly property string mdTune: String.fromCodePoint(0xF062E)          // md-tune
+  // Engranaje (md-settings): el botón de ajustes de una red GUARDADA en la
+  // lista de Wi‑Fi, que abre su IPv4 sin conectarse. Comprobado en el `cmap`
+  // de la fuente de este equipo con `fc-list ':charset=f0493'` (0xF0493).
+  readonly property string mdSettings: String.fromCodePoint(0xF0493)       // md-settings
   // brightness_1..7, en orden. Se indexa con el nivel 0..100 mapeado a 1..7.
   readonly property var mdBrightness: [
     String.fromCodePoint(0xF00DA), // brightness_1
