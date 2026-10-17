@@ -72,7 +72,7 @@ suavemente.
 ```
 Shell/
 ├── shell.qml                      # Punto de entrada (island + los 2 IpcHandler)
-├── .editorconfig                  # Sangría de 2 espacios, LF, newline final
+├── README.md                      # Este documento
 ├── .gitignore                     # Excluye el binario compilado y __pycache__
 ├── components/
 │   ├── island/                    # 38 ficheros: todo lo que se pinta en la isla
@@ -227,6 +227,11 @@ Shell/
     │                               #   shell arranca sin él (defaults).
     └── settings.example.json       # Plantilla con los valores de partida
 ```
+
+**El `.editorconfig` no está dentro de `shell/`.** Vive un nivel arriba, en
+`~/.config/quickshell/.editorconfig`, a propósito: los `editorconfig` se heredan
+hacia abajo, y así la misma regla (sangría de 2 espacios en QML/JS, LF, salto de
+línea final) vale también para el panel.
 
 **`util/Base64.js` solo codifica.** No tiene `decode`, y no es un descuido: para
 escapar las comillas de un JSON al pasarlo a la shell basta con codificar, y la
