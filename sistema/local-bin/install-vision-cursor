@@ -1,0 +1,464 @@
+#!/usr/bin/env python3
+"""
+Instalador de los temas de cursor Vision-Cursor (Vision-Black / Vision-White).
+
+El repo trae los PNG sueltos y ficheros .cur/.ani de Windows, pero no trae
+index.theme ni cursores con nombre estándar de X11, así que en Linux no se
+podían usar tal cual. Este script:
+
+  1. Lee los hotspots reales de los .cur del repo (en un .cur el hotspot
+     sustituye a wPlanes/wBitCount del ICONDIRENTRY, no está en el BITMAPINFO).
+  2. Empaqueta cada cursor como un único fichero .xcur multi-tamaño
+     (32/48/64/96/128) para que la carga elegir el tamaño adecuado.
+  3. Convierte los 12 frames de Busy/Work en cursores ANIMADOS reales
+     (formato Xcursor, delay por frame) — no hay ani2xcur en Arch.
+  4. Escribe index.theme con Inherits=Adwaita para los cursores no cubiertos.
+  5. Instala en ~/.local/share/icons/ y opcionalmente activa uno (gsettings).
+
+Uso:
+  install-vision-cursor [--repo RUTA] [--activate Vision-Black|Vision-White]
+"""
+
+import argparse
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import zlib
+from pathlib import Path
+
+REPO_URL = "https://github.com/zDyant/Vision-Cursor"
+SIZES = (32, 48, 64, 96, 128)
+CUR_MAGIC = 0x00010000
+IMG_TYPE = 0xFFFD0002
+FRAME_DELAY_MS = 60          # ~16 fps para los spinners
+FILE_HDR = 16                # "Xcur" + header + version + ntoc
+TOC_ENTRY = 12               # type + subtype + position
+IMG_CHUNK_HDR = 36           # header,type,subtype,version,w,h,xhot,yhot,delay
+IMG_VERSION = 1              # versión del chunk de imagen (NO la del fichero)
+
+
+# ───────────────────────────── lectura de PNG ──────────────────────────────
+def read_png_rgba(path):
+    """Devuelve (w, h, bytes RGBA straight-alpha) leyendo PNG sin dependencias."""
+    data = Path(path).read_bytes()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError(f"{path}: no es PNG")
+    pos, idat, w, h, bitd, ctype, plte, trns = 8, b"", 0, 0, 0, 0, None, None
+    while pos < len(data):
+        (ln,) = struct.unpack(">I", data[pos:pos + 4])
+        typ = data[pos + 4:pos + 8]
+        chunk = data[pos + 8:pos + 8 + ln]
+        if typ == b"IHDR":
+            w, h, bitd, ctype, _, _, interlace = struct.unpack(">IIBBBBB", chunk[:13])
+            if interlace:
+                raise ValueError(f"{path}: PNG entrelazado no soportado")
+        elif typ == b"PLTE":
+            plte = chunk
+        elif typ == b"tRNS":
+            trns = chunk
+        elif typ == b"IDAT":
+            idat += chunk
+        elif typ == b"IEND":
+            break
+        pos += 12 + ln
+
+    raw = zlib.decompress(idat)
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ctype]
+    if bitd == 8:
+        bpp, stride = channels, w * channels
+    elif bitd == 16:
+        bpp, stride = channels * 2, w * channels * 2
+    else:                                    # bitd < 8: sólo en escala de grises
+        bpp, stride = 1, (w * bitd + 7) // 8
+
+    lines, prev, p = [], bytearray(stride), 0
+    for _ in range(h):
+        filt = raw[p]
+        p += 1
+        line = bytearray(raw[p:p + stride])
+        p += stride
+        if filt == 1:
+            for i in range(bpp, stride):
+                line[i] = (line[i] + line[i - bpp]) & 0xFF
+        elif filt == 2:
+            for i in range(stride):
+                line[i] = (line[i] + prev[i]) & 0xFF
+        elif filt == 3:
+            for i in range(stride):
+                a = line[i - bpp] if i >= bpp else 0
+                line[i] = (line[i] + ((a + prev[i]) >> 1)) & 0xFF
+        elif filt == 4:
+            for i in range(stride):
+                a = line[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                pp = a + b - c
+                pa, pb, pc = abs(pp - a), abs(pp - b), abs(pp - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[i] = (line[i] + pr) & 0xFF
+        lines.append(bytes(line))
+        prev = line
+
+    # normalizamos cualquier tipo de PNG a RGBA de 8 bits
+    out = bytearray(w * h * 4)
+    for y, line in enumerate(lines):
+        for x in range(w):
+            o = y * w + x
+            if ctype == 6:
+                r, g, b, a = line[x * 4:x * 4 + 4]
+            elif ctype == 2:
+                r, g, b = line[x * 3:x * 3 + 3]
+                a = 255
+            elif ctype == 0:
+                r = g = b = line[x]
+                a = 255
+            elif ctype == 4:
+                r = g = b = line[x * 2]
+                a = line[x * 2 + 1]
+            elif ctype == 3:
+                if bitd == 8:
+                    idx = line[x]
+                else:
+                    per = 8 // bitd
+                    byte = line[x // per]
+                    shift = 8 - bitd * (x % per + 1)
+                    idx = (byte >> shift) & ((1 << bitd) - 1)
+                r, g, b = plte[idx * 3:idx * 3 + 3]
+                a = trns[idx] if trns and idx < len(trns) else 255
+            if bitd == 16:
+                r, g, b = r & 0xFF, g & 0xFF, b & 0xFF
+            out[o * 4:o * 4 + 4] = bytes((r, g, b, a))
+    return w, h, bytes(out)
+
+
+# ───────────────────────── hotspots desde los .cur ─────────────────────────
+def read_cur_hotspots(path):
+    """{tamaño: (xhot, yhot)} leyendo el ICONDIRENTRY del .cur del repo."""
+    d = Path(path).read_bytes()
+    _, _, count = struct.unpack("<HHH", d[:6])
+    out = {}
+    for i in range(count):
+        e = 6 + i * 16
+        w, h = d[e], d[e + 1]
+        w, h = (256 if w == 0 else w), (256 if h == 0 else h)
+        xh, yh = struct.unpack("<HH", d[e + 4:e + 8])
+        out[w] = (xh, yh)
+    return out
+
+
+# ────────────────────── escritura de ficheros .xcur ────────────────────────
+def image_chunk(nominal, w, h, xhot, yhot, delay, rgba):
+    """Chunk de imagen Xcursor: ARGB32 con alfa PREmultiplicado (orden B,G,R,A)."""
+    px = bytearray(w * h * 4)
+    for i in range(w * h):
+        r, g, b, a = rgba[i * 4:i * 4 + 4]
+        if a != 255:                      # premultiplicar
+            r = (r * a + 127) // 255
+            g = (g * a + 127) // 255
+            b = (b * a + 127) // 255
+        o = i * 4
+        px[o] = b
+        px[o + 1] = g
+        px[o + 2] = r
+        px[o + 3] = a
+    return (struct.pack("<III", IMG_CHUNK_HDR, IMG_TYPE, nominal)
+            + struct.pack("<IIIIII", IMG_VERSION, w, h, xhot, yhot, delay)
+            + bytes(px))
+
+
+def write_xcur(path, images):
+    """images = [(nominal, w, h, xhot, yhot, delay, rgba), ...]"""
+    n = len(images)
+    offsets, pos = [], FILE_HDR + TOC_ENTRY * n
+    for im in images:
+        offsets.append(pos)
+        pos += IMG_CHUNK_HDR + im[1] * im[2] * 4
+    with open(path, "wb") as f:
+        f.write(b"Xcur" + struct.pack("<III", FILE_HDR, CUR_MAGIC, n))
+        for (nominal, *_), off in zip(images, offsets):
+            f.write(struct.pack("<III", IMG_TYPE, nominal, off))
+        for im, off in zip(images, offsets):
+            f.seek(off)
+            f.write(image_chunk(*im))
+
+
+# ─────────────────────────── mapa de nombres ───────────────────────────────
+# nombre Xcursor estándar  ->  (subcarpeta, fichero base en el .cur)
+#
+# OJO con "pointer": en el convenio X11 (y en el protocolo de Wayland, donde la
+# forma "pointer" ES la mano) `pointer` es el DEDO, no la flecha. La flecha es
+# left_ptr/default/arrow. Adwaita lo tiene así: hand2 -> pointer. Si se mapea
+# `pointer` a la flecha, todo elemento interactivo (botones, enlaces, el pill de
+# la shell) muestra la flecha en vez de la mano.
+STATIC_MAP = {
+    "left_ptr":           ("Pointer", "pointer"),
+    "default":            ("Pointer", "pointer"),
+    "arrow":              ("Pointer", "pointer"),
+    "top_left_arrow":     ("Pointer", "pointer"),
+    "help":               ("Help", "help"),
+    "question_arrow":     ("Help", "help"),
+    "crosshair":          ("Cross", "cross"),
+    "cross":              ("Cross", "cross"),
+    "cell":               ("Cross", "cross"),
+    "xterm":              ("Text", "text"),
+    "pencil":             ("Handwriting", "handwriting"),
+    "not-allowed":        ("Unavailiable", "unavailiable"),
+    "forbidden":          ("Unavailiable", "unavailiable"),
+    "no-drop":            ("Unavailiable", "unavailiable"),
+    "dnd-no-drop":        ("Unavailiable", "unavailiable"),
+    "size_ver":           ("Vert", "vert"),
+    "sb_v_double_arrow":  ("Vert", "vert"),
+    "ns-resize":          ("Vert", "vert"),
+    "row-resize":         ("Vert", "vert"),
+    "size_hor":           ("Horz", "horz"),
+    "sb_h_double_arrow":  ("Horz", "horz"),
+    "ew-resize":          ("Horz", "horz"),
+    "col-resize":         ("Horz", "horz"),
+    "size_tl":            ("Dgnl", "dgn1"),      # Dgnl = diagonal ↖/↘
+    "top_left_corner":    ("Dgnl", "dgn1"),
+    "nw-resize":          ("Dgnl", "dgn1"),
+    "size_br":            ("Dgnl", "dgn1"),
+    "bottom_right_corner": ("Dgnl", "dgn1"),
+    "se-resize":          ("Dgnl", "dgn1"),
+    "size_tr":            ("Dgnr", "dgn2"),      # Dgnr = diagonal ↗/↙
+    "top_right_corner":   ("Dgnr", "dgn2"),
+    "ne-resize":          ("Dgnr", "dgn2"),
+    "size_bl":            ("Dgnr", "dgn2"),
+    "bottom_left_corner": ("Dgnr", "dgn2"),
+    "sw-resize":          ("Dgnr", "dgn2"),
+    "size_all":           ("Move", "move"),
+    "all-scroll":         ("Move", "move"),
+    "up_arrow":           ("Alternative", "alternate"),
+    "alternate":          ("Alternative", "alternate"),
+    # `pointer` es la MANO (forma "pointer" de Wayland y alias X11 de hand2)
+    "pointer":            ("Link", "link"),
+    "hand2":              ("Link", "link"),
+    "hand":               ("Link", "link"),
+    "pointing_hand":      ("Link", "link"),
+    "grab":               ("Link", "link"),
+    "grabbing":           ("Link", "link"),
+    "person":             ("Person", "person"),
+    "pin":                ("Pin", "pin"),
+}
+
+# ── alias aproximados ───────────────────────────────────────────────────────
+# El repo solo tiene 17 carpetas de arte, pero smithay puede pedir ~80 nombres
+# distintos. Estos no tienen arte propio, así que toman el más cercano en FORMA
+# (para que la orientación no mienta), aunque el detalle no sea exacto: p.ej. las
+# flechas simples de un solo borde (n/s/e/w-resize, *_side) se resuelven con la
+# doble flecha de ese eje.
+#
+# Sin esta tabla todo lo listado aquí cae por `Inherits=Adwaita` y se ve un
+# cursor de Adwaita en mitad de un tema de Vision.
+APPROX_MAP = {
+    # --- texto ---
+    "text":            ("Text", "text"),
+    "ibeam":           ("Text", "text"),
+    "vertical-text":   ("Text", "text"),     # el repo no tiene I-beam vertical
+    # --- flecha simple -> doble flecha de ese eje ---
+    "n-resize":        ("Vert", "vert"),
+    "s-resize":        ("Vert", "vert"),
+    "top_side":        ("Vert", "vert"),
+    "bottom_side":     ("Vert", "vert"),
+    "e-resize":        ("Horz", "horz"),
+    "w-resize":        ("Horz", "horz"),
+    "w_resize":        ("Horz", "horz"),
+    "left_side":       ("Horz", "horz"),
+    "right_side":      ("Horz", "horz"),
+    "h_double_arrow":  ("Horz", "horz"),
+    "v_double_arrow":  ("Vert", "vert"),
+    "split_h":         ("Horz", "horz"),
+    "split_v":         ("Vert", "vert"),
+    # --- diagonales: b/backward = ↖/↘ (Dgnl), f/forward = ↗/↙ (Dgnr) ---
+    "size_bdiag":      ("Dgnl", "dgn1"),
+    "bd_double_arrow": ("Dgnl", "dgn1"),
+    "nwse-resize":     ("Dgnl", "dgn1"),
+    "size_fdiag":      ("Dgnr", "dgn2"),
+    "fd_double_arrow": ("Dgnr", "dgn2"),
+    "nesw-resize":     ("Dgnr", "dgn2"),
+    # --- movimiento ---
+    "move":            ("Move", "move"),
+    "fleur":           ("Move", "move"),
+    "all-resize":      ("Move", "move"),
+    # --- mano ---
+    "hand1":           ("Link", "link"),
+    "closedhand":      ("Link", "link"),     # mano cerrada al arrastrar
+    # --- flecha / menú / arrastre ---
+    "context-menu":    ("Pointer", "pointer"),
+    "copy":            ("Pointer", "pointer"),   # no hay flecha+plus en el repo
+    "alias":           ("Pointer", "pointer"),
+    "dnd-none":        ("Pointer", "pointer"),   # no hay marca de arrastre
+    "dnd-copy":        ("Pointer", "pointer"),
+    "dnd-move":        ("Move", "move"),
+    "left_arrow":      ("Alternative", "alternate"),
+    # --- interrogación / lupa ---
+    "whats_this":      ("Help", "help"),
+    "dnd-ask":         ("Help", "help"),
+    "zoom-in":         ("Help", "help"),        # no hay lupa con +/-
+    "zoom-out":        ("Help", "help"),
+    "circle":          ("Cross", "cross"),
+    "crossed_circle":  ("Unavailiable", "unavailiable"),
+}
+
+ANIMATED_MAP = {
+    "progress":  ("Work", FRAME_DELAY_MS),
+    "wait":      ("Busy", FRAME_DELAY_MS),
+    # alias de espera de X11; smithay los prueba como nombres alternativos
+    "watch":     ("Busy", FRAME_DELAY_MS),
+    "_watch":    ("Busy", FRAME_DELAY_MS),
+    "half-busy": ("Busy", FRAME_DELAY_MS),
+}
+
+# el repo nombra la carpeta "Alternative" en negro y "Alternate" en blanco
+ALT_DIRS = ("Alternative", "Alternate")
+
+
+def alt_dir(png_root):
+    for d in ALT_DIRS:
+        if (png_root / d).is_dir():
+            return d
+    return "Alternative"
+
+
+def build_theme(src_dir, dest_dir, name, desc):
+    png_root = src_dir / "PNG"
+    cur_root = src_dir / "CUR"
+    cursors = dest_dir / "cursors"
+    if dest_dir.exists():
+        shutil.rmtree(dest_dir)
+    cursors.mkdir(parents=True)
+
+    made, skipped = [], []
+    hot_cache = {}
+
+    def hotspots(cur_name):
+        if cur_name not in hot_cache:
+            f = cur_root / f"{cur_name}.cur"
+            hot_cache[cur_name] = read_cur_hotspots(f) if f.exists() else {}
+        return hot_cache[cur_name]
+
+    # ── cursores estáticos: un .xcur con todos los tamaños disponibles
+    for xname, (subdir, cur_name) in {**STATIC_MAP, **APPROX_MAP}.items():
+        real_sub = alt_dir(png_root) if subdir == "Alternative" else subdir
+        src_dir_png = png_root / real_sub
+        if not src_dir_png.is_dir():
+            skipped.append(f"{xname} (no hay carpeta {real_sub})")
+            continue
+        sizes = [s for s in SIZES if list(src_dir_png.glob(f"*{s}.png"))]
+        if not sizes:
+            skipped.append(f"{xname} (sin PNG)")
+            continue
+        hs = hotspots(cur_name)
+        images = []
+        for s in sizes:
+            png = next(src_dir_png.glob(f"*{s}.png"))
+            w, h, rgba = read_png_rgba(png)
+            if w != s:
+                continue
+            xh, yh = hs.get(s, (0, 0))
+            images.append((s, w, h, xh, yh, 0, rgba))
+        if images:
+            write_xcur(cursors / xname, images)
+            made.append(xname)
+
+    # ── cursores animados: todos los frames en un solo .xcur
+    for xname, (subdir, delay) in ANIMATED_MAP.items():
+        d = png_root / subdir
+        frames = sorted(d.glob("*.png"), key=lambda p: int(p.stem))
+        if not frames:
+            skipped.append(f"{xname} (no hay frames)")
+            continue
+        images = []
+        for png in frames:
+            w, h, rgba = read_png_rgba(png)
+            images.append((w, w, h, w // 2, h // 2, delay, rgba))
+        write_xcur(cursors / xname, images)
+        made.append(f"{xname}[{len(images)}f, animado]")
+
+    (dest_dir / "index.theme").write_text(
+        f"[Icon Theme]\nName={name}\nComment={desc}\n"
+        f"Inherits=Adwaita\nExample=default\n"
+    )
+    return made, skipped
+
+
+# Nombres que smithay/niri pueden pedir. Si alguno no está en el tema se resuelve
+# por `Inherits=Adwaita` y se ve un cursor de otro tema mezclado con Vision.
+# Sacado de las tablas de CursorIcon de smithay (name() + alt_names()).
+KNOWN_NAMES = """
+default context-menu pointer arrow left_ptr top_left_arrow left_arrow
+crosshair cross crossed_circle circle cell xterm ibeam text vertical-text
+alias copy move no-drop not-allowed forbidden fleur closedhand
+hand hand1 hand2 pointing_hand grab grabbing dnd-ask dnd-none dnd-copy
+dnd-move dnd-no-drop question_arrow whats_this help pencil
+up_arrow alternate alternate person pin wait progress watch half-busy
+size_all size_bdiag size_fdiag size_hor size_tl size_tr size_ver
+sb_h_double_arrow sb_v_double_arrow h_double_arrow v_double_arrow
+bd_double_arrow fd_double_arrow split_h split_v
+top_left_corner top_right_corner bottom_left_corner bottom_right_corner
+left_side right_side top_side bottom_side
+ne-resize nw-resize se-resize sw-resize e-resize n-resize s-resize w-resize
+ew-resize ns-resize nesw-resize nwse-resize col-resize row-resize
+all-scroll all-resize zoom-in zoom-out
+""".split()
+
+
+def check_coverage(cursors_dir, label):
+    faltan = [n for n in KNOWN_NAMES if not (cursors_dir / n).is_file()]
+    if faltan:
+        print(f"  AVISO {label}: {len(faltan)} nombres sin cubrir, "
+              f"caerán en Adwaita -> {' '.join(faltan)}")
+    return faltan
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo",
+                    default=str(Path.home() / ".cache/vision-cursor/Vision-Cursor"))
+    ap.add_argument("--activate", default=None)
+    args = ap.parse_args()
+
+    repo = Path(args.repo)
+    if not (repo / "src").is_dir():
+        repo = Path.home() / ".cache/vision-cursor/Vision-Cursor"
+        repo.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "clone", "--depth", 1, REPO_URL, str(repo)], check=True)
+
+    base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "icons"
+    base.mkdir(parents=True, exist_ok=True)
+
+    themes = {
+        "Vision-Black": ("Vision Cursor Black (negro sobre fondos claros)"),
+        "Vision-White": ("Vision Cursor White (blanco sobre fondos oscuros)"),
+    }
+    for tname, desc in themes.items():
+        made, skipped = build_theme(repo / "src" / tname, base / tname, tname, desc)
+        print(f"{tname}: {len(made)} cursores -> {base / tname}")
+        if skipped:
+            print("  omitidos:", "; ".join(skipped))
+        faltan = check_coverage(base / tname / "cursors", tname)
+        if not faltan:
+            print(f"  cobertura: los {len(KNOWN_NAMES)} nombres de smithay cubiertos")
+
+    # gtk-2 legacy por si algo lo lee
+    for tname in themes:
+        legacy = Path.home() / ".icons" / tname
+        legacy.parent.mkdir(parents=True, exist_ok=True)
+        if legacy.is_symlink() or legacy.exists():
+            if legacy.is_symlink():
+                legacy.unlink()
+            else:
+                shutil.rmtree(legacy)
+        legacy.symlink_to(base / tname)
+    print(f"enlazado también en ~/.icons/")
+
+    if args.activate:
+        subprocess.run(["gsettings", "set", "org.gnome.desktop.interface",
+                        "cursor-theme", args.activate], check=True)
+        print(f"activado (gsettings): {args.activate}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# ============================================================================
+#  papirus-accent.sh <#rrggbb> [--refresh]
+#
+#  Pinta las carpetas de Papirus-Dark con el color exacto que le pases (el
+#  acento que la shell obtiene de matugen), SIN sudo.
+#
+#  Cómo funciona
+#  ------------
+#  El tema del sistema vive en /usr/share/icons/Papirus-Dark, pero sus carpetas
+#  grandes (48x48, 32x32...) no son archivos suyos: son symlinks a ../Papirus
+#  (el tema claro). Por eso no vale copiar solo Papirus-Dark.
+#
+#  Este script mantiene una copia de usuario AUTOCONTENIDA en
+#  ~/.local/share/icons/Papirus-Dark (esa ruta tiene prioridad sobre
+#  /usr/share, así que tus apps la usan en lugar de la del sistema). La primera
+#  vez la crea con `cp -aL`, que convierte esos symlinks cruzados en archivos
+#  reales dentro de tu copia.
+#
+#  Después:
+#    1. restaura las variantes `folder-accent*.svg` desde el tema del sistema
+#       (para poder cambiar de color sin arrastrar el anterior),
+#    2. sustituye en ellas la cara (#6fc2ff) por <color> y la sombra (#4877b1)
+#       por <color> oscurecido ~35%,
+#    3. repunta los symlinks `folder*` a esas variantes con papirus-folders
+#       (la herramienta oficial hace el trabajo fino de los alias),
+#    4. refresca la caché de iconos.
+#
+#  Con --refresh vuelve a copiar el tema del sistema (para recoger
+#  actualizaciones de Papirus) antes de recolorear.
+#
+#  Uso:  papirus-accent.sh "#ffffff"
+#        papirus-accent.sh "#8e8e8e" --refresh
+# ============================================================================
+set -euo pipefail
+
+color=""
+refresh=0
+for arg in "$@"; do
+  case "$arg" in
+    --refresh) refresh=1 ;;
+    *) [ -z "$color" ] && color="$arg" ;;
+  esac
+done
+if [ -z "$color" ]; then
+  echo "uso: $(basename "$0") <#rrggbb> [--refresh]" >&2
+  exit 2
+fi
+
+hex="${color#\#}"
+if ! [[ "$hex" =~ ^[0-9a-fA-F]{6}$ ]]; then
+  echo "color inválido: $color (se espera #rrggbb)" >&2
+  exit 2
+fi
+hex="$(printf '%s' "$hex" | tr '[:upper:]' '[:lower:]')"
+
+SRC="/usr/share/icons/Papirus-Dark"
+DST="${XDG_DATA_HOME:-$HOME/.local/share}/icons/Papirus-Dark"
+
+if [ ! -d "$SRC" ]; then
+  echo "no encuentro el tema del sistema $SRC" >&2
+  exit 2
+fi
+
+# La paleta «accent» de Papirus tiene TRES tonos que hay que recolorear a la vez
+# (el color de cara y dos sombras). Sus factores salen de los valores propios
+# de Papirus: #6fc2ff (cara) -> #4877b1 (x0.65) -> #1d344f (x0.26).
+read -r shade dark < <(python3 - "$hex" <<'PY'
+import sys
+h = sys.argv[1]
+r, g, b = (int(h[i:i+2], 16) for i in (0, 2, 4))
+def mix(f):
+    return "".join(f"{min(255, round(c * f)):02x}" for c in (r, g, b))
+print(mix(0.65), mix(0.26))
+PY
+)
+
+# 1) Copia de usuario autocontenida (una sola vez, o con --refresh).
+if [ ! -f "$DST/index.theme" ] || [ "$refresh" -eq 1 ]; then
+  echo "creando copia de usuario del tema en $DST (cp -aL, ~230 MB)..."
+  rm -rf "$DST"
+  mkdir -p "$(dirname "$DST")"
+  cp -aL "$SRC" "$DST"
+fi
+
+# 2) Restaura las variantes `accent` desde el sistema (idempotencia). Van las
+#    de carpeta (folder-accent*) y las de usuario (user-accent*: Casa, Escritorio).
+#    `accentgrey` también entra por el nombre, pero usa otra paleta y el sed no
+#    la toca; da igual restaurarla.
+while IFS= read -r -d '' f; do
+  rel="${f#"$DST"/}"
+  [ -f "$SRC/$rel" ] && cp -f "$SRC/$rel" "$f"
+done < <(find "$DST" -type f -name '*accent*.svg' -print0)
+
+# 3) Recolorea los tres tonos de la paleta accent.
+find "$DST" -type f -name '*accent*.svg' -exec \
+  sed -i "s/#6fc2ff/#$hex/Ig; s/#4877b1/#$shade/Ig; s/#1d344f/#$dark/Ig" {} +
+
+# 4) Repunta los symlinks `folder*` a las variantes `accent` (herramienta oficial).
+if command -v papirus-folders >/dev/null; then
+  papirus-folders -C accent -t Papirus-Dark >/dev/null
+fi
+
+# 5) Caché de iconos al día para que las apps lo vean.
+if command -v gtk-update-icon-cache >/dev/null; then
+  gtk-update-icon-cache -f -q "$DST" 2>/dev/null || true
+fi
+
+echo "Papirus-Dark -> #$hex (sombras #$shade / #$dark)"

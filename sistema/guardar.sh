@@ -4,8 +4,10 @@
 #
 # El repo es ~/.config versionado EN VIVO: lo que edites en ~/.config ya está
 # en el repo. Esta carpeta (`sistema/`) guarda lo que no cabe ahí:
-#   - home/ : dotfiles de ~ (.bashrc, .gitconfig, .icons/…)
-#   - etc/  : snapshots de /etc (SDDM, cmdline, mkinitcpio, hooks) — referencia
+#   - home/         dotfiles de ~ (.bashrc, .gitconfig, .icons/…)
+#   - local-bin/    scripts de ~/.local/bin (temas y capturas; sin binarios)
+#   - applications/ .desktop propios de ~/.local/share/applications
+#   - etc/          snapshots de /etc (SDDM, cmdline, mkinitcpio, hooks)
 #
 # Uso:
 #   ./guardar.sh                -> refresca, commit con fecha y push
@@ -20,20 +22,45 @@ REPO="$(cd "$SISTEMA/.." && pwd)"   # = ~/.config
 HOME_FILES=(.bashrc .bash_profile .bash_logout .gitconfig .npmrc .face.icon .nvidia-settings-rc)
 mkdir -p "$SISTEMA/home"
 for f in "${HOME_FILES[@]}"; do
-  [ -e "$HOME/$f" ] && cp -a "$HOME/$f" "$SISTEMA/home/$f"
+  [ -e "$HOME/$f" ] && cp -a "$HOME/$f" "$SISTEMA/home/$f" || true
 done
 if [ -d "$HOME/.icons" ]; then
   rm -rf "$SISTEMA/home/.icons"
   cp -a "$HOME/.icons" "$SISTEMA/home/.icons"
 fi
 
+# ── local-bin/ : scripts de ~/.local/bin (sin binarios ni enlaces) ───────────
+# Los binarios (artcraft-launcher, matugen, starship) y los symlinks (npm, npx)
+# NO se versionan: son programas, no configuración.
+rm -rf "$SISTEMA/local-bin"
+mkdir -p "$SISTEMA/local-bin"
+for f in "$HOME"/.local/bin/*; do
+  [ -e "$f" ] || continue
+  b="$(basename "$f")"
+  [ -L "$f" ] && continue
+  [ -d "$f" ] && continue
+  case "$b" in
+    artcraft-launcher|matugen|starship) continue ;;
+  esac
+  cp -a "$f" "$SISTEMA/local-bin/$b"
+done
+
+# ── applications/ : .desktop propios ─────────────────────────────────────────
+rm -rf "$SISTEMA/applications"
+mkdir -p "$SISTEMA/applications"
+for f in "$HOME"/.local/share/applications/ai.storyteller.*.desktop \
+         "$HOME"/.local/share/applications/claude-code-url-handler.desktop \
+         "$HOME"/.local/share/applications/code.desktop; do
+  [ -f "$f" ] && cp -a "$f" "$SISTEMA/applications/" || true
+done
+
 # ── etc/ : snapshots de referencia de /etc ───────────────────────────────────
 mkdir -p "$SISTEMA/etc/sddm.conf.d" "$SISTEMA/etc/kernel" "$SISTEMA/etc/pacman.d/hooks"
-[ -d /etc/sddm.conf.d ] && cp -a /etc/sddm.conf.d/. "$SISTEMA/etc/sddm.conf.d/"
-[ -r /etc/kernel/cmdline ] && cp -a /etc/kernel/cmdline "$SISTEMA/etc/kernel/cmdline"
-[ -r /etc/mkinitcpio.conf ] && cp -a /etc/mkinitcpio.conf "$SISTEMA/etc/mkinitcpio.conf"
+[ -d /etc/sddm.conf.d ] && cp -a /etc/sddm.conf.d/. "$SISTEMA/etc/sddm.conf.d/" || true
+[ -r /etc/kernel/cmdline ] && cp -a /etc/kernel/cmdline "$SISTEMA/etc/kernel/cmdline" || true
+[ -r /etc/mkinitcpio.conf ] && cp -a /etc/mkinitcpio.conf "$SISTEMA/etc/mkinitcpio.conf" || true
 [ -r /etc/pacman.d/hooks/launcher-refresh.hook ] && \
-  cp -a /etc/pacman.d/hooks/launcher-refresh.hook "$SISTEMA/etc/pacman.d/hooks/"
+  cp -a /etc/pacman.d/hooks/launcher-refresh.hook "$SISTEMA/etc/pacman.d/hooks/" || true
 
 if [ "${1:-}" = "--solo-copiar" ]; then
   echo "✔ Refrescado $SISTEMA (sin commit)."
