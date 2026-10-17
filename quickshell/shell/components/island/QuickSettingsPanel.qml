@@ -14,7 +14,8 @@ import qs.services
 //    Bluetooth, Rendimiento y Luz nocturna), UNA fila completa con la VPN
 //    debajo y los sliders de brillo y volumen como DOS FILAS INDEPENDIENTES
 //    (cada una con su píldora propia y su ›; brillo abre la hoja de Pantalla
-//    y volumen la de Sonido). Barra compartida con el OSD.
+//    y volumen la de Sonido). La fila de brillo se oculta si no hay backlight.
+//    Barra compartida con el OSD.
 //  - RoundToggle compacto y vertical (burbuja + etiqueta + estado); clic
 //    izquierdo alterna y el clic derecho abre la hoja de gestión.
 //  - Vistas "wifi"/"bluetooth"/"power"/"brillo"/"sonido"/"night"/"vpn": hoja
@@ -207,8 +208,13 @@ Item {
         spacing: 10
 
         // ── Fila 1 · Brillo (clic derecho → hoja de Pantalla) ─────────────
+        // Se oculta si no hay backlight (`maxBrightness == 0`): en una máquina
+        // sin panel ni monitores con ddcci no hay nada que regular y un slider
+        // muerto solo estorba. Un backlight real nunca tiene máximo 0, así que
+        // 0 significa "no detectado".
         Item {
           id: rowBrillo
+          visible: Brightness.maxBrightness > 0
           width: parent.width
           height: 62
 
