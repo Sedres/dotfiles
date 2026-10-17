@@ -43,7 +43,7 @@ Item {
   property string wifiLowGlyph: String.fromCodePoint(0xE4EC)   // ph-wifi-low (1 arco)
   property string wifiMediumGlyph: String.fromCodePoint(0xE4EE) // ph-wifi-medium (2 arcos)
   property string wifiHighGlyph: Glyphs.wifiHigh               // ph-wifi-high (3 arcos)
-  property string ethernetGlyph: String.fromCodePoint(0xF0317) // md-lan (red por cable)
+  property string ethernetGlyph: Glyphs.ethernet          // md-lan (red por cable)
   property string noConnGlyph: String.fromCodePoint(0xE286)    // ph-globe-x (sin red)
   property string plugGlyph: String.fromCodePoint(0xEB5C)     // ph-plug-charging
 

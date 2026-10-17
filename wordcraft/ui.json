@@ -1,6 +1,6 @@
 {
   "tab": "Home",
-  "backstage": false,
+  "backstage": true,
   "backstagePage": "home",
   "ribbonCollapsed": false,
   "recent": [

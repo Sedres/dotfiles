@@ -44,6 +44,10 @@ Singleton {
   readonly property string bluetooth: String.fromCodePoint(0xE0DA)         // ph-bluetooth
   readonly property string bluetoothConnected: String.fromCodePoint(0xE0DC) // ph-bluetooth-connected
   readonly property string check: String.fromCodePoint(0xE182)            // ph-check
+  // Cable: md-lan (tres ordenadores en red), el mismo símbolo que usa NetIcon
+  // para la conexión cableada. Vive aquí para que el tile de red y el icono de
+  // la isla no puedan divergir.
+  readonly property string ethernet: String.fromCodePoint(0xF0317)        // md-lan
   readonly property string lightning: String.fromCodePoint(0xE2DE)        // ph-lightning
   readonly property string mic: String.fromCodePoint(0xE326)              // ph-microphone
   readonly property string micOff: String.fromCodePoint(0xE328)           // ph-microphone-slash
@@ -74,6 +78,10 @@ Singleton {
   readonly property string mdLow: String.fromCodePoint(0xF057F)           // 1 onda
   readonly property string mdMedium: String.fromCodePoint(0xF0580)        // 2 ondas
   readonly property string mdHigh: String.fromCodePoint(0xF057E)          // 3 ondas
+  // "Ajustes"/"ecualizador": las tres barritas deslizantes (md-tune). Es el
+  // glifo de la fila "Avanzado" de las hojas de red. Comprobado en el cmap de
+  // la fuente de este equipo (0xF062E).
+  readonly property string mdTune: String.fromCodePoint(0xF062E)          // md-tune
   // brightness_1..7, en orden. Se indexa con el nivel 0..100 mapeado a 1..7.
   readonly property var mdBrightness: [
     String.fromCodePoint(0xF00DA), // brightness_1

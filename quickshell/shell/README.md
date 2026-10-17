@@ -85,7 +85,8 @@ Shell/
 │   │   │  # ── Superficies de un estado (el contenido que entra en el pill) ──
 │   │   ├── QuickSettingsPanel.qml  # El panel de ajustes (el fichero más grande):
 │   │   │                          #   vista "toggles" + sub-vistas wifi, bt,
-│   │   │                          #   power, brillo, sonido, night y vpn
+│   │   │                          #   power, brillo, sonido, night, vpn, wired
+│   │   │                          #   (cable) y red (IP estática/DHCP)
 │   │   ├── LauncherMenu.qml       # Buscador + lista de apps del lanzador
 │   │   ├── WallpaperMenu.qml      # Buscador + carrusel de previsualizaciones
 │   │   ├── WallpaperTile.qml      # Miniatura redondeada (OpacityMask)
@@ -136,6 +137,9 @@ Shell/
 │   │   ├── ToggleSwitch.qml       # Interruptor on/off
 │   │   ├── Chevron.qml            # La flecha › de carruseles y menús
 │   │   ├── PanelHeader.qml        # Cabecera común de los paneles (volver + ✕)
+│   │   ├── NetInfoRow.qml         # Fila de dato de las hojas de red (etiqueta / valor)
+│   │   ├── NetLinkRow.qml         # Fila-píldora que salta a otra hoja (glifo + ›)
+│   │   ├── NetField.qml           # Campo de texto con etiqueta (IP, puerta, DNS)
 │   │   │
 │   │   │  # ── Capturadores de clic (uno por pantalla, en shell.qml) ──
 │   │   ├── PowerCatcher.qml       # Clics fuera de la shell cierran el menú
@@ -163,6 +167,7 @@ Shell/
 │   ├── Network.qml                # Wi‑fi/red vía nmcli: estado, bandas, clave WPA
 │   │                              #   + el túnel VPN (misma salida `dev status`)
 │   │                              #   + los perfiles VPN guardados (a demanda)
+│   │                              #   + la conexión ACTIVA y su IPv4 (IP estática/DHCP)
 │   ├── Vpn.qml                    # VPN: servidor/protocolo/carga y las acciones
 │   │                              #   (protonvpn-cli y `nmcli con up` de perfiles).
 │   │                              #   El «hay túnel» es de Network
@@ -386,7 +391,7 @@ qs -c shell ipc call shell vpn use  <perfil>                              # leva
 qs -c shell ipc call shell vpn drop <perfil>                              # lo baja
 qs -c shell ipc call shell launcher toggle | open | close | refresh   # lanzador de apps
 qs -c shell ipc call shell panel toggle | open | close   # panel de ajustes (burbuja expandida)
-qs -c shell ipc call shell panelview toggles | wifi | bluetooth | power | brillo | sonido | night | vpn   # abrir el panel YA en esa vista
+qs -c shell ipc call shell panelview toggles | wifi | bluetooth | power | brillo | sonido | night | vpn | wired | red   # abrir el panel YA en esa vista
 qs -c shell ipc call shell media toggle | open | close     # burbuja de medios (MPRIS)
 qs -c shell ipc call shell media playPause | next | previous | stop  # controles del reproductor
 qs -c shell ipc call shell screenshot toggle | menu | open | close   # captura de pantalla con menú
@@ -1237,6 +1242,73 @@ gdbus call --session --dest org.freedesktop.Notifications --object-path \
   "app" 0 "/ruta/al/icono.png" "Título" "Cuerpo" '[]' '{}' 5000
 # versión crítica (anillo rojo):
 ... "app" 0 "/ruta/al/icono.png" "Título" "Cuerpo" '[]' "{'urgency': <2>}" 8000
+```
+
+## Red: Wi‑Fi, cable y la IP estática
+
+El tile de red de la vista principal **no es fijo**: se adapta al soporte que
+manda (`Network.primary`).
+
+- **Sin cable** (o cable sin conexión) es el tile de siempre: icono Wi‑Fi y el
+  SSID como estado. Clic **izquierdo** enciende/apaga la radio; clic **derecho**
+  abre la hoja del Wi‑Fi.
+- **Con cable conectado** el tile pasa a icono/etiqueta de cable y su clic
+  **derecho** abre la hoja de la **red cableada** (un héroe con el nombre de la
+  conexión, sus datos y sus enlaces). El clic **izquierdo sigue apagando y
+  encendiendo el Wi‑Fi**: con el cable llevando el tráfico, apagar el Wi‑Fi es
+  justo lo que suele quererse.
+
+### La IP estática (Avanzado)
+
+Las dos hojas de red (Wi‑Fi y cableada) saltan a una **misma** hoja de ajustes
+IPv4, porque en NetworkManager la IP vive en el perfil de la conexión, no en el
+tipo de enlace:
+
+- En Wi‑Fi la fila **«Avanzado»** solo aparece **conectado y cuando el Wi‑Fi lleva
+  el tráfico** (con cable + Wi‑Fi a la vez, la IP se edita desde la hoja cableada;
+  sin conexión activa no hay perfil que editar).
+- En cableada hay dos enlaces: **«Avanzado ›»** (la IP) y **«Wi‑Fi ›»** (la lista
+  de redes), para no perder el acceso al Wi‑Fi cuando manda el cable.
+
+Dentro hay dos píldoras: **Automático (DHCP)** y **Manual (estática)**. En Manual
+aparecen dirección/prefijo, puerta de enlace y DNS, rellenos con lo GUARDADO en
+el perfil. «Aplicar» guarda **y aplica**:
+
+```sh
+# lo que hace Aplicar. La conexión se REACTIVA: un cambio de IPv4 no entra en
+# una conexión ya activa sin reiniciarla.
+nmcli connection modify "<conexión>" ipv4.method manual \
+  ipv4.addresses "<ip>/<prefijo>" ipv4.gateway "<gw>" ipv4.dns "<dns>" \
+  ipv4.ignore-auto-dns yes
+nmcli connection up     "<conexión>"
+```
+
+Volver a DHCP limpia lo estático (`ipv4.addresses '' gateway '' dns ''`) y
+devuelve el DNS automático (`ipv4.ignore-auto-dns no`). **Solo se edita la
+conexión ACTIVA** —la que lleva el tráfico, la misma que decide el icono—: es la
+única que el usuario tiene delante (el SSID o el nombre del perfil).
+
+> En Wi‑Fi, reactivar la conexión es un **reconecte breve**: el precio de pasar
+> de DHCP a estática o al revés. La hoja lo avisa con una nota al pie.
+
+### Leer el perfil con `-t`, o el `--` se cuela como dirección
+
+Los datos se leen con
+`nmcli -t -f ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns con show`. El `-t`
+**no es cosmético**: sin él, nmcli pinta los valores vacíos como `--`, y ese `--`
+acabaría en el campo de dirección de un perfil DHCP. Con `-t` los vacíos salen
+vacíos, y `unescapeNm` (que ya existía para el resto de lecturas) deshace el
+escapado de `:` y `\`. La dirección **EN VIVO** (la que tiene la interfaz ahora,
+la dé DHCP o la estática) se lee en el mismo proceso con `ip -4 -o addr`, tras un
+centinela `#live`: así la hoja enseña lo que hay ahora además de lo guardado.
+
+Para probar sin abrir el panel:
+
+```sh
+CONN="Mi conexión"
+nmcli -t -f ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns con show "$CONN"
+qs -c shell ipc call shell panelview wired   # abrir la hoja cableada
+qs -c shell ipc call shell panelview red     # abrir la hoja IPv4
 ```
 
 ## VPN

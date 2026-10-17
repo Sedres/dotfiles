@@ -31,7 +31,11 @@ Item {
   id: panel
 
   property var host: null
-  property string view: "toggles"    // "toggles" | "wifi" | "bluetooth" | "power" | "brillo" | "sonido" | "vpn"
+  property string view: "toggles"    // "toggles" | "wifi" | "wired" | "red" | "bluetooth" | "power" | "brillo" | "sonido" | "vpn"
+
+  // De dónde se abrió la hoja de ajustes IPv4 ("red"), para que su ‹ vuelva al
+  // sitio correcto: la lista de Wi‑Fi o la hoja de la red cableada.
+  property string redOrigin: "wifi"
 
   // ── Tamaños de la vista "toggles" CALCULADOS, nunca a mano ────────────────
   // La altura total sale del contenido real de `togglesCol` (la cuadrícula de
@@ -54,6 +58,10 @@ Item {
   onViewChanged: {
     if (panel.view === "brillo") Monitors.refresh()
     if (panel.view === "sonido") Audio.refreshDevices()
+    // Las hojas de red (cableada e IPv4) leen la conexión ACTIVA y su IPv4 al
+    // abrirse, no al arrancar: es un dato que no cambia solo y que solo se mira
+    // cuando hay algo que pintar (igual que los perfiles de la VPN).
+    if (panel.view === "wired" || panel.view === "red") Network.refreshNetDetails()
     // La VPN relee su estado (servidor, protocolo, carga) al abrir la hoja, no al
     // arrancar: son dos procesos de red que no pintan nada hasta que hay algo que
     // enseñar. El `connected`, en cambio, NO se lee aquí —lo trae Network con
@@ -104,20 +112,28 @@ Item {
         columnSpacing: 10
         rowSpacing: 10
 
+        // El tile de red se ADAPTA al soporte que manda (`Network.primary`): con
+        // cable conectado pasa a icono/etiqueta de cable y su hoja (clic derecho)
+        // lleva a los ajustes de la RED CABLEADA. El clic izquierdo sigue siendo
+        // el encendido/apagado del Wi‑Fi en todo momento — con cable, apagar el
+        // wifi (que ya no lleva el tráfico) es justo lo que se suele querer.
         RoundToggle {
           width: (tileGrid.width - 10) / 2
           height: 74
-          kind: "wifi"
-          active: Network.radioOn
-          connected: Network.connected && Network.ssid !== ""
-          label: Lang.tr("tile.wifi")
+          readonly property bool wired: Network.primary === "ethernet"
+          kind: wired ? "ethernet" : "wifi"
+          active: wired ? Network.ethernet : Network.radioOn
+          connected: wired ? Network.ethernet : (Network.connected && Network.ssid !== "")
+          label: wired ? Lang.tr("tile.ethernet") : Lang.tr("tile.wifi")
           status: {
+            if (wired) return Network.ethernet
+              ? Lang.tr("net.wired.on") : Lang.tr("net.wired.off")
             if (!Network.radioOn) return Lang.tr("tile.off")
             if (Network.connected && Network.ssid !== "") return Network.ssid
             return Lang.tr("tile.searching")
           }
           onToggled: Network.toggleWifi()
-          onSettingsRequested: panel.host.setView("wifi")
+          onSettingsRequested: panel.host.setView(wired ? "wired" : "wifi")
         }
 
         RoundToggle {
@@ -462,6 +478,83 @@ Item {
       }
     }
 
+    // ── Avanzado (IPv4) de la red conectada ─────────────────────────────────
+    // Fila-píldora con el mismo lenguaje que las de brillo/volumen de la vista
+    // principal: superficie propia, hover y chevron ›. Solo aparece CONECTADO y
+    // cuando el Wi‑Fi es el que manda (ver `visible`), porque el editor IPv4
+    // edita la conexión ACTIVA. El margen superior de la lista es CONDICIONAL a
+    // que esta fila esté: así, sin ella, la lista recupera el sitio en vez de
+    // dejar un hueco muerto.
+    Item {
+      id: wifiAdvanced
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.top: parent.top
+      anchors.topMargin: 104
+      anchors.leftMargin: 16
+      anchors.rightMargin: 16
+      height: visible ? 44 : 0
+      // Solo cuando el Wi‑Fi es el que lleva el tráfico: el editor IPv4 edita la
+      // conexión ACTIVA (la primaria), así que con cable + Wi‑Fi a la vez esta
+      // fila abriría la IP del cable. Con el cable mandando, el acceso a la IP
+      // está en la hoja cableada («Avanzado ›»).
+      visible: Network.radioOn && Network.connected && Network.primary === "wifi"
+
+      Rectangle {
+        anchors.fill: parent
+        radius: 18
+        color: Qt.alpha(Settings.foreground, wifiAdvArea.containsMouse ? 0.12 : 0.07)
+        Behavior on color { ColorAnimation { duration: 130 } }
+      }
+
+      Text {
+        anchors.left: parent.left
+        anchors.leftMargin: 14
+        anchors.verticalCenter: parent.verticalCenter
+        text: panel.advancedGlyph
+        font.family: Theme.fontSymbols
+        font.pixelSize: 15
+        color: Settings.foreground
+        textFormat: Text.PlainText
+      }
+
+      Text {
+        anchors.left: parent.left
+        anchors.leftMargin: 40
+        anchors.right: wifiAdvChevron.left
+        anchors.rightMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        text: Lang.tr("net.advanced")
+        font.pixelSize: 13
+        font.weight: Font.DemiBold
+        color: Settings.foreground
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+      }
+
+      Text {
+        id: wifiAdvChevron
+        anchors.right: parent.right
+        anchors.rightMargin: 16
+        anchors.verticalCenter: parent.verticalCenter
+        text: "›"
+        font.pixelSize: 14
+        color: Qt.alpha(Settings.muted, 0.75)
+        textFormat: Text.PlainText
+      }
+
+      MouseArea {
+        id: wifiAdvArea
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: {
+          panel.redOrigin = "wifi"
+          panel.host.setView("red")
+        }
+      }
+    }
+
     // ── Lista de redes (SIN card: el contenedor solo ancla) ──────────────────
     // Antes esta Rectangle era la tarjeta gris que enmarcaba la lista. Ahora es
     // un Item transparente que conserva los anclajes: las filas se dibujan
@@ -474,7 +567,7 @@ Item {
       anchors.bottom: parent.bottom
       anchors.leftMargin: 14
       anchors.rightMargin: 14
-      anchors.topMargin: 104
+      anchors.topMargin: 104 + (wifiAdvanced.visible ? 52 : 0)
       anchors.bottomMargin: 14
 
       // Cabecera: etiqueta + acción de escaneo.
@@ -857,6 +950,327 @@ Item {
         font.pixelSize: 12
         color: Settings.muted
         textFormat: Text.PlainText
+      }
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  //  VISTA: Red cableada (hoja del clic derecho en el tile cuando manda el cable)
+  //  - Héroe: icono de cable + nombre de la conexión. NO lleva interruptor: el
+  //    cable no se "apaga" como una radio; lo que se maneja es su IP.
+  //  - Datos actuales: interfaz, método, dirección EN VIVO, puerta de enlace y DNS.
+  //  - Dos enlaces: "Avanzado ›" (IP estática/DHCP) y "Wi‑Fi ›" (la lista de
+  //    redes), para no perder el acceso al wifi cuando manda el cable.
+  // ═══════════════════════════════════════════════════════════════════════════
+  Item {
+    anchors.fill: parent
+    visible: panel.view === "wired"
+
+    PanelHeader {
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.top: parent.top
+      title: Lang.tr("net.wired.title")
+      showClose: false
+      onBack: () => panel.host.setView("toggles")
+      onClose: panel.host.collapse()
+    }
+
+    Flickable {
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.topMargin: 56
+      anchors.leftMargin: 16
+      anchors.rightMargin: 16
+      anchors.bottomMargin: 16
+      clip: true
+      contentHeight: wiredCol.implicitHeight
+      boundsBehavior: Flickable.StopAtBounds
+
+      Column {
+        id: wiredCol
+        width: parent.width
+        spacing: 12
+
+        // Héroe: círculo de icono (como las cabeceras de las hojas) + nombre.
+        Item {
+          width: parent.width
+          height: 44
+
+          Rectangle {
+            width: 32
+            height: 32
+            radius: 16
+            x: 2
+            anchors.verticalCenter: parent.verticalCenter
+            color: Qt.alpha(Settings.accent, Theme.selectBg)
+            border.color: Qt.alpha(Settings.accent, Theme.selectBorder)
+            border.width: 1
+
+            Text {
+              anchors.centerIn: parent
+              text: Glyphs.ethernet
+              font.family: Theme.fontSymbols
+              font.pixelSize: 15
+              color: Settings.accent
+              textFormat: Text.PlainText
+            }
+          }
+
+          Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 46
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: Network.activeConnection !== ""
+              ? Network.activeConnection : Lang.tr("net.wired.on")
+            font.pixelSize: 14
+            font.weight: Font.DemiBold
+            color: Settings.foreground
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+          }
+        }
+
+        // Datos actuales de la conexión (solo lo que hay).
+        Column {
+          width: parent.width
+          spacing: 2
+          Repeater {
+            model: panel.netInfoRows
+            delegate: NetInfoRow {
+              required property var modelData
+              label: modelData.label
+              value: modelData.value
+            }
+          }
+        }
+
+        // Enlaces a lo que se puede hacer.
+        Column {
+          width: parent.width
+          spacing: 10
+          NetLinkRow {
+            glyph: panel.advancedGlyph
+            label: Lang.tr("net.advanced")
+            onActivated: {
+              panel.redOrigin = "wired"
+              panel.host.setView("red")
+            }
+          }
+          NetLinkRow {
+            glyph: Glyphs.wifiHigh
+            glyphFont: Theme.fontPhosphor
+            label: Lang.tr("tile.wifi")
+            onActivated: panel.host.setView("wifi")
+          }
+        }
+      }
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  //  VISTA: Ajustes IPv4 (IP estática / DHCP) de la conexión activa
+  //  - Conmutador de método en dos píldoras: Automático (DHCP) / Manual.
+  //  - En Manual aparecen los campos (dirección/prefijo, puerta de enlace y DNS),
+  //    rellenos con lo GUARDADO en el perfil al terminar la lectura.
+  //  - "Aplicar" guarda el perfil y REACTIVA la conexión (nmcli con up): el
+  //    cambio de IP no se aplica a una conexión ya activa sin reiniciarla, y eso
+  //    en Wi‑Fi es un reconecte breve.
+  // ═══════════════════════════════════════════════════════════════════════════
+  Item {
+    id: ipv4View
+    anchors.fill: parent
+    visible: panel.view === "red"
+
+    // Método elegido en la UI (la píldora). Se sincroniza con lo guardado al
+    // terminar la lectura y lo cambia el usuario al pulsar la otra píldora.
+    property bool manual: false
+    property string localError: ""
+
+    Connections {
+      target: Network
+      function onIpv4LoadedChanged(): void {
+        if (!Network.ipv4Loaded) return
+        ipv4View.manual = Network.ipv4Manual
+        ipv4View.localError = ""
+        fieldAddr.inputText = Network.ipv4Address
+        fieldGw.inputText = Network.ipv4Gateway
+        fieldDns.inputText = Network.ipv4Dns
+      }
+    }
+
+    PanelHeader {
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.top: parent.top
+      title: Lang.tr("ipv4.title")
+      showClose: false
+      onBack: () => panel.host.setView(panel.redOrigin)
+      onClose: panel.host.collapse()
+    }
+
+    Flickable {
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.topMargin: 56
+      anchors.leftMargin: 16
+      anchors.rightMargin: 16
+      anchors.bottomMargin: 16
+      clip: true
+      contentHeight: ipv4Col.implicitHeight
+      boundsBehavior: Flickable.StopAtBounds
+
+      Column {
+        id: ipv4Col
+        width: parent.width
+        spacing: 12
+
+        // Qué conexión se está editando (nombre + interfaz).
+        Text {
+          width: parent.width
+          text: Network.activeConnection === ""
+            ? Lang.tr("net.noactive")
+            : Lang.trf("ipv4.forConn", { c: Network.activeConnection, d: Network.activeConnectionDevice })
+          font.pixelSize: 12
+          color: Settings.muted
+          wrapMode: Text.WordWrap
+          textFormat: Text.PlainText
+        }
+
+        // Conmutador de método.
+        Row {
+          width: parent.width
+          spacing: 8
+          Repeater {
+            model: [
+              { manual: false, label: Lang.tr("ipv4.auto"), hint: Lang.tr("ipv4.autoHint") },
+              { manual: true, label: Lang.tr("ipv4.manual"), hint: Lang.tr("ipv4.manualHint") }
+            ]
+            delegate: Item {
+              id: methodOpt
+              required property var modelData
+              readonly property bool selected: ipv4View.manual === modelData.manual
+              width: (parent.width - 8) / 2
+              height: 54
+
+              Rectangle {
+                anchors.fill: parent
+                radius: 18
+                color: methodOpt.selected
+                  ? Qt.alpha(Settings.accent, Theme.selectBg) : panel.surface
+                border.color: methodOpt.selected
+                  ? Qt.alpha(Settings.accent, Theme.selectBorder) : "transparent"
+                border.width: 1
+                Behavior on color { ColorAnimation { duration: 130 } }
+              }
+
+              Column {
+                anchors.centerIn: parent
+                spacing: 2
+                Text {
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  text: methodOpt.modelData.label
+                  font.pixelSize: 12
+                  font.weight: Font.DemiBold
+                  color: methodOpt.selected ? Settings.accent : Settings.foreground
+                  textFormat: Text.PlainText
+                }
+                Text {
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  text: methodOpt.modelData.hint
+                  font.pixelSize: 10
+                  color: Settings.muted
+                  textFormat: Text.PlainText
+                }
+              }
+
+              MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: ipv4View.manual = methodOpt.modelData.manual
+              }
+            }
+          }
+        }
+
+        // Campos (solo en Manual). Se ocultan por completo en Automático.
+        Column {
+          width: parent.width
+          spacing: 10
+          visible: ipv4View.manual
+
+          NetField {
+            id: fieldAddr
+            width: parent.width
+            label: Lang.tr("ipv4.address")
+            placeholder: "192.168.1.50/24"
+          }
+          NetField {
+            id: fieldGw
+            width: parent.width
+            label: Lang.tr("ipv4.gateway")
+            placeholder: "192.168.1.1"
+          }
+          NetField {
+            id: fieldDns
+            width: parent.width
+            label: Lang.tr("ipv4.dns")
+            placeholder: "1.1.1.1, 8.8.8.8"
+          }
+        }
+
+        // Nota explicativa (el cambio reinicia la conexión).
+        Text {
+          width: parent.width
+          text: Lang.tr("ipv4.note")
+          font.pixelSize: 10
+          color: Qt.alpha(Settings.muted, 0.85)
+          wrapMode: Text.WordWrap
+          textFormat: Text.PlainText
+        }
+
+        // Error de la última aplicación (o validación local).
+        Text {
+          width: parent.width
+          visible: ipv4View.localError !== "" || Network.netError !== ""
+          text: ipv4View.localError !== "" ? ipv4View.localError : Network.netError
+          font.pixelSize: 11
+          color: "#e06666"
+          wrapMode: Text.WordWrap
+          textFormat: Text.PlainText
+        }
+
+        // Aplicar.
+        Item {
+          width: parent.width
+          height: 32
+
+          TextButton {
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: Network.netBusy ? Lang.tr("ipv4.applying") : Lang.tr("ipv4.apply")
+            color: Settings.accent
+            opacity: enabled ? 1 : 0.5
+            enabled: !Network.netBusy && Network.activeConnection !== ""
+            onClicked: {
+              ipv4View.localError = ""
+              if (ipv4View.manual && fieldAddr.inputText.trim() === "") {
+                ipv4View.localError = Lang.tr("ipv4.needAddress")
+                return
+              }
+              if (ipv4View.manual)
+                Network.applyIpv4(true, fieldAddr.inputText.trim(),
+                  fieldGw.inputText.trim(), fieldDns.inputText.trim())
+              else
+                Network.applyIpv4(false, "", "", "")
+            }
+          }
+        }
       }
     }
   }
@@ -2802,6 +3216,34 @@ Item {
 
   // Glifo del monitor para las cards de la hoja Pantalla.
   readonly property string monitorGlyph: String.fromCodePoint(0xF0379)
+
+  // Glifo de la fila "Avanzado" (md-tune) de las hojas de red.
+  readonly property string advancedGlyph: Glyphs.mdTune
+
+  // ── Filas de datos de la conexión activa (hoja de Red cableada) ─────────────
+  // Solo se incluye lo que su dueño ha dicho: una fila "DNS —" cuando no hay
+  // DNS es ruido que parece un fallo. En DHCP el perfil no guarda dirección, así
+  // que manda la EN VIVO (`ipv4Live`, la que tiene la interfaz ahora); en manual
+  // se enseña la guardada y, si la de ahora difiere (todavía no aplicada), las
+  // dos.
+  readonly property var netInfoRows: {
+    var out = []
+    if (Network.activeConnectionDevice !== "")
+      out.push({ label: Lang.tr("net.info.device"), value: Network.activeConnectionDevice })
+    if (Network.ipv4Manual) {
+      if (Network.ipv4Address !== "")
+        out.push({ label: Lang.tr("net.info.address"), value: Network.ipv4Address })
+    } else {
+      out.push({ label: Lang.tr("net.info.method"), value: Lang.tr("ipv4.autoDhcp") })
+    }
+    if (Network.ipv4Live !== "" && Network.ipv4Live !== Network.ipv4Address)
+      out.push({ label: Lang.tr("net.info.live"), value: Network.ipv4Live })
+    if (Network.ipv4Gateway !== "")
+      out.push({ label: Lang.tr("net.info.gateway"), value: Network.ipv4Gateway })
+    if (Network.ipv4Dns !== "")
+      out.push({ label: Lang.tr("net.info.dns"), value: Network.ipv4Dns })
+    return out
+  }
 
   // Glifos de las cards de la hoja Sonido.
   readonly property string speakerGlyph: String.fromCodePoint(0xF04C3)   // md-speaker

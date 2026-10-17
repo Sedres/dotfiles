@@ -23,6 +23,8 @@ import qs.services
 //  - Sin bordes en ningún estado: Android rellena superficies, no las
 //    contornea. Un contorno además duplicaba la forma del círculo interior.
 //  - kind "wifi"/"bluetooth": activo = encendido → cuerpo+círculo accent.
+//  - kind "ethernet": cable (md-lan de la Nerd Font). `active` = cable
+//    levantado; cambia también la FAMILIA del glifo, no solo la forma.
 //  - kind "power": el perfil es permanente; `tint` refleja el perfil activo
 //    (verde ahorro / accent normal / ámbar turbo) y `active` va en on.
 //  - kind "night": luna (moon-stars.svg) tintada con ColorOverlay.
@@ -38,7 +40,7 @@ Item {
   implicitWidth: 165
   implicitHeight: 74
 
-  property string kind: "wifi"            // "wifi" | "bluetooth" | "power" | "night" | "vpn"
+  property string kind: "wifi"            // "wifi" | "ethernet" | "bluetooth" | "power" | "night" | "vpn"
   property bool active: false
   property bool available: true
   property bool connected: false
@@ -60,11 +62,17 @@ Item {
   readonly property string glyph: {
     if (root.kind === "bluetooth")
       return root.connected ? Glyphs.bluetoothConnected : Glyphs.bluetooth
+    if (root.kind === "ethernet") return Glyphs.ethernet
     if (root.kind === "power") return Glyphs.lightning
     if (root.kind === "vpn")
       return root.on ? Glyphs.shieldCheck : Glyphs.shieldSlash
     return Glyphs.wifiHigh
   }
+
+  // El glifo de cable (md-lan) es de la Nerd Font de símbolos; el resto son
+  // Phosphor. Se elige aquí para que el `Text` del círculo no tenga que saberlo.
+  readonly property string glyphFamily: root.kind === "ethernet"
+    ? Theme.fontSymbols : Theme.fontPhosphor
 
   // Tinta del glifo con el tile ENCENDIDO: el color del propio tile a pleno
   // sobre el círculo oscuro. Si un acento fuera tan oscuro que no se
@@ -143,7 +151,7 @@ Item {
       color: root.on
         ? root.onInk
         : (root.connected ? Settings.accent : Settings.foreground)
-      font.family: Theme.fontPhosphor
+      font.family: root.glyphFamily
       font.pixelSize: 21
       textFormat: Text.PlainText
       Behavior on color { ColorAnimation { duration: 180 } }

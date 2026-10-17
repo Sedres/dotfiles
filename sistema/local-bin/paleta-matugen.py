@@ -136,7 +136,7 @@ def build():
 KITTY_TPL = """# ═══════════════════════════════════════════════════════════════════════════
 #  Tema de kitty GENERADO por kitty-matugen.sh desde matugen. NO EDITAR A MANO.
 #  Sigue el color del fondo como el resto del escritorio (niri, isla, GTK,
-#  iconos). Regenerar: kitty-matugen.sh   ·   Fondo: {wall}
+#  iconos, el prompt). Regenerar: kitty-matugen.sh   ·   Fondo: {wall}
 # ═══════════════════════════════════════════════════════════════════════════
 
 # The basic colors
