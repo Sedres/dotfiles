@@ -101,11 +101,12 @@ Item {
       Behavior on color { ColorAnimation { duration: 140 } }
     }
 
-    // Batería en anillo completo alrededor del icono.
+    // Anillo alrededor del icono de red. Con batería es su nivel; en un
+    // sobremesa (sin batería) va LLENO (BatteryArc.shownLevel = 100 %), para no
+    // perder el aro del círculo de estado. Por eso ya no se oculta.
     BatteryArc {
       anchors.fill: parent
       z: 1
-      visible: Battery.present
     }
 
     // Icono de red central.

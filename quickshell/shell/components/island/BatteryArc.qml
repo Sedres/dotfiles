@@ -13,6 +13,11 @@ import qs.services
 // hueco). El color del relleno cambia según el nivel: verde (>60 %), accent
 // (31-60 %), ámbar (16-30 %) y rojo (≤15 %, crítico), con transición suave al
 // cruzar los umbrales.
+//
+// SOBREMESA (sin batería): no hay nivel que leer, pero el aro es la identidad
+// del círculo de estado, así que se dibuja LLENO al 100 %. No es una lectura
+// falsa: no hay batería a la que mentir, solo el marco de siempre alrededor del
+// icono de red. Ver `shownLevel`.
 Item {
   id: root
 
@@ -20,11 +25,17 @@ Item {
   property bool charging: Battery.charging
   property bool present: Battery.present
 
+  // Nivel EFECTIVO que se pinta. Con batería, el suyo; sin batería (sobremesa),
+  // 100 %: el anillo queda completo. Todo lo demás (hueco del terminal, color,
+  // comportamientos) se resuelve igual que una batería llena, así que no hace
+  // falta una rama aparte en el dibujo.
+  readonly property int shownLevel: root.present ? root.level : 100
+
   readonly property color trackColor: Qt.alpha(Settings.foreground, 0.16)
 
   // El color lo decide `Theme.batteryColor`, el mismo que usa el aviso de
   // batería de los ajustes rápidos. Aquí solo se mueve despacio.
-  readonly property color targetFill: Theme.batteryColor(root.level)
+  readonly property color targetFill: Theme.batteryColor(root.shownLevel)
   property color fillColor: root.targetFill
 
   // Hueco inferior del anillo, en radianes: una muesca fina en reposo (marca
@@ -41,7 +52,8 @@ Item {
   Canvas {
     id: c
     anchors.fill: parent
-    visible: root.present
+    // Siempre pintado: en un sobremesa enseña el anillo lleno (ver shownLevel).
+    visible: true
 
     onPaint: {
       var ctx = c.getContext("2d")
@@ -55,7 +67,7 @@ Item {
       var lw = Math.max(2.6, s * 0.082)   // grosor del anillo
       var gap = root.gapAngle             // hueco inferior (muesca o abierto, ver arriba)
       var bottom = Math.PI / 2            // punto inferior del círculo (6 h)
-      var frac = Math.max(0, Math.min(1, root.level / 100 || 0))
+      var frac = Math.max(0, Math.min(1, root.shownLevel / 100 || 0))
       var half = Math.PI - gap / 2        // del borde del hueco al cénit
       var sweep = half * frac
 
