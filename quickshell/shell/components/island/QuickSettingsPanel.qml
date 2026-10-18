@@ -663,6 +663,160 @@ Item {
         visible: Network.radioOn
         model: Network.networks
 
+        // ── Pie: redes GUARDADAS que no están a la vista ────────────────────
+        // Se pinta al final de la lista (se desplaza con ella) y abre el IPv4
+        // del perfil guardado SIN conectarse —lo mismo que el engranaje de las
+        // redes visibles—. Clic en la fila y engranaje hacen lo mismo: aquí no
+        // se "conecta", porque la red no está en el escaneo y forzarlo solo
+        // daría un error a medias. Altura escrita a mano (cabecera + 54/fila) en
+        // vez de `childrenRect`, que se metería en bucle con un hijo oculto.
+        footer: Column {
+          id: wifiSaved
+          width: wifiList.width
+          readonly property bool any: panel.wifiSavedRows.length > 0
+          height: any ? 30 + panel.wifiSavedRows.length * 54 : 0
+          visible: any
+          spacing: 0
+
+          Item {
+            width: parent.width
+            height: 30
+
+            Text {
+              anchors.left: parent.left
+              anchors.leftMargin: 14
+              anchors.verticalCenter: parent.verticalCenter
+              text: Lang.tr("wifi.saved.title")
+              font.pixelSize: 12
+              font.weight: Font.DemiBold
+              color: Qt.alpha(Settings.muted, 0.95)
+              textFormat: Text.PlainText
+            }
+
+            Text {
+              anchors.right: parent.right
+              anchors.rightMargin: 14
+              anchors.verticalCenter: parent.verticalCenter
+              text: String(panel.wifiSavedRows.length)
+              font.pixelSize: 11
+              color: Qt.alpha(Settings.muted, 0.75)
+              textFormat: Text.PlainText
+            }
+          }
+
+          Repeater {
+            model: panel.wifiSavedRows
+            delegate: Item {
+              id: savedRow
+              required property var modelData
+              required property int index
+              readonly property string ssid: String(modelData)
+              // Misma altura que una fila de la lista de arriba: la sección no
+              // debe tener un ritmo distinto del resto.
+              width: wifiSaved.width
+              height: 54
+
+              Rectangle {
+                anchors.fill: parent
+                radius: 14
+                color: savedArea.containsMouse ? panel.surfaceHover : "transparent"
+                Behavior on color { ColorAnimation { duration: 120 } }
+              }
+
+              Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                height: 1
+                color: panel.divider
+                visible: savedRow.index !== panel.wifiSavedRows.length - 1
+              }
+
+              Column {
+                anchors.left: parent.left
+                anchors.leftMargin: 14
+                anchors.right: savedGear.left
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 3
+
+                Text {
+                  width: parent.width
+                  text: savedRow.ssid
+                  font.pixelSize: 14
+                  color: Settings.foreground
+                  elide: Text.ElideRight
+                  textFormat: Text.PlainText
+                }
+
+                Text {
+                  width: parent.width
+                  text: Lang.tr("wifi.saved.sub")
+                  font.pixelSize: 11
+                  color: Qt.alpha(Settings.muted, 0.9)
+                  elide: Text.ElideRight
+                  textFormat: Text.PlainText
+                }
+              }
+
+              // Va DESPUÉS de `savedArea`, así que el clic es suyo (los dos
+              // abren lo mismo, pero el engranaje es la pista de dónde están
+              // los ajustes de esa red).
+              MouseArea {
+                id: savedArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: savedRow.openIpv4()
+              }
+
+              Item {
+                id: savedGear
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                width: 26
+                height: 26
+
+                Rectangle {
+                  anchors.fill: parent
+                  radius: 13
+                  color: savedGearArea.containsMouse
+                    ? Qt.alpha(Settings.foreground, 0.12) : "transparent"
+                  Behavior on color { ColorAnimation { duration: 120 } }
+                }
+
+                Text {
+                  anchors.centerIn: parent
+                  text: Glyphs.mdSettings
+                  font.family: Theme.fontSymbols
+                  font.pixelSize: 14
+                  color: savedGearArea.containsMouse
+                    ? Settings.foreground : Qt.alpha(Settings.muted, 0.9)
+                  textFormat: Text.PlainText
+                }
+
+                MouseArea {
+                  id: savedGearArea
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: savedRow.openIpv4()
+                }
+              }
+
+              // Ajustes IPv4 de ESTE perfil guardado (sin conectarse a él: el
+              // editor lee el perfil y, al no estar activo, «Aplicar» solo
+              // guarda; ver `Network.applyNeedsUp`).
+              function openIpv4(): void {
+                panel.redOrigin = "wifi"
+                panel.redProfile = savedRow.ssid
+                panel.host.setView("red")
+              }
+            }
+          }
+        }
+
         delegate: Item {
           id: row
           required property string ssid
@@ -3324,6 +3478,34 @@ Item {
 
   // Glifo de la fila "Avanzado" (md-tune) de las hojas de red.
   readonly property string advancedGlyph: Glyphs.mdTune
+
+  // ── Filas de la sección «Guardadas» de la hoja de Wi‑Fi ─────────────────────
+  // Perfiles wifi guardados que NO salen en el escaneo (fuera de alcance). Sin
+  // esta sección solo se podían ajustar las redes a la vista, así que con el
+  // Wi‑Fi lejos no había forma de poner la IP estática a ningún perfil guardado
+  // (los «datos» de la hoja solo aparecen con conexión y el «Avanzado» pide
+  // Wi‑Fi conectado; el engranaje solo salía en la lista de escaneo).
+  //
+  // Se descartan los que ya salen arriba: visible y guardada es la misma fila
+  // de siempre, no hace falta duplicarla. Se repinta al cambiar los perfiles
+  // guardados (`savedWifiProfiles`) o el conjunto de SSIDs visibles: dentro del
+  // binding solo se leen `count` y los SSIDs del ListModel, así que una señal
+  // que cambie no lo reevalúa — para eso está su propio modelo.
+  readonly property var wifiSavedRows: {
+    var out = []
+    var vis = Network.networks
+    var seen = {}
+    for (var i = 0; vis && i < vis.count; i++) {
+      var n = vis.get(i)
+      if (n && n.ssid) seen[n.ssid] = true
+    }
+    for (var j = 0; j < Network.savedWifiProfiles.length; j++) {
+      var s = Network.savedWifiProfiles[j]
+      if (s === "" || seen[s]) continue
+      out.push(s)
+    }
+    return out
+  }
 
   // ── Filas de datos de la conexión activa (hoja de Red cableada) ─────────────
   // Solo se incluye lo que su dueño ha dicho: una fila "DNS —" cuando no hay

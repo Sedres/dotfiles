@@ -93,12 +93,18 @@ Singleton {
   }
   readonly property var networks: networksModel
 
-  // Conexiones guardadas por nombre (NetworkManager). Si la red está aquí,
-  // la contraseña ya está almacenada y basta un clic para conectar.
-  property var savedConnections: []
+  // Perfiles WIFI guardados por nombre (NetworkManager), SIN los de cable ni
+  // bucle: `nmcli con show` trae todo, pero esto solo alimenta la lista de
+  // redes, y de ahí solo salen wifi. Si la red está aquí, la contraseña ya está
+  // almacenada y basta un clic para conectar.
+  //
+  // Además es la fuente de la sección «Guardadas» de la hoja de Wi‑Fi: los que
+  // no estén a la vista (fuera de alcance) siguen apareciendo ahí para poder
+  // editar su IP sin conectarse a ellos.
+  property var savedWifiProfiles: []
 
   function hasSavedConnection(name: string): bool {
-    return name !== "" && network.savedConnections.indexOf(name) >= 0
+    return name !== "" && network.savedWifiProfiles.indexOf(name) >= 0
   }
 
   // ── Re-lectura: lista de redes + entorno (radio/ethernet/wifi) ─────────────
@@ -133,7 +139,13 @@ Singleton {
       "awk '{for(i=1;i<=NF;i++) if($i==\"dev\"){print $(i+1)}}'); do " +
       "t=$(printf '%s\\n' \"$st\" | awk -F: -v d=\"$dev\" '$1==d {print $2; exit}'); " +
       "case \"$t\" in ethernet|wifi) echo \"$t\"; break;; esac; done); " +
-      "c=$(LC_ALL=C nmcli -t -f NAME connection show 2>/dev/null | tr '\\n' ';'); " +
+      // Perfiles GUARDADOS, solo wifi: es lo único que puede salir en la lista
+      // de redes (y lo que alimenta la sección «Guardadas»). El tipo es el ÚLTIMO
+      // campo y no lleva ':' escapado, así que quitando el sufijo ":802-11-wireless"
+      // con `sed` queda el nombre entero, ':' escapados incluidos (los deshace
+      // `onEnvData`). Un solo nmcli para lo de antes y para esto.
+      "ct=$(LC_ALL=C nmcli -t -f NAME,TYPE connection show 2>/dev/null); " +
+      "c=$(printf '%s\\n' \"$ct\" | sed -n 's/:802-11-wireless$//p' | tr '\\n' ';'); " +
       // El túnel sale de la MISMA `$st`, así que no se llama a nmcli otra vez:
       // se filtra la salida que ya está en la variable. Solo el nombre del
       // dispositivo ($1) y el tipo ($2): el nombre de la conexión ($4) puede
@@ -770,9 +782,10 @@ Singleton {
     network.ethernet = f[1] === "y"
     network.connected = f[2] === "y"
     network.primaryType = f[4] === "ethernet" || f[4] === "wifi" ? f[4] : ""
-    // Conexiones guardadas (por nombre): sirve para saber si una red protegida
-    // ya tiene contraseña almacenada (clic = conectar directo) o hay que
-    // pedirla (clic = desplegar el campo de clave en el panel).
+    // Perfiles wifi guardados (por nombre): sirve para saber si una red
+    // protegida ya tiene contraseña almacenada (clic = conectar directo) o hay
+    // que pedirla (clic = desplegar el campo de clave), y para pintar la
+    // sección «Guardadas» de la hoja con los que no están a la vista.
     var names = []
     if (f[3] !== "") {
       var parts = f[3].split(";")
@@ -784,7 +797,7 @@ Singleton {
         if (names.indexOf(s) < 0) names.push(s)
       }
     }
-    network.savedConnections = names
+    network.savedWifiProfiles = names
 
     // Túnel: es el ÚLTIMO campo, y por eso se vuelve a juntar todo lo que quede
     // detrás (`f.slice(5).join("|")`) en vez de leer `f[5]`. El dato trae SU

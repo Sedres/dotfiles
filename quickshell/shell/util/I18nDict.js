@@ -93,6 +93,9 @@ var STRINGS = {
   "wifi.needRadio": { es: "Activa el Wi‑Fi para ver las redes", en: "Turn on Wi‑Fi to see networks" },
   "wifi.none":      { es: "Sin redes disponibles", en: "No networks available" },
   "wifi.forget":    { es: "Olvidar",  en: "Forget" },
+  // Sección de las redes guardadas que NO salen en el escaneo (fuera de alcance).
+  "wifi.saved.title": { es: "Guardadas", en: "Saved" },
+  "wifi.saved.sub":   { es: "Guardada · sin conexión", en: "Saved · not connected" },
   "bt.needOn":      { es: "Activa el Bluetooth para ver dispositivos", en: "Turn on Bluetooth to see devices" },
   "bt.pairHint":    { es: "Auricular: power arriba y mantén 2 s (LED rojo/verde) a <1 m", en: "Headphones: power on and hold 2 s (red/green LED) within 1 m" },
   "bt.noAdapter":   { es: "Sin adaptador Bluetooth", en: "No Bluetooth adapter" },

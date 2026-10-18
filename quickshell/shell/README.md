@@ -1288,6 +1288,13 @@ tipo de enlace. Pero **cada hoja edita SU conexión** (no «la activa»):
   ella (se edita el perfil guardado). Además, con el **Wi‑Fi conectado** aparece
   arriba la fila **«Avanzado»**, que edita **la conexión Wi‑Fi** (ya no se exige
   que sea la que lleva el tráfico).
+- Los perfiles wifi guardados que **no están a la vista** (fuera de alcance) no
+  desaparecen: la hoja los lista al final, en su propia sección **«Guardadas»**,
+  con su engranaje — y con la fila entera pinchable, que hace lo mismo. Sin eso,
+  con el Wi‑Fi lejos no había forma de tocar la IP de **ningún** perfil guardado:
+  los datos no se pintan sin conexión, el «Avanzado» pide Wi‑Fi conectado y el
+  engranaje solo salía en el escaneo. Aquí no se "conecta" al pulsar la fila: la
+  red ni siquiera está en el barrido y forzarlo solo daría un error a medias.
 - En cableada hay un enlace **«Avanzado ›»** que edita **la conexión cableada**.
   (El atajo «Wi‑Fi ›» que había aquí sobra: el Wi‑Fi tiene ya su propia ficha.)
 
