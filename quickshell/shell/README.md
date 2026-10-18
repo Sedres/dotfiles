@@ -1295,6 +1295,16 @@ tipo de enlace. Pero **cada hoja edita SU conexión** (no «la activa»):
   los datos no se pintan sin conexión, el «Avanzado» pide Wi‑Fi conectado y el
   engranaje solo salía en el escaneo. Aquí no se "conecta" al pulsar la fila: la
   red ni siquiera está en el barrido y forzarlo solo daría un error a medias.
+- Cada fila de **«Guardadas»** lleva además su **papelera**: **Olvidar** borra el
+  perfil de NetworkManager y con él la contraseña guardada. Como eso es
+  irreversible, no es un solo clic: la primera pulsación **arma** (la papelera
+  pasa a ✓ y la frase de la fila cambia) y la segunda borra; a los 4 s se
+  desarma sola, así que no queda nada armado si te vas sin confirmar. Borra
+  **por nombre de perfil** —lo que pinta la fila— y no por SSID: si alguien
+  renombró el perfil, no coincide y no se borra NADA, que es preferible a borrar
+  algo que no es. Tampoco desconecta nada, porque esa sección solo lista lo que
+  no está a la vista (y por tanto no está conectado). Es el mismo «Olvidar» que
+  la lista de Bluetooth (`net.forget`).
 - En cableada hay un enlace **«Avanzado ›»** que edita **la conexión cableada**.
   (El atajo «Wi‑Fi ›» que había aquí sobra: el Wi‑Fi tiene ya su propia ficha.)
 

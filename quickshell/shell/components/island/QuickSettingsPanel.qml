@@ -711,6 +711,25 @@ Item {
               required property var modelData
               required property int index
               readonly property string ssid: String(modelData)
+              // Ancho de las acciones de la derecha (olvidar + engranaje), para
+              // que el texto ceda ESE sitio sin referenciarse por id a un
+              // elemento declarado más abajo (un id adelantado da ReferenceError
+              // al cargar, que es el mismo problema que ya tuvo `gearBtn`).
+              //   26 (olvidar) + 4 (hueco) + 26 (engranaje) + 10 (margen derecho)
+              readonly property int actionsW: 66
+              // Olvidar borra el perfil de NetworkManager Y CON ÉL la contraseña
+              // almacenada: es irreversible, así que pide confirmación. El primer
+              // clic arma (el icono pasa a ✓ y la frase de la fila cambia), el
+              // segundo borra. Se desarma solo a los pocos segundos, así que no
+              // queda nada pillado si te vas sin confirmar.
+              property bool confirming: false
+
+              Timer {
+                id: confirmTimer
+                interval: 4000
+                onTriggered: savedRow.confirming = false
+              }
+
               // Misma altura que una fila de la lista de arriba: la sección no
               // debe tener un ritmo distinto del resto.
               width: wifiSaved.width
@@ -735,8 +754,8 @@ Item {
               Column {
                 anchors.left: parent.left
                 anchors.leftMargin: 14
-                anchors.right: savedGear.left
-                anchors.rightMargin: 10
+                anchors.right: parent.right
+                anchors.rightMargin: savedRow.actionsW
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 3
 
@@ -751,9 +770,11 @@ Item {
 
                 Text {
                   width: parent.width
-                  text: Lang.tr("wifi.saved.sub")
+                  text: savedRow.confirming
+                    ? Lang.tr("wifi.saved.confirm") : Lang.tr("wifi.saved.sub")
                   font.pixelSize: 11
-                  color: Qt.alpha(Settings.muted, 0.9)
+                  color: savedRow.confirming
+                    ? Settings.accent : Qt.alpha(Settings.muted, 0.9)
                   elide: Text.ElideRight
                   textFormat: Text.PlainText
                 }
@@ -761,47 +782,101 @@ Item {
 
               // Va DESPUÉS de `savedArea`, así que el clic es suyo (los dos
               // abren lo mismo, pero el engranaje es la pista de dónde están
-              // los ajustes de esa red).
+              // los ajustes de esa red). Pinchar la fila además DESARMA un
+              // olvidar pendiente: si vas a otra cosa, no lo dejas armado.
               MouseArea {
                 id: savedArea
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: savedRow.openIpv4()
+                onClicked: {
+                  savedRow.confirming = false
+                  savedRow.openIpv4()
+                }
               }
 
-              Item {
-                id: savedGear
+              // Acciones de la fila: olvidar + ajustes. El olvidar va a la
+              // IZQUIERDA del engranaje para que no quede pegado al borde.
+              Row {
+                id: savedActions
                 anchors.right: parent.right
-                anchors.rightMargin: 12
+                anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
-                width: 26
-                height: 26
+                spacing: 4
 
-                Rectangle {
-                  anchors.fill: parent
-                  radius: 13
-                  color: savedGearArea.containsMouse
-                    ? Qt.alpha(Settings.foreground, 0.12) : "transparent"
-                  Behavior on color { ColorAnimation { duration: 120 } }
+                Item {
+                  id: savedForget
+                  width: 26
+                  height: 26
+
+                  Rectangle {
+                    anchors.fill: parent
+                    radius: 13
+                    color: savedRow.confirming
+                      ? Qt.alpha(Settings.accent, Theme.selectBg)
+                      : (forgetArea.containsMouse
+                        ? Qt.alpha(Settings.foreground, 0.12) : "transparent")
+                    border.color: savedRow.confirming
+                      ? Qt.alpha(Settings.accent, Theme.selectBorder) : "transparent"
+                    border.width: 1
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                  }
+
+                  // Armando: ✓ en Phosphor (la paleta de glifos de Phosphor ya
+                  // se usa en la hoja); en reposo, la papelera md-delete.
+                  Text {
+                    anchors.centerIn: parent
+                    text: savedRow.confirming ? Glyphs.check : Glyphs.mdDelete
+                    font.family: savedRow.confirming
+                      ? Theme.fontPhosphor : Theme.fontSymbols
+                    font.pixelSize: 14
+                    color: savedRow.confirming
+                      ? Settings.accent
+                      : (forgetArea.containsMouse
+                        ? Qt.alpha(Settings.foreground, 0.95) : Qt.alpha(Settings.muted, 0.85))
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                    textFormat: Text.PlainText
+                  }
+
+                  MouseArea {
+                    id: forgetArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: savedRow.doForget()
+                  }
                 }
 
-                Text {
-                  anchors.centerIn: parent
-                  text: Glyphs.mdSettings
-                  font.family: Theme.fontSymbols
-                  font.pixelSize: 14
-                  color: savedGearArea.containsMouse
-                    ? Settings.foreground : Qt.alpha(Settings.muted, 0.9)
-                  textFormat: Text.PlainText
-                }
+                Item {
+                  id: savedGear
+                  width: 26
+                  height: 26
 
-                MouseArea {
-                  id: savedGearArea
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: savedRow.openIpv4()
+                  Rectangle {
+                    anchors.fill: parent
+                    radius: 13
+                    color: savedGearArea.containsMouse
+                      ? Qt.alpha(Settings.foreground, 0.12) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                  }
+
+                  Text {
+                    anchors.centerIn: parent
+                    text: Glyphs.mdSettings
+                    font.family: Theme.fontSymbols
+                    font.pixelSize: 14
+                    color: savedGearArea.containsMouse
+                      ? Settings.foreground : Qt.alpha(Settings.muted, 0.9)
+                    textFormat: Text.PlainText
+                  }
+
+                  MouseArea {
+                    id: savedGearArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: savedRow.openIpv4()
+                  }
                 }
               }
 
@@ -812,6 +887,22 @@ Item {
                 panel.redOrigin = "wifi"
                 panel.redProfile = savedRow.ssid
                 panel.host.setView("red")
+              }
+
+              // Olvidar en DOS pasos (ver `confirming` arriba): el primer clic
+              // arma, el segundo borra el perfil de NetworkManager. Borrar es
+              // irreversible —con el perfil va la contraseña guardada—, así que
+              // no puede pasar por un solo clic accidental: tampoco si el ratón
+              // se queda encima, que no dispara nada.
+              function doForget(): void {
+                if (!savedRow.confirming) {
+                  savedRow.confirming = true
+                  confirmTimer.restart()
+                  return
+                }
+                confirmTimer.stop()
+                savedRow.confirming = false
+                Network.forget(savedRow.ssid)
               }
             }
           }
@@ -1755,7 +1846,7 @@ Item {
             spacing: 8
 
             TextButton {
-              text: Lang.tr("wifi.forget")
+              text: Lang.tr("net.forget")
               color: Qt.alpha(Settings.muted, 0.85)
               visible: modelData && modelData.paired
               onClicked: {

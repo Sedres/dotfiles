@@ -92,7 +92,11 @@ var STRINGS = {
   "wifi.connect":   { es: "Conectar", en: "Connect" },
   "wifi.needRadio": { es: "Activa el Wi‑Fi para ver las redes", en: "Turn on Wi‑Fi to see networks" },
   "wifi.none":      { es: "Sin redes disponibles", en: "No networks available" },
-  "wifi.forget":    { es: "Olvidar",  en: "Forget" },
+  // Desvincular (Bluetooth) / olvidar (Wi‑Fi): misma palabra y misma intención.
+  "net.forget":     { es: "Olvidar",  en: "Forget" },
+  // Confirmación de dos pasos del «Olvidar» de Wi‑Fi (borra el perfil y su
+  // contraseña guardada, así que no se hace con un solo clic).
+  "wifi.saved.confirm": { es: "Pulsa otra vez para olvidarla", en: "Press again to forget it" },
   // Sección de las redes guardadas que NO salen en el escaneo (fuera de alcance).
   "wifi.saved.title": { es: "Guardadas", en: "Saved" },
   "wifi.saved.sub":   { es: "Guardada · sin conexión", en: "Saved · not connected" },

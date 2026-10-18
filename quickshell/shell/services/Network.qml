@@ -936,6 +936,10 @@ Singleton {
   property var _actionBuffer: []
   property bool _actionIsConnect: false
   property string _actionSsid: ""
+  // La acción en curso es un BORRADO de perfil (forget): al terminar hay que
+  // releer los guardados, porque borrar un perfil no cambia el estado de
+  // ningún dispositivo y nmcli no dispara ningún evento de red por ello.
+  property bool _actionForget: false
   // Variables de entorno de la acción en curso. La contraseña del Wi-Fi viaja
   // AQUÍ y no dentro del comando (ver connectTo). `Process.environment` EXTIENDE
   // el entorno heredado (comprobado: con `environment` puesto, HOME/PATH/DBUS
@@ -967,7 +971,16 @@ Singleton {
   // ignoraba (qmllint lo señalaba como unresolved-type) y el parámetro quedaba
   // sin tipo.
   function _actionExited(code: int): void {
-    if (!network._actionIsConnect) return
+    if (!network._actionIsConnect) {
+      // Borrado de un perfil (forget): lo único que cambia son los guardados,
+      // y eso no lo trae ningún evento de red, así que se pide la relectura a
+      // mano (ver `forget`). Se limpia ANTES de releer.
+      if (network._actionForget) {
+        network._actionForget = false
+        network.refresh()
+      }
+      return
+    }
     if (network._actionToken === 0) return
     var out = network._actionBuffer.join("\n").trim()
     // Solo se reporta un fallo si nmcli produjo un mensaje (un proceso
@@ -1080,6 +1093,23 @@ Singleton {
       "awk -F: '$2==\"wifi\" && $3==\"connected\" {print $1; exit}'); " +
       "LC_ALL=C nmcli dev disconnect \"$d\" 2>/dev/null; true",
       false, "")
+  }
+
+  // Olvidar una red GUARDADA: borra su perfil de NetworkManager y con él la
+  // contraseña almacenada. Lo usa la sección «Guardadas» de la hoja de Wi‑Fi.
+  //
+  // Se borra por NOMBRE, que es lo que pinta la fila, y no por SSID: en NM el
+  // nombre del perfil suele ser el SSID, pero no tiene por qué serlo. Si el
+  // nombre no existe (alguien lo renombró, o ya se borró), nmcli no hace nada y
+  // no se borra NADA: se prefiere no actuar a borrar algo que no es.
+  //
+  // No se desconecta aquí: en la sección solo salen las que NO están a la vista
+  // y por tanto no están conectadas. Desconectar es otra acción (`disconnect`).
+  function forget(name: string): void {
+    if (name === "") return
+    var safe = name.replace(/'/g, "'\\''")
+    network._actionForget = true
+    network._launch("LC_ALL=C nmcli connection delete '" + safe + "' 2>&1", false, "")
   }
 
   onRadioOnChanged: {
