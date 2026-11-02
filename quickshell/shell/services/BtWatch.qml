@@ -51,7 +51,6 @@ Singleton {
   function _note(msg: string): void {
     if (watch._lastNote === msg) return
     watch._lastNote = msg
-    console.log("BtWatch: " + msg)
   }
 
   // BlueZ puede aún no haber publicado el adaptador (llega por D-Bus y a

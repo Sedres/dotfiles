@@ -39,6 +39,7 @@ Singleton {
     Settings.wallpaperDir !== "" ? Settings.wallpaperDir : root.home + "/Pictures/Wallpapers")
 
   property bool menuActive: false
+  readonly property bool isOpen: menuActive
 
   // Miniaturas disponibles: array de {file (ruta absoluta), path (file://)}.
   property var wallpapers: []
@@ -110,18 +111,17 @@ Singleton {
   // se llegó a arrancar.
   function _startSwaybg(file: string): void {
     root.lastError = ""
-    starter.exec(["sh", "-c",
+    starter.command = ["sh", "-c",
       "if [ -r " + Shell.shq(file) + " ]; then"
       + " pkill -x swaybg 2>/dev/null;"
       + " setsid swaybg -i " + Shell.shq(file) + " -m fill >/dev/null 2>&1 &"
-      + " echo ARRIBA; else echo SINFICHERO; fi"])
+      + " echo ARRIBA; else echo SINFICHERO; fi"]
+    starter.start()
   }
 
-  Process {
+  StdioProcess {
     id: starter
-    stdout: StdioCollector {
-      onStreamFinished: root._onStarted(String(this.text).trim())
-    }
+    onFinished: (out) => root._onStarted(String(out).trim())
   }
 
   function _onStarted(res: string): void {

@@ -34,8 +34,9 @@ Item {
 
   property string query: ""
   property var appList: []        // apps que pasan el filtro (recortadas)
-  property int count: appList.length
-  property int cursor: -1         // índice dentro de appList
+  property var displayList: []    // lista unificada: acciones especiales + apps
+  property int count: displayList.length
+  property int cursor: -1         // índice dentro de displayList
 
   // ── Filtro: coincide con el nombre o el Exec (a minúsculas) ───────────────
   // `mantenerCursor` solo lo usa el re-escaneo de la lista de apps: al cambiar
@@ -44,23 +45,104 @@ Item {
   // te devolvía el cursor al primer resultado a los 2 minutos de mirar.
   // Si esa app ya no está en la lista (o el filtro la excluye), al principio, que
   // es lo único razonable.
+  // Construye la lista de acciones especiales según la consulta. Devuelve un
+  // array de objetos {kind:"action", title, subtitle, glyph, action}.
+  function buildSpecials(qRaw: string): var {
+    var res = []
+    var q = qRaw.trim()
+    var ql = q.toLowerCase()
+
+    // Comandos rápidos: prefijo ">". Lista de superficies/acciones disponibles.
+    if (ql.indexOf(">") === 0) {
+      var resto = ql.slice(1).trim()
+      var cmds = [
+        {k:"settings",  t:"Panel de ajustes",        s:"niri + shell",          g:"\uf013", a:"open:settings"},
+        {k:"calc",      t:"Calculadora",             s:"abrir la calculadora",  g:"\uf1ec", a:"open:calc"},
+        {k:"clipboard", t:"Portapapeles",            s:"historial de copias",   g:"\uf0ea", a:"open:clipboard"},
+        {k:"emoji",     t:"Selector de emoji",       s:"insertar emoji",        g:"\uf118", a:"open:emoji"},
+        {k:"screenshot",t:"Captura de pantalla",     s:"región / ventana / OCR",g:"\uf030", a:"open:screenshot"},
+        {k:"power",     t:"Menú de energía",         s:"apagar / reiniciar / suspender", g:"\uf011", a:"open:power"},
+        {k:"wallpaper", t:"Selector de fondos",      s:"cambiar fondo",         g:"\uf03e", a:"open:wallpaper"},
+        {k:"media",     t:"Reproductor de medios",   s:"MPRIS",                 g:"\uf001", a:"open:media"},
+        {k:"today",     t:"Vista «hoy»",             s:"agenda del día",        g:"\uf073", a:"open:today"},
+        {k:"record",    t:"Grabador de pantalla",    s:"config / cuenta / control", g:"\uf03d", a:"open:record"},
+        {k:"chrono",    t:"Temporizador",            s:"config / cuenta / control", g:"\uf017", a:"open:chrono"}
+      ]
+      for (var i = 0; i < cmds.length; i++) {
+        if (resto === "" || cmds[i].k.indexOf(resto) != -1 || cmds[i].t.toLowerCase().indexOf(resto) != -1) {
+          res.push({kind:"action", title:cmds[i].t, subtitle:cmds[i].s, glyph:cmds[i].g, action:cmds[i].a})
+        }
+      }
+      return res
+    }
+
+    // Búsqueda web: prefijos con espacio.
+    var web = null
+    var webQuery = ""
+    var prefixes = [
+      {p:"g ",   name:"Google",   url:"https://www.google.com/search?q="},
+      {p:"google ", name:"Google", url:"https://www.google.com/search?q="},
+      {p:"yt ",  name:"YouTube",  url:"https://www.youtube.com/results?search_query="},
+      {p:"youtube ", name:"YouTube", url:"https://www.youtube.com/results?search_query="},
+      {p:"w ",   name:"Wikipedia",url:"https://es.wikipedia.org/w/index.php?search="},
+      {p:"wiki ",name:"Wikipedia",url:"https://es.wikipedia.org/w/index.php?search="},
+      {p:"gh ",  name:"GitHub",   url:"https://github.com/search?q="},
+      {p:"github ", name:"GitHub", url:"https://github.com/search?q="},
+      {p:"ddg ", name:"DuckDuckGo", url:"https://duckduckgo.com/?q="}
+    ]
+    for (var w = 0; w < prefixes.length; w++) {
+      if (ql.indexOf(prefixes[w].p) === 0) { web = prefixes[w]; webQuery = q.slice(prefixes[w].p.length).trim(); break }
+    }
+    if (web !== null && webQuery !== "") {
+      res.push({kind:"action", title:"Buscar en " + web.name + ": " + webQuery,
+        subtitle:"abrir en el navegador", glyph:"\uf002",
+        action:"search:" + web.url + encodeURIComponent(webQuery)})
+    }
+
+    // Calculadora inline: solo dígitos/operadores/paréntesis/punto.
+    if (/^[\d\s\.\+\-\*\/\(\)\^%]+$/.test(q) && /\d/.test(q) && /[\+\-\*\/\^%]/.test(q)) {
+      var expr = q.replace(/\^/g, "**")
+      var result = ""
+      try { result = String(eval(expr)) } catch (e) { result = "" }
+      if (result !== "" && result !== "NaN" && result !== "Infinity" && result !== "-Infinity") {
+        res.push({kind:"action", title:q + " = " + result, subtitle:"copiar resultado / abrir calculadora",
+          glyph:"\uf1ec", action:"calc:" + q})
+      }
+    }
+
+    // Runner de comandos: prefijo "!" o "$".
+    if (ql.indexOf("!") === 0 || ql.indexOf("$") === 0) {
+      var cmd = q.slice(1).trim()
+      if (cmd !== "") {
+        res.push({kind:"action", title:"Ejecutar: " + cmd, subtitle:"en la terminal",
+          glyph:"\uf120", action:"run:" + cmd})
+      }
+    }
+
+    return res
+  }
+
   function refreshFilter(mantenerCursor: bool): void {
     var q = root.query.trim().toLowerCase()
+    var specials = root.buildSpecials(root.query.trim())
     var out = []
+    for (var s = 0; s < specials.length; s++) out.push(specials[s])
     for (var i = 0; i < Launcher.apps.length; i++) {
       var app = Launcher.apps[i]
       if (q === "" || app.name.toLowerCase().indexOf(q) != -1
           || app.exec.toLowerCase().indexOf(q) != -1) {
-        out.push(app)
+        out.push({kind:"app", app:app})
       }
     }
-    var previa = (mantenerCursor && root.cursor >= 0 && root.cursor < root.appList.length)
-      ? root.appList[root.cursor].id : null
-    root.appList = out
+    var previa = (mantenerCursor && root.cursor >= 0 && root.cursor < root.displayList.length)
+      ? (root.displayList[root.cursor].kind === "app" ? root.displayList[root.cursor].app.id : root.displayList[root.cursor].action) : null
+    root.appList = out  // se mantiene por compatibilidad (no usado por el modelo)
+    root.displayList = out
     root.cursor = out.length > 0 ? 0 : -1
     if (previa !== null) {
       for (var j = 0; j < out.length; j++) {
-        if (out[j].id === previa) { root.cursor = j; return }
+        var key = (out[j].kind === "app") ? out[j].app.id : out[j].action
+        if (key === previa) { root.cursor = j; return }
       }
     }
   }
@@ -98,7 +180,55 @@ Item {
 
   function launchCurrent(): void {
     if (root.cursor < 0 || root.cursor >= root.count) return
-    Launcher.launch(root.appList[root.cursor])
+    root.launchItem(root.displayList[root.cursor])
+  }
+
+  // Ejecuta un elemento de displayList (app o acción especial).
+  function launchItem(item: var): void {
+    if (item === undefined || item === null) return
+    if (item.kind === "app") {
+      Launcher.launch(item.app)
+      return
+    }
+    if (item.kind !== "action") return
+    Launcher.close()
+    var a = item.action
+    if (a.indexOf("open:") === 0) {
+      var name = a.slice(5)
+      if (name === "settings") {
+        Quickshell.execDetached(["sh", "-c", "~/.config/quickshell/settings-panel/scripts/settings-panel.sh toggle"])
+      } else if (name === "calc") {
+        Calculator.open()
+      } else if (name === "clipboard") {
+        Clipboard.open()
+      } else if (name === "emoji") {
+        Emoji.open()
+      } else if (name === "screenshot") {
+        Screenshot.open()
+      } else if (name === "power") {
+        Power.open()
+      } else if (name === "wallpaper") {
+        Wallpapers.open()
+      } else if (name === "media") {
+        Media.open()
+      } else if (name === "today") {
+        Today.open()
+      } else if (name === "record") {
+        Record.openMenu()
+      } else if (name === "chrono") {
+        Chrono.openConfig()
+      }
+    } else if (a.indexOf("search:") === 0) {
+      var url = a.slice(7)
+      Quickshell.execDetached(["sh", "-c", "xdg-open '" + url.replace(/'/g, "'\\''") + "'"])
+    } else if (a.indexOf("calc:") === 0) {
+      var expr = a.slice(5)
+      Calculator.expr = expr
+      Calculator.open()
+    } else if (a.indexOf("run:") === 0) {
+      var cmd = a.slice(4)
+      Quickshell.execDetached(["sh", "-c", Settings.terminalCmd + " -e " + cmd])
+    }
   }
 
   // ── Apertura: foco inmediato en el buscador, como en el selector de fondos ─
@@ -333,7 +463,7 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         onContainsMouseChanged: { if (containsMouse) root.cursor = tile.index }
-        onClicked: Launcher.launch(tile.modelData)
+        onClicked: root.launchItem(tile.modelData)
       }
 
       // Icono de la app (ruta resuelta del tema) o chip con la inicial.
@@ -355,11 +485,15 @@ Item {
 
         Text {
           anchors.centerIn: parent
-          text: String(tile.modelData.name).charAt(0).toUpperCase()
-          color: Settings.foreground
-          font.pixelSize: 16
+          text: tile.modelData.kind === "action"
+            ? tile.modelData.glyph
+            : String((tile.modelData.kind === "app" ? tile.modelData.app.name : "")).charAt(0).toUpperCase()
+          color: tile.modelData.kind === "action" ? Settings.accent : Settings.foreground
+          font.family: tile.modelData.kind === "action" ? Theme.fontSymbols : ""
+          font.pixelSize: tile.modelData.kind === "action" ? 20 : 16
           font.weight: Font.DemiBold
-          visible: icon.source === "" || icon.status !== Image.Ready
+          visible: tile.modelData.kind === "action"
+            || (icon.source === "" || icon.status !== Image.Ready)
         }
 
         Image {
@@ -369,7 +503,8 @@ Item {
           fillMode: Image.PreserveAspectFit
           // `icon` ya viene listo para `Image.source` desde Launcher: o una URL
           // `image://icon/<nombre>` del tema, o `file://` de una ruta, o "".
-          source: tile.modelData.icon !== "" ? tile.modelData.icon : ""
+          source: (tile.modelData.kind === "app" && tile.modelData.app.icon !== "")
+            ? tile.modelData.app.icon : ""
           visible: status === Image.Ready
         }
       }
@@ -381,7 +516,9 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 14
         anchors.verticalCenter: parent.verticalCenter
-        text: tile.modelData.name
+        text: tile.modelData.kind === "app"
+          ? tile.modelData.app.name
+          : (tile.modelData.title + (tile.modelData.subtitle ? "  —  " + tile.modelData.subtitle : ""))
         color: tile.selected ? Settings.accent : Settings.foreground
         font.pixelSize: 13
         elide: Text.ElideRight

@@ -16,6 +16,7 @@ Singleton {
   id: root
 
   property bool expanded: false
+  readonly property bool isOpen: expanded
   property string view: "toggles"     // "toggles" | "wifi" | "bluetooth" | "power" | "brillo" | "sonido" | "night" | "vpn"
 
   // Dimensiones del panel expandido (las vistas de ajustes son más altas).
@@ -29,13 +30,19 @@ Singleton {
   // arranque y cuando cambie el tamaño de sus piezas), así la burbuja crece/
   // encoge para que nada sobresalga de su redondeo. El valor inicial solo
   // cubre el primer instante antes de ese primer empuje.
-  // 338 = 14 (margen sup.) + 158 (cuadrícula 2×2 de 74 + hueco 10) + 12
-  //       (hueco cuadrícula→sliders) + 134 (dos filas de 62 + hueco 10)
-  //       + 20 (aire bajo la última píldora, frente al radio 28).
+  // Estimación inicial; QuickSettingsPanel envía enseguida la altura exacta,
+  // que ahora incluye cabecera, mosaico estable, cable opcional, VPN y batería.
+  // El valor no fija la composición: solo evita un frame de altura cero al abrir.
   property int togglesHeight: 338
   readonly property int settingsHeight: 500
+  // La hoja de Sonido: alto AJUSTABLE desde el panel de control (sección
+  // «Hoja de Sonido» → settings.json → Settings.soundHeight). Su contenido va
+  // en un Flickable, así que un alto corto no pierde nada: solo obliga a
+  // desplazar el mezclador o las tarjetas. Las demás hojas mantienen la
+  // altura fija: su contenido es estable o se desplaza.
+  readonly property int soundHeight: Settings.soundHeight
   readonly property int expandedHeight: root.view === "toggles"
-    ? root.togglesHeight : root.settingsHeight
+    ? root.togglesHeight : (root.view === "sonido" ? root.soundHeight : root.settingsHeight)
 
   function setTogglesHeight(h: int): void {
     if (root.togglesHeight !== h) root.togglesHeight = h

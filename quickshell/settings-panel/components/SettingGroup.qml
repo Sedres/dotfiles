@@ -33,6 +33,7 @@ Rectangle {
   required property var modelData
   readonly property string groupId: String(modelData.id)
   readonly property bool linkable: modelData.link === true
+  readonly property bool compact: modelData.compact === true
 
   radius: Theme.radiusXxl
   color: Theme.surface(Theme.sBase)
@@ -40,9 +41,10 @@ Rectangle {
   // superior, cabecera, separación cabecera→miembros, filas y margen inferior.
   // Antes faltaba `bodyGap` en la suma: las filas terminaban 8 px antes del
   // borde y la tarjeta se veía cargada arriba.
-  readonly property int bodyGap: 12
-  implicitHeight: Theme.cardPadY + head.height + root.bodyGap
-                  + body.implicitHeight + Theme.cardPadY
+  readonly property int padY: root.compact ? 10 : Theme.cardPadY
+  readonly property int bodyGap: root.compact ? 6 : 12
+  implicitHeight: root.padY + head.height + root.bodyGap
+                  + body.implicitHeight + root.padY
   width: parent ? parent.width : 0
 
   // ── Cabecera ────────────────────────────────────────────────────────────
@@ -53,8 +55,8 @@ Rectangle {
     anchors.right: parent.right
     anchors.leftMargin: Theme.cardPadX
     anchors.rightMargin: Theme.cardPadX
-    anchors.topMargin: Theme.cardPadY
-    height: Math.max(40, headCol.implicitHeight)
+    anchors.topMargin: root.padY
+    height: Math.max(root.compact ? 32 : 40, headCol.implicitHeight)
 
     // El icono en un cuadrado redondeado de 40 px. Antes el icono iba suelto en
     // la barra lateral y suelto en la fila; en un cuadrado con su propia
@@ -64,15 +66,15 @@ Rectangle {
       id: iconBox
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      width: 40
-      height: 40
+      width: root.compact ? 32 : 40
+      height: root.compact ? 32 : 40
       radius: Theme.radiusM
       color: Theme.surface(Theme.sHigh)
 
       Icon {
         anchors.centerIn: parent
         kind: root.modelData.icon
-        size: 20
+        size: root.compact ? 17 : 20
         color: Theme.accent
       }
     }
@@ -80,7 +82,7 @@ Rectangle {
     Column {
       id: headCol
       anchors.left: iconBox.right
-      anchors.leftMargin: 14
+      anchors.leftMargin: root.compact ? 10 : 14
       anchors.right: linkBtn.visible ? linkBtn.left : parent.right
       anchors.rightMargin: linkBtn.visible ? 12 : 0
       anchors.verticalCenter: parent.verticalCenter
@@ -90,7 +92,7 @@ Rectangle {
         width: parent.width
         text: root.modelData.title
         color: Theme.foreground
-        font.pixelSize: Theme.tTitleM
+        font.pixelSize: root.compact ? Theme.tLabelL : Theme.tTitleM
         font.weight: Font.DemiBold
         elide: Text.ElideRight
       }
@@ -159,7 +161,7 @@ Rectangle {
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.topMargin: root.bodyGap
-    spacing: Theme.rowGap
+    spacing: root.compact ? 2 : Theme.rowGap
 
     Repeater {
       model: root.modelData.members

@@ -35,6 +35,7 @@ Singleton {
   id: root
 
   property bool active: false
+  readonly property bool isOpen: active
 
   // Dimensiones del panel expandido (morph del pill central).
   // 500 de ancho y 460 de alto: las medidas del carrusel tal como estaba
@@ -297,6 +298,7 @@ Singleton {
     // visible en estado pill) pueda expandirse en esta vista.
     Surfaces.open("today")
     root.active = true
+    Notifications.unreadCount = 0
     // Cada apertura vuelve a hoy y recoge la banda y la previsualización: el
     // calendario se abre "en casa" en vez de recordar el día en el que se quedó
     // hace tres días.

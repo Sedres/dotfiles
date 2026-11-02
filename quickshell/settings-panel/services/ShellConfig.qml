@@ -123,6 +123,11 @@ Singleton {
       labels: [Lang.tr("set.language.o0"), Lang.tr("set.language.o1")],
       label: Lang.tr("set.language"), desc: Lang.tr("set.language.d"),
       section: "general" },
+    // Modo juego: desactiva animaciones y notificaciones para máximo rendimiento.
+    { id: "gamingMode", type: "bool",
+      label: "Modo juego",
+      desc: "Desactiva animaciones de niri y notificaciones para máximo rendimiento.",
+      section: "general" },
 
     // ── Isla (la píldora en reposo) ──
     { id: "islandPositionX", type: "int", min: 0, max: 100, step: 1, label: Lang.tr("set.islandPositionX"), subtitle: "%", desc: Lang.tr("set.islandPositionX.d"), section: "shell-island" },
@@ -131,12 +136,6 @@ Singleton {
     { id: "islandCollapsedWidth", type: "int", min: 80, max: 400, step: 2, label: Lang.tr("set.islandCollapsedWidth"), subtitle: "px", section: "shell-island" },
     { id: "islandCollapsedHeight", type: "int", min: 20, max: 80, step: 1, label: Lang.tr("set.islandCollapsedHeight"), subtitle: "px", section: "shell-island" },
     { id: "islandRadius", type: "int", min: 0, max: 40, step: 1, label: Lang.tr("set.islandRadius"), subtitle: "px", section: "shell-island" },
-    { id: "islandShape", type: "enum",
-      options: ["pill", "notch"],
-      labels: [Lang.tr("set.islandShape.o0"), Lang.tr("set.islandShape.o1")],
-      label: Lang.tr("set.islandShape"),
-      desc: Lang.tr("set.islandShape.d"),
-      section: "shell-island" },
     // Cómo se ve la HORA en la píldora. Vive aquí, en la sección de la barra, y
     // no en la del temporizador: la hora es la cara de la píldora, un ajuste de
     // aspecto; el temporizador es una herramienta, y tenerla allí mezclaba el
@@ -202,6 +201,22 @@ Singleton {
     { id: "osdIconSet", type: "enum", options: ["md", "ph", "fa"],
       labels: [Lang.tr("set.osdIconSet.o0"), Lang.tr("set.osdIconSet.o1"), Lang.tr("set.osdIconSet.o2")], label: Lang.tr("set.osdIconSet"), desc: Lang.tr("set.osdIconSet.d"), section: "shell-osd" },
     { id: "osdIconFont", type: "enum", optionsFrom: "fuentes", label: Lang.tr("set.osdIconFont"), desc: Lang.tr("set.osdIconFont.d"), section: "shell-osd" },
+
+    // ── Hoja de Sonido de la píldora ──
+    //
+    // El alto de la hoja que abre el slider de volumen y con qué tarjetas se
+    // presenta al entrar. La hoja va en un Flickable, así que un alto corto no
+    // pierde contenido: solo obliga a desplazar el mezclador o las tarjetas de
+    // dispositivos. Los tres acordeones se recuerdan como ajuste (son los
+    // mismos que la propia shell guarda en su settings.json).
+    { id: "soundHeight", type: "int", min: 400, max: 800, step: 10, default: 560,
+      label: Lang.tr("set.soundHeight"), subtitle: "px", desc: Lang.tr("set.soundHeight.d"), section: "shell-sound" },
+    { id: "soundAppsExpanded", type: "bool", default: true,
+      label: Lang.tr("set.soundAppsExpanded"), desc: Lang.tr("set.soundAppsExpanded.d"), section: "shell-sound" },
+    { id: "soundOutputExpanded", type: "bool", default: false,
+      label: Lang.tr("set.soundOutputExpanded"), desc: Lang.tr("set.soundOutputExpanded.d"), section: "shell-sound" },
+    { id: "soundInputExpanded", type: "bool", default: false,
+      label: Lang.tr("set.soundInputExpanded"), desc: Lang.tr("set.soundInputExpanded.d"), section: "shell-sound" },
     { id: "islandExpandedWidth", type: "int", min: 120, max: 600, step: 5, label: Lang.tr("set.islandExpandedWidth"), subtitle: "px", section: "shell-island" },
     { id: "islandExpandedHeight", type: "int", min: 44, max: 140, step: 2, label: Lang.tr("set.islandExpandedHeight"), subtitle: "px", desc: Lang.tr("set.islandExpandedHeight.d"), section: "shell-island" },
 
@@ -257,8 +272,8 @@ Singleton {
     { id: "recordMic", type: "bool", label: Lang.tr("set.recordMic"), desc: Lang.tr("set.recordMic.d"), section: "shell-record" },
     { id: "recordAudioBackend", type: "enum", options: ["pulse", "pipewire"], label: Lang.tr("set.recordAudioBackend"), desc: Lang.tr("set.recordAudioBackend.d"), section: "shell-record" },
     { id: "recordDir", type: "string", picker: "dir", label: Lang.tr("set.recordDir"), desc: Lang.tr("set.recordDir.d"), section: "shell-record" },
-    { id: "islandRecordWidth", type: "int", min: 260, max: 520, step: 10, label: Lang.tr("set.islandRecordWidth"), subtitle: "px", section: "shell-record" },
-    { id: "islandRecordHeight", type: "int", min: 120, max: 280, step: 4, label: Lang.tr("set.islandRecordHeight"), subtitle: "px", section: "shell-record" },
+    { id: "islandRecordWidth", type: "int", min: 340, max: 520, step: 10, label: Lang.tr("set.islandRecordWidth"), subtitle: "px", section: "shell-record" },
+    { id: "islandRecordHeight", type: "int", min: 224, max: 280, step: 4, label: Lang.tr("set.islandRecordHeight"), subtitle: "px", section: "shell-record" },
 
     // ── Capturas (menú Mod+Shift+S) ──
     //
@@ -280,21 +295,8 @@ Singleton {
     { id: "islandTimerWidth", type: "int", min: 260, max: 520, step: 10, label: Lang.tr("set.islandTimerWidth"), subtitle: "px", section: "shell-time" },
     { id: "islandTimerHeight", type: "int", min: 120, max: 280, step: 4, label: Lang.tr("set.islandTimerHeight"), subtitle: "px", section: "shell-time" },
 
-    // ── Wi‑Fi y Bluetooth ──
-    //
-    // DOS apartados y no uno de «Conectividad». Con uno, el interruptor del
-    // adaptador y las redes que hay a la vista acaban en la misma tarjeta, y
-    // quien entra a cambiar el tamaño del menú de energía pasa por delante de
-    // una lista de redes que no le interesa. Con dos, cada apartado se lee solo y
-    // la barra lateral cuenta las cosas como las cuenta la gente.
-    //
-    // Aquí solo hay filas FIJAS. Las de cada red y cada dispositivo las
-    // construye ConfigPanel con lo que hay en ese momento, debajo de estas: no
-    // hay un número fijo de ellas, y ponerlas en la tabla las volvería mentira al
-    // primer escaneo.
-    //
-    // El interruptor se queda con el bluetooth porque es su estado con el que
-    // ARRANCA: se consulta cuando algo no empareja, no cuando algo no apaga.
+    // ── Conectividad ──
+    // Cada tipo tiene su sección y sus perfiles guardados junto a sus controles.
     { id: "hojaWifi", type: "action", action: "buscar-redes",
       button: Lang.tr("set.hojaWifi.b"),
       label: Lang.tr("set.hojaWifi"),
@@ -305,7 +307,25 @@ Singleton {
       button: Lang.tr("set.hojaBt.b"),
       label: Lang.tr("set.hojaBt"),
       desc: Lang.tr("set.hojaBt.d"),
-      section: "shell-bluetooth" }
+      section: "shell-bluetooth" },
+
+    // ── Cableada y VPN ──
+    //
+    // Igual que wifi/bt: aquí solo hay filas FIJAS, y casi todas INFORMATIVAS.
+    // El estado de estas se reescribe al vuelo desde `Devices` (`_estadoVivo`),
+    // así que son el estado de sus secciones y no ajustes que se puedan tocar.
+    //
+    // También aportan algo que Wi‑Fi sí tiene y estas secciones necesitan: con
+    // filas fijas, la sección aparece en la BÚSQUEDA —`visibleDefs` decide por
+    // los ajustes, y sin uno solo no habría nada que comparar con la consulta—.
+    { id: "wiredStatus", type: "action", action: "wired:estado", button: "",
+      label: Lang.tr("set.wiredStatus"),
+      desc: Lang.tr("set.wiredStatus.d"),
+      section: "shell-wired" },
+    { id: "vpnStatus", type: "action", action: "vpn:estado", button: "",
+      label: Lang.tr("set.vpnStatus"),
+      desc: Lang.tr("set.vpnStatus.d"),
+      section: "shell-vpn" }
   ]
 
   // Secciones de la shell, en el orden en que se definen sus ajustes arriba.
@@ -337,6 +357,8 @@ Singleton {
       desc: Lang.tr("sec.osd.d") },
     { id: "shell-alerts", title: Lang.tr("sec.alerts.t"), icon: "bell",
       desc: Lang.tr("sec.alerts.d") },
+    { id: "shell-sound", title: Lang.tr("sec.sound.t"), icon: "speaker-high",
+      desc: Lang.tr("sec.sound.d") },
 
     { id: "shell-time", title: Lang.tr("sec.time.t"), icon: "timer",
       desc: Lang.tr("sec.time.d") },
@@ -356,6 +378,10 @@ Singleton {
       desc: Lang.tr("sec.wifi.d") },
     { id: "shell-bluetooth", title: Lang.tr("sec.bluetooth.t"), icon: "bluetooth",
       desc: Lang.tr("sec.bluetooth.d") },
+    { id: "shell-wired", title: Lang.tr("sec.wired.t"), icon: "plugs-connected",
+      desc: Lang.tr("sec.wired.d") },
+    { id: "shell-vpn", title: Lang.tr("sec.vpn.t"), icon: "shield",
+      desc: Lang.tr("sec.vpn.d") },
 
     // Los atajos de niri.
     //
@@ -426,12 +452,16 @@ Singleton {
     return _default(d)
   }
 
-  // Valor por defecto declarado en la definición. Solo existe para los ajustes
-  // de la shell, donde Settings.qml publica un `default*` por cada clave. Para
-  // niri no hay equivalente (su valor "por defecto" es el que hay escrito en el
-  // .kdl, que no es un default sino el estado actual), y por eso el panel usa
+  // Valor por defecto de una definición cuando la clave todavía no está en el
+  // archivo. Manda el `default` declarado en la propia definición (el mismo
+  // campo que usan las de niri); el relleno por tipo de abajo es para las que
+  // no traen uno —el bool en false y el número en su `min`— y solo vale como
+  // aproximación mientras la clave no se haya escrito. Para niri no hay
+  // equivalente (su valor "por defecto" es el que hay escrito en el .kdl, que
+  // no es un default sino el estado actual), y por eso el panel usa
   // para restaurar una foto del valor al abrir. Ver `Panel.baseline`.
   function _default(d: var): var {
+    if (d.default !== undefined) return d.default
     if (d.type === "bool") return false
     if (d.type === "int" || d.type === "float") return d.min !== undefined ? d.min : 0
     if (d.type === "enum") return d.options && d.options.length > 0 ? d.options[0] : ""

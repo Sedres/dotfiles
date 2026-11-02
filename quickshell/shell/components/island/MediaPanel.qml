@@ -399,8 +399,8 @@ Item {
   // ── Controles centrados (Android 16) ───────────────────────────────────────
   Row {
     id: ctrlRow
-    anchors.horizontalCenter: parent.horizontalCenter
     anchors.top: progressStrip.bottom
+    anchors.horizontalCenter: parent.horizontalCenter
     anchors.topMargin: 6
     spacing: 26
     visible: Media.available

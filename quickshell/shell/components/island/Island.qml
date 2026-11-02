@@ -14,7 +14,7 @@ import qs.services
 Item {
   id: root
 
-  readonly property bool osd: Audio.osdActive || Brightness.osdActive || Notifications.osdActive
+  readonly property bool osd: Audio.osdActive || Brightness.osdActive || Notifications.osdActive || KeyboardLocks.osdActive
   readonly property bool osdAudio: Audio.osdActive
   readonly property bool notif: Notifications.osdActive
 
@@ -101,6 +101,8 @@ Item {
   // uno a otro, se cambia el contenido. La cuenta, en cambio, no cabe en un
   // panel: vive en una CARA del pill (abajo), y no aquí dentro.
   readonly property bool record: Surfaces.active === "record"
+  readonly property bool keybinds: Surfaces.active === "keybinds"
+  readonly property bool system: Surfaces.active === "system"
   // Si el estado "record" está REALMENTE ganando. La notificación
   // le gana a todos los demás estados sin excepciones, así que con el panel
   // del grabador abierto y llegando el aviso de "grabación guardada" el pill
@@ -118,7 +120,7 @@ Item {
   // que el contenido no quede encendido en un morph ajeno.
   readonly property bool wsIndicator: root.wsOn && root.door && !root.osd
     && !root.notif && !root.power && !root.wallpaper && !root.launcherMorph
-    && !root.clipboard && !root.emoji && !root.calc && !root.today && !root.timer && !root.record
+    && !root.clipboard && !root.emoji && !root.calc && !root.today && !root.timer && !root.record && !root.keybinds && !root.system
   // ── Las tres caras del pill ────────────────────────────────────────────────
   // Hora, grabación y temporizador: UNA sola a la vez, y la elección es de
   // `Faces` (services/Faces.qml) porque es de las tres —la rueda las anda por una
@@ -149,7 +151,7 @@ Item {
   // justo cuando el panel empieza a crecer (transición pill→launcher) para que
   // el contenido solo aparezca entonces, no durante el vuelo de las mitades.
   property bool panelOpen: false
-  readonly property int osdLevel: Audio.osdActive ? Audio.osdLevel : Brightness.osdLevel
+  readonly property int osdLevel: KeyboardLocks.osdActive ? (KeyboardLocks.osdOn ? 100 : 0) : (Audio.osdActive ? Audio.osdLevel : Brightness.osdLevel)
 
   // Offset del auto-ocultado de la capa (lo escribe IslandWindow): 0 con la pill
   // a la vista, negativo mientras está escondida. De aquí sale `root.door` (ver
@@ -171,7 +173,7 @@ Item {
   // Distancia que recorre cada mitad hasta quedarse en su borde: ancho de
   // ventana menos el ancho del pill, a la mitad (en coordenadas del island).
   readonly property real splitTravel: root.parent
-    ? Math.max(1, (root.parent.width - Settings.islandCollapsedWidth) / 2)
+    ? Math.max(1, (root.parent.width - Settings.surfaceSizes.collapsed.width) / 2)
     : 300
   // Al cerrar (por cualquier vía) las mitades vuelven a su sitio y quedan
   // ocultas, la cápsula reaparece y el island sube: la próxima apertura
@@ -295,8 +297,8 @@ Item {
   // pill equivocado.
   readonly property real wsWidth: {
     var n = Workspaces.forOutput(root.outputName).length
-    if (n <= 0) return Settings.islandCollapsedWidth
-    return Math.max(Settings.islandCollapsedWidth, n * 28 + (n - 1) * 6 + 24)
+    if (n <= 0) return Settings.surfaceSizes.collapsed.width
+    return Math.max(Settings.surfaceSizes.collapsed.width, n * 28 + (n - 1) * 6 + 24)
   }
 
   // ── Teclado de la vista "hoy" ─────────────────────────────────────────────
@@ -307,7 +309,8 @@ Item {
   // teardown de Qt 6.11 (QShortcutMap al cerrar la shell); el foco + Keys es el
   // patrón ya usado en la captura de pantalla.
   focus: root.today
-  Keys.onEscapePressed: {
+  Keys.onEscapePressed: (e) => {
+    if (root.system) { e.accepted = true; SystemUsage.close(); return }
     if (!root.today) return
     e.accepted = true
     if (Today.editorOpen) Today.closeEditor()
@@ -342,24 +345,19 @@ Item {
     else if (e.key === Qt.Key_N) { Today.openNew(); e.accepted = true }
     else if (e.key === Qt.Key_T) { Today.goToday(); e.accepted = true }
   }
-  readonly property string osdIconKind: Audio.osdActive
-    ? (Audio.osdMuted || Audio.osdLevel <= 0 ? "muted" : "volume")
-    : "brightness"
-  readonly property color osdColor: Audio.osdActive && (Audio.osdMuted || Audio.osdLevel <= 0)
-    ? Theme.danger
-    : Settings.accent
+  readonly property string osdIconKind: KeyboardLocks.osdActive
+    ? (KeyboardLocks.osdKind === "caps" ? "caps" : "num")
+    : (Audio.osdActive
+        ? (Audio.osdMuted || Audio.osdLevel <= 0 ? "muted" : "volume")
+        : "brightness")
+  readonly property color osdColor: KeyboardLocks.osdActive
+    ? (KeyboardLocks.osdOn ? Settings.accent : Settings.muted)
+    : (Audio.osdActive && (Audio.osdMuted || Audio.osdLevel <= 0)
+        ? Theme.danger
+        : Settings.accent)
 
-  width: Settings.islandCollapsedWidth
-  height: Settings.islandCollapsedHeight
-
-  // Forma "notch": la cápsula se pega al borde superior (y = 0, lo aplica
-  // IslandWindow) y dibuja las esquinas de ARRIBA rectas y las de ABAJO
-  // redondeadas. Un `Rectangle` no sabe hacer eso —tiene un solo radio para las
-  // cuatro—, así que el fondo lo pinta `notchBg` (ver abajo) DETRÁS de la
-  // cápsula, que en este modo se queda transparente y sin borde y solo aporta el
-  // RECORTE del contenido. El resto del island (caras, paneles, OSD…) no cambia:
-  // crece hacia abajo desde el borde, con la misma puerta y los mismos morphs.
-  readonly property bool notch: Settings.islandShape === "notch"
+  width: Settings.surfaceSizes.collapsed.width
+  height: Settings.surfaceSizes.collapsed.height
 
   // ¿El ratón está encima del island? Lo leen las burbujas laterales en su
   // modo "Con el ratón" (Settings.islandStatusBubbles / islandMediaBubbles).
@@ -382,97 +380,7 @@ Item {
   // salto seco en mitad de un aviso.
   Behavior on height {
     enabled: root.today || root.osd
-    NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
-  }
-
-  // ── Fondo del "notch" ───────────────────────────────────────────────────────
-  // Solo se ve con `islandShape: "notch"`. Pinta la silueta pegada al borde: con
-  // el borde de ARRIBA recto (es el de la pantalla) y los LADOS que se abren
-  // HACIA FUERA según suben —el notch es más ancho pegado al borde y se estrecha
-  // hacia abajo con un hombro curvo, como si el borde abrazara las burbujas
-  // laterales—, más las esquinas de ABAJO redondeadas. Va DETRÁS de la cápsula,
-  // que en este modo recorta el contenido a ESTA MISMA forma (ver el OpacityMask
-  // de la cápsula): el fondo tiene forma de copa y el contenido no puede asomar
-  // fuera de él.
-  //
-  // Canvas y no `QtQuick.Shapes`: en esta build de Qt los ShapePath salen
-  // pixelados y no antialiasan el trazo (ver NotifRing), y aquí el trazo ES la
-  // silueta. El radio, el hombro y el rebaje son bindings a la caja y al radio de
-  // la cápsula, así que repinta solo cuando uno de esos cambia de verdad (los
-  // morphs animan tanto la caja como el radio).
-  Canvas {
-    id: notchBg
-    anchors.fill: parent
-    visible: root.notch
-    opacity: capsule.opacity
-    antialiasing: true
-
-    // ── La silueta: forma "copa" ─────────────────────────────────────────────
-    // Pegada al borde por ARRIBA y con los lados que se ABREN HACIA FUERA según
-    // suben: el notch es más ancho pegado al borde superior y se va estrechando
-    // hacia abajo con un hombro curvo, de modo que el borde parece abrazar las
-    // burbujas laterales. `flareH` es lo que dura ese hombro (la curva que abre
-    // el lado hacia fuera) y `sideInset` cuánto se mete el CUERPO hacia dentro
-    // por cada lado. Los dos escalan con la caja y se acotan, para que la forma
-    // se lea igual en el pill (36 de alto) que en un panel grande (560).
-    readonly property real sideInset: Math.min(12, notchBg.width * 0.09)
-    readonly property real flareH: Math.min(26, notchBg.height * 0.55)
-    // Radio de abajo: el de la cápsula, pero recortado al ancho que le deja el
-    // cuerpo (ya no es el ancho entero) y a lo que queda por debajo del hombro.
-    readonly property real bottomR: Math.max(0, Math.min(capsule.radius,
-      Math.min((notchBg.width - 2 * notchBg.sideInset) / 2, notchBg.height - notchBg.flareH)))
-    // Los colores de la silueta, en properties para repintar cuando cambian (el
-    // color de fondo o el de texto son ajustes en caliente).
-    readonly property color fillColor: Settings.background
-    readonly property color lineColor: Theme.silhouette(Settings.foreground)
-
-    onVisibleChanged: if (visible) requestPaint()
-    onWidthChanged: requestPaint()
-    onHeightChanged: requestPaint()
-    onSideInsetChanged: requestPaint()
-    onFlareHChanged: requestPaint()
-    onBottomRChanged: requestPaint()
-    onFillColorChanged: requestPaint()
-    onLineColorChanged: requestPaint()
-
-    onPaint: {
-      var ctx = notchBg.getContext("2d")
-      ctx.clearRect(0, 0, notchBg.width, notchBg.height)
-      var w = notchBg.width
-      var h = notchBg.height
-      if (w <= 0 || h <= 0) return
-      var si = notchBg.sideInset
-      var fl = notchBg.flareH
-      var r = notchBg.bottomR
-      // Control de Bézier de un cuarto de elipse (k * radio). El hombro es un
-      // cuarto de elipse que sale horizontal del borde superior y llega vertical
-      // al cuerpo, así que engancha con las dos sin esquina.
-      var k = 0.5522847498
-
-      ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.lineTo(w, 0)
-      // Hombro derecho: de (w,0) baja curvándose hacia dentro hasta el cuerpo.
-      ctx.bezierCurveTo(w - k * si, 0, w - si, fl - k * fl, w - si, fl)
-      // Cuerpo derecho, esquina de abajo, base y esquina de abajo izquierda.
-      ctx.lineTo(w - si, h - r)
-      ctx.arc(w - si - r, h - r, r, 0, Math.PI / 2, false)
-      ctx.lineTo(si + r, h)
-      ctx.arc(si + r, h - r, r, Math.PI / 2, Math.PI, false)
-      // Cuerpo izquierdo y hombro izquierdo: sube pegado al cuerpo y se abre
-      // hacia fuera al llegar al borde superior.
-      ctx.lineTo(si, fl)
-      ctx.bezierCurveTo(si, fl - k * fl, k * si, 0, 0, 0)
-      ctx.closePath()
-
-      ctx.fillStyle = notchBg.fillColor
-      ctx.fill()
-      // La línea de arriba cae en el borde de la pantalla y queda fuera del
-      // canvas (el trazo va centrado en el path), así que no se ve.
-      ctx.lineWidth = 1
-      ctx.strokeStyle = notchBg.lineColor
-      ctx.stroke()
-    }
+    NumberAnimation { duration: Theme.durMedium2; easing.type: Easing.OutCubic }
   }
 
   // ── Cápsula ────────────────────────────────────────────────────────────────
@@ -482,24 +390,12 @@ Item {
     // La notificación usa un radio más generoso (look "píldora"); el pill y el
     // OSD usan el radio estándar.
     radius: root.door && (root.notif || root.power || root.wallpaper || root.launcherMorph || root.clipboard || root.emoji || root.calc || root.timer || root.record) ? Settings.islandNotifRadius : Settings.islandRadius
-    // En notch el fondo (y el borde) los pinta `notchBg`; aquí solo queda el
-    // recorte del contenido, con el mismo radio abajo.
-    color: root.notch ? "transparent" : Settings.background
-    border.color: Theme.silhouette(Settings.foreground)
-    border.width: root.notch ? 0 : 1
+    color: Settings.background
+    // Borde de acento cuando hay notificaciones no leídas.
+    border.color: Notifications.unreadCount > 0 ? Settings.accent : Theme.silhouette(Settings.foreground)
+    border.width: Notifications.unreadCount > 0 ? 2 : 1
     clip: true
-    // ── Recorte del contenido a la silueta de copa ─────────────────────────────
-    // El `clip` de un Rectangle recorta al CUADRADO, y en notch la silueta ya no
-    // llena el ancho entero (el cuerpo se mete `sideInset` por lado): sin esto,
-    // el contenido que llega al borde —las cortinas del carrusel de días, el
-    // ancho del lanzador— asomaría por fuera del notch. `OpacityMask` toma la
-    // forma del propio `notchBg` (su alfa) y deja caer lo que quede fuera de los
-    // hombros y del cuerpo. Fuera de notch no se enciende ni la capa ni la
-    // máscara: el pill de siempre se pinta igual que antes.
-    layer.enabled: root.notch
-    layer.effect: OpacityMask {
-      maskSource: notchBg
-    }
+    // El contenido de cada morph se recorta a la cápsula (clip: true).
     Behavior on radius {
       NumberAnimation { duration: Settings.osdMorphDuration; easing.type: Easing.OutCubic }
     }
@@ -517,238 +413,8 @@ Item {
     // por medio—, no antes: al abrir con la pill escondida la píldora emerge con
     // su hora puesta y las caras no se apagan hasta que el morph empieza (ver la
     // PUERTA arriba y en los `states`).
-    Item {
-      id: faceBox
-      anchors.top: parent.top
-      width: parent.width
-      height: Settings.islandCollapsedHeight
-      opacity: root.door && (root.osd || root.wsIndicator || root.power || root.wallpaper || root.launcherMorph || root.clipboard || root.emoji || root.calc || root.timer || root.record) ? 0 : 1
-      scale: root.door && (root.osd || root.wsIndicator || root.power || root.wallpaper || root.launcherMorph || root.clipboard || root.emoji || root.calc || root.timer || root.record) ? 0.7 : 1
-      Behavior on opacity { NumberAnimation { duration: 140 } }
-      Behavior on scale { NumberAnimation { duration: 140 } }
-
-      // Cara de la HORA. `Behavior on y` porque no está de adorno: el tamaño de
-      // la letra depende de la ALTURA del island (Math.min(19, root.height *
-      // 0.44)), así que al crecer el pill por la vista "hoy" los dígitos se
-      // hacen más altos y esta y los recentra; sin el Behavior darían un salto.
-      Text {
-        id: clock
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: (Settings.islandCollapsedHeight - height) / 2
-        text: Time.time
-        color: Settings.foreground
-        font.pixelSize: Math.min(19, root.height * 0.44)
-        font.weight: Font.DemiBold
-        opacity: root.faceOn ? 0 : 1
-        scale: root.faceOn ? 0.8 : 1
-        Behavior on y { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-        Behavior on opacity { NumberAnimation { duration: 130 } }
-        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-      }
-
-      // Cara de la GRABACIÓN: el punto rojo a la izquierda del todo y la cuenta a
-      // su lado, como un grupo centrado. Es la misma cuenta que llevaba su
-      // burbuja y con el mismo formateador que el cronómetro, para que se lea
-      // igual sin mirar cuál de los dos es.
-      Row {
-        id: recFace
-        x: (parent.width - width) / 2
-        y: (Settings.islandCollapsedHeight - height) / 2
-        spacing: 9
-        opacity: root.faceRec ? 1 : 0
-        scale: root.faceRec ? 1 : 0.8
-        Behavior on opacity { NumberAnimation { duration: 130 } }
-        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-
-        // Tinta de la cuenta y del punto: roja mientras graba, y el rojo de
-        // aviso cuando algo falló. Lo que avisa se pinta con ella, todo con
-        // ella, para que no haya un color "de alarma" solo en una parte.
-        readonly property color tint: Record.error !== "" ? Theme.danger
-            : (Record.recording ? Theme.recording : Settings.foreground)
-
-        // El punto de grabación: DIBUJADO, no un icono, y por tres motivos. El
-        // punto rojo es el signo más universal que hay y se ve igual en
-        // cualquier fuente y a cualquier tamaño; no depende de que un glifo
-        // concreto exista en la fuente instalada, cosa que no hay forma de
-        // comprobar desde aquí; y late con una animación de `scale`, que es lo
-        // que un `Text` con un glifo dentro no puede hacer bien porque el glifo
-        // no escala desde su centro.
-        //
-        // Tres estados y no tres colores, porque un punto que cambia de color
-        // entre rojo y gris se lee mal a ese tamaño: relleno rojo grabando, aro
-        // rojo en pausa (sigue en marcha pero no avanza, y el hueco se lee sin
-        // tener que saber que el rojo apagado significa pausa) y aro con ✓ en
-        // accent recién parado.
-        Item {
-          id: dot
-          width: 20
-          height: 20
-          // El latido va en `dot` y no sobre el `scale` de la fila, que ese ya
-          // lo maneja el Behavior del cambio de cara (dos animaciones sobre la
-          // misma propiedad se pelearían).
-          scale: 1
-          SequentialAnimation on scale {
-            running: Record.recording && !Record.paused && root.faceRec
-            loops: Animation.Infinite
-            NumberAnimation {
-              to: 1.14
-              duration: 500
-              easing.type: Easing.InOutSine
-            }
-            NumberAnimation {
-              to: 1
-              duration: 500
-              easing.type: Easing.InOutSine
-            }
-          }
-
-          Rectangle {
-            anchors.centerIn: parent
-            width: 18
-            height: 18
-            radius: 9
-            color: "transparent"
-            border.color: recFace.tint
-            border.width: Record.paused || !Record.recording ? 2 : 0
-            Behavior on border.color { ColorAnimation { duration: 220 } }
-          }
-
-          // El relleno: el punto rojo de verdad. Oculto en pausa y tras parar,
-          // donde lo que hay es el aro o el ✓.
-          Rectangle {
-            anchors.centerIn: parent
-            width: 16
-            height: 16
-            radius: 8
-            color: recFace.tint
-            visible: Record.recording && !Record.paused
-          }
-
-          Text {
-            anchors.centerIn: parent
-            visible: Record.finished && !Record.recording
-            text: Glyphs.check
-            font.family: Theme.fontPhosphor
-            font.pixelSize: 13
-            color: Settings.accent
-            textFormat: Text.PlainText
-          }
-        }
-
-        Text {
-          anchors.verticalCenter: parent.verticalCenter
-          text: Record.displayText
-          font.pixelSize: Math.min(19, root.height * 0.44)
-          font.weight: Font.DemiBold
-          color: recFace.tint
-          textFormat: Text.PlainText
-          Behavior on color { ColorAnimation { duration: 220 } }
-        }
-      }
-
-      // Cara del TEMPORIZADOR/CRONÓMETRO: el anillo y la cuenta a su lado, el
-      // mismo grupo con el mismo formateador que la grabación, para que las dos
-      // se lean igual sin mirar cuál de los dos es. Antes esto era una píldora
-      // con su propia burbuja al lado de la de medios; aquí es una cara más del
-      // pill, y por eso el anillo va a 22 px en vez de los 28 que llevaba: no
-      // tiene que compartir la fila con nadie más y sí el alto con los dígitos.
-      Row {
-        id: chronoFace
-        x: (parent.width - width) / 2
-        y: (Settings.islandCollapsedHeight - height) / 2
-        spacing: 9
-        opacity: root.faceTime ? 1 : 0
-        scale: root.faceTime ? 1 : 0.8
-        Behavior on opacity { NumberAnimation { duration: 130 } }
-        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-
-        // Tinta de la cuenta y del anillo: roja mientras el aviso de fin sigue
-        // sin descartar, como la cara de la grabación. Lo que avisa, se pinta
-        // con ella entera, para que el color de alarma no esté solo en una parte.
-        readonly property color tint: Chrono.finished ? Theme.danger : Settings.foreground
-
-        // El anillo: el MISMO componente que la batería y la pista (anillo =
-        // "cuánto queda"), con `Chrono.progress` —lo que queda en cuenta atrás,
-        // lo que ha corrido en el cronómetro—. Va al tamaño del punto de
-        // grabación para que las dos caras midan lo mismo, y no se pinta
-        // cuando la cara está apagada (el `fraction` llega vivo del reloj y no
-        // hace falta repintar un arco que nadie ve).
-        Item {
-          id: chronoRing
-          width: 22
-          height: 22
-
-          MediaArc {
-            anchors.fill: parent
-            fraction: Chrono.progress
-            fillColor: chronoFace.tint
-            present: root.faceTime
-          }
-
-          // El glifo del modo dentro del anillo, como lo llevaba la burbuja: con
-          // la cuenta al lado, el anillo solo no dice si cuenta hacia abajo o
-          // mide hacia arriba. Sale a 12 px porque el hueco libre del anillo de
-          // 22 es de unos 14 de ancho y un glifo mayor se saldría.
-          //
-          // El latido NUEVO: la línea de tiempo (el anillo) se queda QUIETA y es
-          // solo este "reloj" el que se mueve: medias vueltas de 180°, una cada
-          // ~4,4 s y TODAS separadas por el mismo reposo (3,5 s parado + 0,9 s
-          // de giro, más suave InOutCubic), no dos giros pegados con un respiro
-          // corto. Antes pulsaba
-          // el anillo entero con `scale` —el avance de la línea de tiempo se
-          // movía junto con ella—; ahora el progreso se lee quieto y el
-          // movimiento queda reducido al interior. Gira con la cuenta en marcha
-          // y también al terminar: girar = está vivo, el mismo idioma que el
-          // punto rojo, pero sin mover la pista.
-          Text {
-            anchors.centerIn: parent
-            text: Chrono.stopwatch ? String.fromCodePoint(0xE492) : String.fromCodePoint(0xE2B2)
-            font.family: Theme.fontPhosphor
-            font.pixelSize: 12
-            color: chronoFace.tint
-            textFormat: Text.PlainText
-            // Va sobre el `rotation` del propio glifo y no en un `transform`
-            // aparte: gira en su centro —el del anillo— y no toca el `scale` de
-            // la fila, que es el que el Behavior del cambio de cara sigue usando
-            // para que el grupo entre y salga.
-            SequentialAnimation on rotation {
-              running: root.faceTime && (Chrono.running || Chrono.finished)
-              loops: Animation.Infinite
-              PauseAnimation { duration: 3500 }
-              // Giro de 180 y otro de 180, cada uno con su MISMO reposo
-              // delante: los dos giros caen espaciados por igual y no pegados
-              // (antes el segundo llegaba a 400 ms del primero). `from`
-              // explícito en cada tramo para que el ciclo se repita idéntico
-              // —al terminar la secuencia en 360°, sin `from` el primer tramo
-              // arrancaría desde 360 y rotaría hacia atrás—, y el salto
-              // 360°→0° entre ciclos es invisible.
-              NumberAnimation {
-                from: 0
-                to: 180
-                duration: 900
-                easing.type: Easing.InOutCubic
-              }
-              PauseAnimation { duration: 3500 }
-              NumberAnimation {
-                from: 180
-                to: 360
-                duration: 900
-                easing.type: Easing.InOutCubic
-              }
-            }
-          }
-        }
-
-        Text {
-          anchors.verticalCenter: parent.verticalCenter
-          text: Chrono.displayText
-          font.pixelSize: Math.min(19, root.height * 0.44)
-          font.weight: Font.DemiBold
-          color: chronoFace.tint
-          textFormat: Text.PlainText
-          Behavior on color { ColorAnimation { duration: 220 } }
-        }
-      }
+    FaceBox {
+      island: root
     }
 
     // Clic en el pill (estado pill): abre la vista "hoy". Solo cuando no hay
@@ -804,73 +470,25 @@ Item {
     }
 
     // ── Estado OSD: icono + barra gruesa + porcentaje (estilo Android) ─────
-    Item {
-      id: osdContent
+    OsdContent {
+      island: root
+    }
+
+    // ── Estado hoja de atajos (Super+K) ────────────────────────────────────
+    MorphHost {
       anchors.fill: parent
-      anchors.leftMargin: 14
-      anchors.rightMargin: 14
-      anchors.topMargin: 8
-      anchors.bottomMargin: 8
-      opacity: root.osd && root.door && !root.notif ? 1 : 0
-      scale: root.osd && root.door && !root.notif ? 1 : 0.95
-      visible: root.osd && root.door && !root.notif
-      Behavior on opacity { NumberAnimation { duration: 150 } }
-      Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+      active: root.keybinds && root.door
+      KeybindsCheatSheet {
+        anchors.fill: parent
+      }
+    }
 
-      // Bloque [icono + barra + %] centrado: el aire queda igual a ambos lados.
-      Item {
-        id: osdGroup
-        anchors.centerIn: parent
-        width: Math.min(parent.width, 200)
-        // El alto que queda dentro de la píldora, que son 38 con la de serie: el
-        // grupo no pone su propia medida, se la deja al aire que hay. La manija
-        // sale de ahí, y por eso el ajuste «Alto del aviso» del panel mueve la
-        // barra sin tocar una línea de código.
-        height: parent.height
-
-        RowLayout {
-          anchors.fill: parent
-          spacing: 8
-
-          OsdIcon {
-            Layout.preferredWidth: 20
-            Layout.preferredHeight: 20
-            Layout.alignment: Qt.AlignVCenter
-            kind: root.osdIconKind
-            color: root.osdColor
-            level: root.osdLevel
-            osdOpen: root.osd
-            fontFamily: Settings.osdIconFont
-            iconSet: Settings.osdIconSet
-            snap: root.snapContent
-          }
-
-          // La MISMA barra que los sliders de brillo, volumen y luz nocturna, y
-          // sin altura propia: se estira a la que queda en la píldora. Con la
-          // píldora de 54 son 38 de manija, y asoma 11 por encima y por debajo
-          // de la pista. Si el aviso se pone más alto, la manija crece con él
-          // hasta los 44 de la ficha; si se encoge, se acerca a la pista sin
-          // llegar a tocarla nunca.
-          LevelBar {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.alignment: Qt.AlignVCenter
-            value: root.osdLevel
-            barColor: root.osdColor
-            interactive: false
-            snap: root.snapContent
-          }
-
-          Text {
-            Layout.preferredWidth: 40
-            Layout.alignment: Qt.AlignVCenter
-            horizontalAlignment: Text.AlignRight
-            text: root.osdLevel + "%"
-            color: Settings.foreground
-            font.pixelSize: 12
-            font.weight: Font.DemiBold
-          }
-        }
+    // ── Estado monitor de recursos (Ctrl+Shift+Esc) ───────────────────────
+    MorphHost {
+      anchors.fill: parent
+      active: root.system && root.door
+      SystemMonitorPanel {
+        anchors.fill: parent
       }
     }
 
@@ -901,11 +519,11 @@ Item {
       Behavior on opacity {
         SequentialAnimation {
           PauseAnimation { duration: 30 }
-          NumberAnimation { duration: 170; easing.type: Easing.OutCubic }
+          NumberAnimation { duration: Theme.durShort6; easing.type: Easing.OutCubic }
         }
       }
       Behavior on scale {
-        NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Theme.durShort7; easing.type: Easing.OutCubic }
       }
 
       WorkspaceOverview {
@@ -926,7 +544,7 @@ Item {
       anchors.fill: parent
       visible: root.notif && root.door
       opacity: root.notif && root.door ? 1 : 0
-      Behavior on opacity { NumberAnimation { duration: 150 } }
+      Behavior on opacity { NumberAnimation { duration: Theme.durFade } }
 
       MouseArea {
         anchors.fill: parent
@@ -1073,81 +691,16 @@ Item {
     // ── Estado "hoy": reloj fijo + carrusel + banda de eventos + historial ──
     // Al hacer clic en el pill (con nada abierto). Clic en el reloj (o banda
     // superior) recoge la vista; clic fuera (PanelCatcher) y Escape también.
-    Item {
-      id: todayContent
-      anchors.fill: parent
-      visible: root.today && root.door
-      opacity: root.today && root.door ? 1 : 0
-      Behavior on opacity { NumberAnimation { duration: 150 } }
-
-      // Clic en la banda del reloj → recoge la vista (como el ✕ del panel).
-      MouseArea {
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: Settings.islandCollapsedHeight
-        cursorShape: Qt.PointingHandCursor
-        onClicked: Today.close()
-      }
-
-      // Carrusel de fechas: el diseño de siempre (rueda de cifras, chip del día
-      // centrado) y a la vez el SELECTOR DE DÍA de todo lo de abajo. Su alto lo
-      // pone Today (112 con el carrusel, la tarjeta de la previsualización + 36
-      // con ella abierta) y, como el de la banda, todo pasa por Today.openHeight.
-      DateWheel {
-        id: dateWheel
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.topMargin: Settings.islandCollapsedHeight + 6
-      }
-
-      // BANDA del GESTOR: la agenda completa o el formulario. Se despliega con el
-      // clic DERECHO en el cuadro del día (o con [+ Nuevo] / Enter) y se recoge
-      // con el mismo clic o con Escape. Es un hueco exclusivo con la
-      // previsualización: solo hay una agenda en pantalla. Lo ÚNICO que, junto
-      // con la previsualización, cambia el alto de la cápsula, siempre en la
-      // misma medida (Today.bandHeight), así que la silueta del capturador de
-      // clics (que usa la misma Today.openHeight) sigue a la píldora.
-      CalendarCard {
-        id: band
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: dateWheel.bottom
-        anchors.topMargin: 10
-        height: Today.bandHeight
-        visible: Today.bandOpen
-        opacity: Today.bandOpen ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-        scale: Today.bandOpen ? 1 : 0.97
-        transformOrigin: Item.Top
-        Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-      }
-
-      // Historial de notificaciones de la sesión. Su borde superior es el de lo
-      // que haya encima —carrusel o banda— con el mismo hueco en los dos casos,
-      // de modo que la banda de pulsación del historial coincide siempre con la
-      // silueta que PanelCatcher deja pasar.
-      NotifHistory {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: Today.bandOpen ? band.bottom : dateWheel.bottom
-        anchors.topMargin: 10
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 12
-      }
+    TodayContent {
+      island: root
     }
 
     // ── Estado temporizador: presets + ± + arrancar (Mod+Shift+T) ────────────
     // Tamaño FIJO y centrado (como el lanzador y el selector de fondos): el
     // contenido se lay una sola vez y la cápsula lo va revelando al crecer, sin
     // re-layout por frame. Las teclas las lleva ChronoPanel (foco + Keys).
-    MorphHost {
-      anchors.fill: parent
-      active: root.timer && root.door && Chrono.configOpen
-      ChronoPanel {
-        id: chronoContent
-      }
+    ChronoHost {
+      island: root
     }
 
 
@@ -1155,14 +708,12 @@ Item {
     // El otro contenido del MISMO estado, y a propósito no un estado aparte:
     // Mod+Shift+T abre este o el de arriba según haya cuenta en marcha o no, y
     // el pill no se mueve al pasar de uno a otro. Es el caso exacto del
-    // grabador (RecordPanel y RecordOptions), con las mismas medidas porque los
-    // dos se configuran igual: 320×172.
-    MorphHost {
-      anchors.fill: parent
-      active: root.timer && root.door && Chrono.expanded
-      ChronoOptions {
-        id: chronoOptions
-      }
+    // grabador (RecordPanel y RecordOptions), que también se configura y se
+    // controla en el mismo sitio: coincidían en medida y ya no —el grabador
+    // creció a 380×230 para poder nombrar sus ajustes—, pero cada estado lee su
+    // clave y el pill no salta de uno a otro.
+    ChronoOptionsHost {
+      island: root
     }
 
 
@@ -1171,12 +722,8 @@ Item {
     // justo al lado: el contenido se laya una sola vez y la cápsula lo va
     // revelando al crecer, sin re-layout por frame. Las teclas las lleva
     // RecordPanel (foco + Keys).
-    MorphHost {
-      anchors.fill: parent
-      active: root.recShown && root.door && Record.menuOpen
-      RecordPanel {
-        id: recordContent
-      }
+    RecordHost {
+      island: root
     }
 
 
@@ -1190,34 +737,20 @@ Item {
     // `recShown` y no con `root.record` para que, si llega un aviso, se recorten
     // con el morph en vez de quedar superpuestos al banner. Las teclas las lleva
     // RecordOptions (foco + Keys).
-    MorphHost {
-      anchors.fill: parent
-      active: root.recShown && root.door && Record.expanded
-      RecordOptions {
-        id: recordCtrl
-      }
+    RecordOptionsHost {
+      island: root
     }
 
 
     // ── Estado menú de energía: fila de botones (Apagar/Reiniciar/…) ────────
-    MorphHost {
-      anchors.fill: parent
-      active: root.power && root.door
-      PowerMenu {
-        id: powerContent
-        anchors.fill: parent
-      }
+    PowerHost {
+      island: root
     }
 
 
     // ── Estado selector de fondos: miniaturas (Mod+Shift+W) ─────────────────
-    MorphHost {
-      anchors.fill: parent
-      active: root.wallpaper && root.door
-      WallpaperMenu {
-        id: wallpaperContent
-        anchors.fill: parent
-      }
+    WallpaperHost {
+      island: root
     }
 
 
@@ -1239,24 +772,8 @@ Item {
     // revela de abajo hacia arriba — que es lo que dice el comentario de
     // arriba. `transformOrigin: Bottom` para que el `scale` de 0.94→1 crezca
     // desde la base en vez de desde el centro (que movería el borde anclado).
-    LauncherMenu {
-      id: launcherContent
-      width: Settings.islandLauncherWidth
-      height: Settings.islandLauncherHeight
-      // En notch el island crece hacia ABAJO desde el borde (no baja al centro
-      // inferior), así que el contenido se ancla ARRIBA para que la cápsula lo
-      // revele igual de quieto, solo que de arriba hacia abajo. Se posiciona por
-      // `y` y no alternando `anchors.top`/`anchors.bottom`: cambiar las dos
-      // anclas en el mismo salto las deja puestas a la vez un frame y Qt lo
-      // avisa.
-      anchors.horizontalCenter: parent.horizontalCenter
-      y: root.notch ? 0 : parent.height - height
-      transformOrigin: root.notch ? Item.Top : Item.Bottom
-      visible: root.launcher && root.door
-      opacity: root.launcher && root.door && root.panelOpen ? 1 : 0
-      scale: root.panelOpen ? 1 : 0.94
-      Behavior on opacity { NumberAnimation { duration: 150 } }
-      Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+    LauncherHost {
+      island: root
     }
 
     // ── Estado portapapeles: historial (Mod+V) ───────────────────────────────
@@ -1264,37 +781,22 @@ Item {
     // crece donde está y el contenido lo rellena (`anchors.fill`), a diferencia
     // del lanzador, que baja al centro inferior y por eso usa tamaño fijo +
     // `panelOpen`. Opacidad ligada solo al estado, igual que wallpaperContent.
-    MorphHost {
-      anchors.fill: parent
-      active: root.clipboard && root.door
-      ClipboardPanel {
-        id: clipboardContent
-        anchors.fill: parent
-      }
+    ClipboardHost {
+      island: root
     }
 
 
     // ── Estado emojis: selector (Mod+.) ──────────────────────────────────────
     // Igual que el portapapeles: morph en el sitio, contenido que rellena.
-    MorphHost {
-      anchors.fill: parent
-      active: root.emoji && root.door
-      EmojiPanel {
-        id: emojiContent
-        anchors.fill: parent
-      }
+    EmojiHost {
+      island: root
     }
 
 
     // ── Estado calculadora: teclado (Mod+Shift+C) ──────────────────────────
     // Igual que el portapapeles: morph en el sitio, contenido que rellena.
-    MorphHost {
-      anchors.fill: parent
-      active: root.calc && root.door
-      CalcPanel {
-        id: calcContent
-        anchors.fill: parent
-      }
+    CalcHost {
+      island: root
     }
 
 
@@ -1308,28 +810,26 @@ Item {
   // para que la travesía se vea real; en reposo están ocultas (opacity 0).
   Rectangle {
     id: splitLeft
-    width: Settings.islandCollapsedWidth / 2
-    height: Settings.islandCollapsedHeight
+    width: Settings.surfaceSizes.collapsed.width / 2
+    height: Settings.surfaceSizes.collapsed.height
     radius: Settings.islandRadius
     color: Settings.background
     border.color: Theme.silhouette(Settings.foreground)
     border.width: 1
     x: root.width / 2 - width - root.splitOffset * root.splitTravel
-    // En notch el island crece hacia abajo desde arriba: las mitades se quedan
-    // en la banda del pill (arriba), no en el centro del panel.
-    y: root.notch ? (Settings.islandCollapsedHeight - height) / 2 : (root.height - height) / 2
+    y: (root.height - height) / 2
     opacity: root.splitOpacity
   }
   Rectangle {
     id: splitRight
-    width: Settings.islandCollapsedWidth / 2
-    height: Settings.islandCollapsedHeight
+    width: Settings.surfaceSizes.collapsed.width / 2
+    height: Settings.surfaceSizes.collapsed.height
     radius: Settings.islandRadius
     color: Settings.background
     border.color: Theme.silhouette(Settings.foreground)
     border.width: 1
     x: root.width / 2 + root.splitOffset * root.splitTravel
-    y: root.notch ? (Settings.islandCollapsedHeight - height) / 2 : (root.height - height) / 2
+    y: (root.height - height) / 2
     opacity: root.splitOpacity
   }
 
@@ -1381,11 +881,11 @@ Item {
       // mientras la píldora emerge, aunque ya haya una superficie pedida. Con
       // la puerta abierta decide el resto de la expresión, como siempre.
       when: !root.door || (!root.wsOn && !root.osd && !root.notif && !root.power && !root.wallpaper
-        && !root.launcherMorph && !root.clipboard && !root.emoji && !root.calc && !root.today && !root.timer && !root.record)
+        && !root.launcherMorph && !root.clipboard && !root.emoji && !root.calc && !root.today && !root.timer && !root.record && !root.keybinds)
       PropertyChanges {
         target: root
-        width: Settings.islandCollapsedWidth
-        height: Settings.islandCollapsedHeight
+        width: Settings.surfaceSizes.collapsed.width
+        height: Settings.surfaceSizes.collapsed.height
       }
     },
     // Aviso de espacios: transitorio y dentro del pill, como el OSD, pero sin
@@ -1406,7 +906,7 @@ Item {
       PropertyChanges {
         target: root
         width: root.wsWidth
-        height: Settings.islandCollapsedHeight
+        height: Settings.surfaceSizes.collapsed.height
       }
     },
     State {
@@ -1423,20 +923,20 @@ Item {
       }
     },
     // Temporizador/cronómetro (Mod+Shift+T): config o control, el mismo
-    // treatment y las mismas medidas que el grabador —los dos son un caso del
-    // mismo ("una cosa que se configura aquí y se controla aquí")—, así que
-    // comparten tamaño (320×172) y se sustituyen en el sitio sin reflow. Alto y
-    // ancho FIJOS en ambos contenidos (a diferencia de la vista "hoy", que crece
-    // al abrir el gestor): el panel no cambia de alto en ningún momento, así que
-    // ni el morph ni el PanelCatcher (que usa estas mismas medidas) tienen nada
-    // que sincronizar.
+    // treatment que el grabador —los dos son un caso del mismo ("una cosa que se
+    // configura aquí y se controla aquí")—, así que se sustituyen en el sitio sin
+    // reflow. Su medida es la suya (320×172, la de antes de que el grabador
+    // creciera a 380×230), y el ancho y el alto son FIJOS en ambos contenidos (a
+    // diferencia de la vista "hoy", que crece al abrir el gestor): el panel no
+    // cambia de alto en ningún momento, así que ni el morph ni el PanelCatcher
+    // (que usa estas mismas medidas) tienen nada que sincronizar.
     State {
       name: "timer"
       when: root.timer && root.door && !root.osd && !root.notif
       PropertyChanges {
         target: root
-        width: Settings.islandTimerWidth
-        height: Settings.islandTimerHeight
+        width: Settings.surfaceSizes.timer.width
+        height: Settings.surfaceSizes.timer.height
       }
     },
     // Grabador (Mod+Shift+R): su panel de config o el de control, según haya
@@ -1449,8 +949,8 @@ Item {
       when: root.recShown && root.door
       PropertyChanges {
         target: root
-        width: Settings.islandRecordWidth
-        height: Settings.islandRecordHeight
+        width: Settings.surfaceSizes.record.width
+        height: Settings.surfaceSizes.record.height
       }
     },
     State {
@@ -1458,11 +958,11 @@ Item {
       when: root.osd && root.door && !root.notif
       PropertyChanges {
         target: root
-        width: Settings.islandExpandedWidth
+        width: Settings.surfaceSizes.expanded.width
         // El suelo es lo que ocupa la barra (28) más el aire de los bordes (8
         // por lado). Por debajo de 44 la manija se saldría de la píldora; por
         // encima manda el ajuste, y el aire sobrante lo absorbía el grupo.
-        height: Math.max(Settings.islandExpandedHeight, 44)
+        height: Math.max(Settings.surfaceSizes.expanded.height, 44)
       }
     },
     State {
@@ -1470,8 +970,8 @@ Item {
       when: root.power && root.door && !root.osd && !root.notif
       PropertyChanges {
         target: root
-        width: Settings.islandPowerWidth
-        height: Settings.islandPowerHeight
+        width: Settings.surfaceSizes.power.width
+        height: Settings.surfaceSizes.power.height
       }
     },
     State {
@@ -1479,8 +979,8 @@ Item {
       when: root.wallpaper && root.door && !root.osd && !root.notif
       PropertyChanges {
         target: root
-        width: Settings.islandWallpaperWidth
-        height: Settings.islandWallpaperHeight
+        width: Settings.surfaceSizes.wallpaper.width
+        height: Settings.surfaceSizes.wallpaper.height
       }
     },
     State {
@@ -1491,8 +991,8 @@ Item {
       when: root.launcherMorph && !root.osd && !root.notif
       PropertyChanges {
         target: root
-        width: Settings.islandLauncherWidth
-        height: Settings.islandLauncherHeight
+        width: Settings.surfaceSizes.launcher.width
+        height: Settings.surfaceSizes.launcher.height
       }
     },
     State {
@@ -1500,8 +1000,8 @@ Item {
       when: root.clipboard && root.door && !root.osd && !root.notif
       PropertyChanges {
         target: root
-        width: Settings.islandClipboardWidth
-        height: Settings.islandClipboardHeight
+        width: Settings.surfaceSizes.clipboard.width
+        height: Settings.surfaceSizes.clipboard.height
       }
     },
     State {
@@ -1509,16 +1009,35 @@ Item {
       when: root.emoji && root.door && !root.osd && !root.notif
       PropertyChanges {
         target: root
-        width: Settings.islandEmojiWidth
-        height: Settings.islandEmojiHeight
+        width: Settings.surfaceSizes.emoji.width
+        height: Settings.surfaceSizes.emoji.height
       }
     },    State {
       name: "calc"
       when: root.calc && root.door && !root.osd && !root.notif
       PropertyChanges {
         target: root
-        width: Settings.islandCalcWidth
-        height: Settings.islandCalcHeight
+        width: Settings.surfaceSizes.calc.width
+        height: Settings.surfaceSizes.calc.height
+      }
+    },
+    State {
+      name: "keybinds"
+      when: root.keybinds && root.door && !root.osd && !root.notif
+      PropertyChanges {
+        target: root
+        width: 520
+        height: 480
+      }
+    },
+
+    State {
+      name: "system"
+      when: root.system && root.door && !root.osd && !root.notif
+      PropertyChanges {
+        target: root
+        width: 440
+        height: 340
       }
     },
 
@@ -1527,8 +1046,8 @@ Item {
       when: root.notif && root.door
       PropertyChanges {
         target: root
-        width: Settings.islandNotificationWidth
-        height: Settings.islandNotificationHeight
+        width: Settings.surfaceSizes.notification.width
+        height: Settings.surfaceSizes.notification.height
       }
     }
   ]
@@ -1559,7 +1078,7 @@ Item {
       to: "pill"
       NumberAnimation {
         properties: "width,height"
-        duration: 300
+        duration: Theme.durClose
         easing.type: Easing.OutCubic
       }
     },
@@ -1588,7 +1107,7 @@ Item {
       to: "pill"
       NumberAnimation {
         properties: "width,height"
-        duration: 300
+        duration: Theme.durClose
         easing.type: Easing.OutCubic
       }
     },
@@ -1635,7 +1154,7 @@ Item {
       to: "pill"
       NumberAnimation {
         properties: "width,height"
-        duration: 300
+        duration: Theme.durClose
         easing.type: Easing.OutCubic
       }
     },
@@ -1700,7 +1219,7 @@ Item {
       to: "pill"
       NumberAnimation {
         properties: "width,height"
-        duration: 300
+        duration: Theme.durClose
         easing.type: Easing.OutCubic
       }
     },
@@ -1785,7 +1304,7 @@ Item {
       to: "pill"
       NumberAnimation {
         properties: "width,height"
-        duration: 300
+        duration: Theme.durClose
         easing.type: Easing.OutCubic
       }
     },
@@ -1980,7 +1499,7 @@ Item {
       to: "pill"
       NumberAnimation {
         properties: "width,height"
-        duration: 300
+        duration: Theme.durClose
         easing.type: Easing.OutCubic
       }
     },
@@ -2008,7 +1527,7 @@ Item {
       to: "pill"
       NumberAnimation {
         properties: "width,height"
-        duration: 300
+        duration: Theme.durClose
         easing.type: Easing.OutCubic
       }
     },
@@ -2034,7 +1553,7 @@ Item {
       to: "pill"
       NumberAnimation {
         properties: "width,height"
-        duration: 300
+        duration: Theme.durClose
         easing.type: Easing.OutCubic
       }
     },
@@ -2059,8 +1578,8 @@ Item {
         // Desvanecido inicial: el pill se apaga y las mitades aparecen.
         ParallelAnimation {
           PropertyAction { target: root; property: "yAnimated"; value: true }
-          NumberAnimation { target: capsule; property: "opacity"; to: 0; duration: 170; easing.type: Easing.OutQuad }
-          NumberAnimation { target: root; property: "splitOpacity"; to: 1; duration: 150; easing.type: Easing.OutQuad }
+          NumberAnimation { target: capsule; property: "opacity"; to: 0; duration: Theme.durShort6; easing.type: Easing.OutQuad }
+          NumberAnimation { target: root; property: "splitOpacity"; to: 1; duration: Theme.durFade; easing.type: Easing.OutQuad }
         }
         // Salida hacia los bordes de pantalla. 340 ms con OutCubic (antes 280 con
         // OutQuint): OutQuint ya llevaba el 76 % del recorrido en los primeros
@@ -2070,15 +1589,15 @@ Item {
           target: root
           property: "splitOffset"
           to: 1
-          duration: 340
+          duration: Theme.durLong2
           easing.type: Easing.OutCubic
         }
         // Descenso: arranca a mitad del vuelo (diagonal) y dura 240 (Behavior).
         // Mitad de 340 son 170.
         SequentialAnimation {
-          PauseAnimation { duration: 170 }
+          PauseAnimation { duration: Theme.durShort6 }
           PropertyAction { target: root; property: "descend"; value: true }
-          PauseAnimation { duration: 240 }
+          PauseAnimation { duration: Theme.durMedium2 }
         }
         // Reunión abajo del todo, justo al terminar el descenso (170+240=410).
         SequentialAnimation {
@@ -2087,7 +1606,7 @@ Item {
             target: root
             property: "splitOffset"
             to: 0
-            duration: 280
+            duration: Theme.durMedium4
             easing.type: Easing.OutQuint
           }
         }
@@ -2100,21 +1619,21 @@ Item {
             PropertyAction { target: root; property: "panelOpen"; value: true }
             NumberAnimation {
               properties: "width,height"
-              duration: 320
+              duration: Theme.durLong
               easing.type: Easing.OutCubic
             }
             NumberAnimation {
               target: root
               property: "splitOpacity"
               to: 0
-              duration: 300
+              duration: Theme.durClose
               easing.type: Easing.OutQuart
             }
             NumberAnimation {
               target: capsule
               property: "opacity"
               to: 1
-              duration: 320
+              duration: Theme.durLong
               easing.type: Easing.OutQuart
             }
           }
@@ -2155,21 +1674,21 @@ Item {
           PropertyAction { target: root; property: "panelOpen"; value: false }
           NumberAnimation {
             properties: "width,height"
-            duration: 320
+            duration: Theme.durLong
             easing.type: Easing.OutCubic
           }
           NumberAnimation {
             target: root
             property: "splitOpacity"
             to: 1
-            duration: 180
+            duration: Theme.durShort3
             easing.type: Easing.OutQuart
           }
           NumberAnimation {
             target: capsule
             property: "opacity"
             to: 0
-            duration: 200
+            duration: Theme.durShort4
             easing.type: Easing.OutQuart
           }
         }
@@ -2189,36 +1708,36 @@ Item {
           // Ahora la separación arranca en el mismo instante y el `descend`
           // arranca a mitad, igual que en la apertura: 130 ms de 260, que es
           // donde allí arranca el descenso.
-          PauseAnimation { duration: 130 }
+          PauseAnimation { duration: Theme.durTiny }
           PropertyAction { target: root; property: "yAnimated"; value: true }
           ParallelAnimation {
             NumberAnimation {
               target: root
               property: "splitOffset"
               to: 1
-              duration: 260
+              duration: Theme.durMedium3
               easing.type: Easing.OutCubic
             }
             // La ventana sube a mitad de la separación: la diagonal de subida.
             SequentialAnimation {
-              PauseAnimation { duration: 130 }
+              PauseAnimation { duration: Theme.durTiny }
               PropertyAction { target: root; property: "descend"; value: false }
-              PauseAnimation { duration: 130 }
+              PauseAnimation { duration: Theme.durTiny }
             }
           }
           // Reunión arriba y vuelta del pill: las mitades se funden y la cápsula
           // reaparece, con el mismo reparto de tiempos que al abrir.
-          PauseAnimation { duration: 190 }
+          PauseAnimation { duration: Theme.durShort7 }
           NumberAnimation {
             target: root
             property: "splitOffset"
             to: 0
-            duration: 260
+            duration: Theme.durMedium3
             easing.type: Easing.OutQuint
           }
           ParallelAnimation {
-            NumberAnimation { target: root; property: "splitOpacity"; to: 0; duration: 300; easing.type: Easing.OutQuart }
-            NumberAnimation { target: capsule; property: "opacity"; to: 1; duration: 320; easing.type: Easing.OutQuart }
+            NumberAnimation { target: root; property: "splitOpacity"; to: 0; duration: Theme.durClose; easing.type: Easing.OutQuart }
+            NumberAnimation { target: capsule; property: "opacity"; to: 1; duration: Theme.durLong; easing.type: Easing.OutQuart }
           }
         }
       }
@@ -2380,7 +1899,7 @@ Item {
       to: "pill"
       NumberAnimation {
         properties: "width,height"
-        duration: 300
+        duration: Theme.durClose
         easing.type: Easing.OutCubic
       }
     },
@@ -2568,7 +2087,7 @@ Item {
       to: "pill"
       NumberAnimation {
         properties: "width,height"
-        duration: 300
+        duration: Theme.durClose
         easing.type: Easing.OutCubic
       }
     },
@@ -2662,7 +2181,7 @@ Item {
         easing.type: Easing.OutCubic
       }
     },
-    // El temporizador y el grabador son el MISMO tipo de panel (320×172, misma
+    // El temporizador y el grabador son el MISMO tipo de panel (misma
     // transición, mismo sitio), así que cruzarlos no necesita más que el morph.
     Transition {
       from: "record"
@@ -2751,7 +2270,7 @@ Item {
       to: "pill"
       NumberAnimation {
         properties: "width,height"
-        duration: 340
+        duration: Theme.durLong2
         easing.type: Easing.OutQuint
       }
     },
@@ -3416,6 +2935,32 @@ Item {
         properties: "width,height"
         duration: Settings.osdMorphDuration + 20
         easing.type: Easing.OutQuint
+      }
+    },
+    Transition {
+      from: "pill"
+      to: "keybinds"
+      ParallelAnimation {
+        PropertyAction { target: root; property: "descend"; value: false }
+        PropertyAction { target: root; property: "yAnimated"; value: true }
+        PropertyAction { target: root; property: "panelOpen"; value: false }
+        PropertyAction { target: root; property: "splitOffset"; value: 0 }
+        PropertyAction { target: root; property: "splitOpacity"; value: 0 }
+        PropertyAction { target: capsule; property: "opacity"; value: 1 }
+        NumberAnimation {
+          properties: "width,height"
+          duration: Settings.osdMorphDuration
+          easing.type: Easing.OutCubic
+        }
+      }
+    },
+    Transition {
+      from: "keybinds"
+      to: "pill"
+      NumberAnimation {
+        properties: "width,height"
+        duration: Theme.durClose
+        easing.type: Easing.OutCubic
       }
     }
   ]

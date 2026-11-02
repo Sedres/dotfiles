@@ -15,6 +15,10 @@ config/settings.json
 # No se versiona: se regenera con `make -C scripts` (ver README, "Compilar").
 scripts/bluenight
 
+# Binario compilado del grabador de ventana de niri. Mismo motivo: se regenera
+# con `make -C scripts`, y necesita libpipewire/libdrm/gio para compilar.
+scripts/niri-window-rec
+
 # Caché de bytecode de Python. Sin esto, el `git add -A` de guardar.sh cuelga en
 # el repo dos .pyc atados a la versión local de CPython.
 __pycache__/

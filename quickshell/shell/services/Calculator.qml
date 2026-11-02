@@ -14,6 +14,7 @@ Singleton {
   id: root
 
   property bool menuActive: false
+  readonly property bool isOpen: menuActive
 
   // ── Estado de la expresión ────────────────────────────────────────────────
   // La expresión se construye carácter a carácter (igual que una calculadora

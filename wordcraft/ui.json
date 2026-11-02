@@ -1,6 +1,6 @@
 {
   "tab": "Home",
-  "backstage": true,
+  "backstage": false,
   "backstagePage": "home",
   "ribbonCollapsed": false,
   "recent": [
@@ -16,8 +16,8 @@
   "author": "Sedres",
   "window": {
     "position": null,
-    "width": 1900.0,
-    "height": 1014.0,
+    "width": 952.0,
+    "height": 1024.0,
     "maximized": false,
     "monitor": [
       1920.0,

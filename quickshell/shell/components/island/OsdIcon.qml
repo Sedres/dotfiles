@@ -79,6 +79,8 @@ Item {
 
   // Glifo según tipo, nivel y estilo (más volumen = más ondas; más brillo = más sol).
   readonly property string glyph: {
+    if (icon.kind === "caps") return Glyphs.capsLock !== undefined ? Glyphs.capsLock : "⇪"
+    if (icon.kind === "num") return Glyphs.numLock !== undefined ? Glyphs.numLock : "#"
     if (icon.kind === "brightness") {
       if (icon.useMd) return Glyphs.mdBrightness[icon.mdBrightnessIdx - 1]
       if (icon.usePh) return icon.phSun

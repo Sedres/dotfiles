@@ -147,4 +147,20 @@ Singleton {
   readonly property int durShort2: 100        // cambio de color, realce
   readonly property int durShort4: 200        // morph de forma
   readonly property int durMedium1: 250       // cambio de estado de un control
+  // Duraciones usadas por el island (morphs de superficie).
+  readonly property int durFade: 150          // fundido de contenidos
+  readonly property int durMorph: 160         // morph de forma (entrada)
+  readonly property int durClose: 300         // recogida del pill
+  // Otras duraciones usadas por el island.
+  readonly property int durTiny: 130
+  readonly property int durShort: 140
+  readonly property int durShort3: 180
+  readonly property int durShort5: 220
+  readonly property int durMedium2: 240
+  readonly property int durMedium3: 260
+  readonly property int durLong: 320
+  readonly property int durLong2: 340
+  readonly property int durShort6: 170
+  readonly property int durShort7: 190
+  readonly property int durMedium4: 280
 }

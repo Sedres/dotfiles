@@ -10,14 +10,13 @@
   "islandPositionX": 50,
   "islandTopMargin": 10,
   "islandBottomMargin": 2,
-  "islandShape": "pill",
   "islandWorkspaces": "always",
   "islandWorkspacesDuration": 1600,
 
   "osdDuration": 2400,
   "osdIconFont": "Symbols Nerd Font",
   "osdIconSet": "md",
-  "minBrightness": 10,
+  "minBrightness": 0,
   "notifyDuration": 5000,
 
   "timerLastSec": 600,

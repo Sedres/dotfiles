@@ -233,4 +233,276 @@ Singleton {
     }
     onExited: (code, status) => root._terminado()
   }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CONEXIONES: perfiles cableados/VPN y formularios IPv4 de Wi‑Fi/cable
+  // ══════════════════════════════════════════════════════════════════════════
+  //
+  // La misma regla que las listas de arriba: aquí no hay ni un `nmcli`, solo
+  // texto que viene de la shell por IPC (`devices conList/conState/conOpen/
+  // conApply/conAct/conForget`). El estado vive en el servicio `NetAdmin` de la
+  // shell, y `conState` es un volcado que se PREGUNTA y se vuelve a preguntar
+  // mientras haya algo en curso: el IPC solo devuelve cadenas y no puede esperar
+  // a que nmcli termine.
+  //
+  // ── Por qué un proceso aparte y no el `cmd` de wifi/bt ────────────────────
+  // Porque los dos se solaparían: el sondeo de `conState` (cada 700 ms mientras
+  // hay algo pendiente) llegaría en medio de la petición de la lista de redes y
+  // `_pendiente` no sabría de qué respuesta habla. Dos procesos, dos colas.
+  // ══════════════════════════════════════════════════════════════════════════
+  property bool conCargando: false      // la lista se está leyendo
+  property bool conListo: false         // hubo al menos una lectura completa
+  property bool conActuando: false      // subir/bajar conexión en curso
+  property bool conOlvidando: false     // borrar un perfil guardado en curso
+  property bool cableConectado: false
+  property bool tunelActivo: false
+  property bool vpnOcupada: false
+  // { nombre, tipo: "wifi"|"ethernet"|"vpn", activo, dispositivo }
+  property var conexiones: []
+
+  // ── Formulario IPv4 del perfil abierto ──────────────────────────────────────
+  property bool formListo: false
+  property string formPerfil: ""
+  property bool formManual: false
+  property string formDir: ""
+  property string formPuerta: ""
+  property string formDns: ""
+  property string formVivo: ""
+  property bool formAplicando: false
+  property string formError: ""
+  // Lo que se teclea, hasta pulsar «Aplicar». Va aparte de lo leído para que
+  // escribir en un campo no pise la respuesta de la shell ni la fila se
+  // reconstruya con cada tecla. Se re-sincroniza con lo leído CADA VEZ que la
+  // lectura termina (`formListo` → true), que es cuando se sabe la verdad.
+  property var borrador: ({ manual: false, dir: "", puerta: "", dns: "" })
+
+  property bool _conPendiente: false
+  property int _conIntentos: 0
+  // Verbo en cola si el proceso está ocupado: una acción que llega mientras suena
+  // el sondeo no se pierde, se lanza al terminar este.
+  property string _conEspera: ""
+  property var _conEsperaArgs: []
+
+  // Se pide al entrar en Wi‑Fi, cableada o VPN: perfiles guardados y edición IPv4.
+  function pedirConexiones(): void {
+    root._conPendiente = true
+    root._conIntentos = 0
+    root._llamarCon("conList", [])
+  }
+
+  function abrirForm(nombre: string): void {
+    root.formPerfil = nombre
+    root.formListo = false
+    root.formError = ""
+    root.formManual = false
+    root.formDir = ""
+    root.formPuerta = ""
+    root.formDns = ""
+    root.formVivo = ""
+    root.formAplicando = false
+    // El borrador se vacía YA, antes de que conteste la shell: si se abriera
+    // otra conexión dejando el de la anterior, los campos enseñarían durante un
+    // instante la IP de una conexión distinta —apagados, pero con el dato
+    // equivocado, que es peor que estar vacíos—.
+    root.borrador = { manual: false, dir: "", puerta: "", dns: "" }
+    if (nombre === "") {
+      // Cerrar: no hay nada que sondear, pero la shell limpia su copia.
+      root._conPendiente = false
+      root._llamarCon("conOpen", [""])
+      return
+    }
+    root._conPendiente = true
+    root._conIntentos = 0
+    root._llamarCon("conOpen", [nombre])
+  }
+
+  function aplicarForm(): void {
+    if (root.formPerfil === "" || root.formAplicando) return
+    root._conPendiente = true
+    root._conIntentos = 0
+    root._llamarCon("conApply", [
+      root.borrador.manual ? "1" : "0",
+      String(root.borrador.dir || ""),
+      String(root.borrador.puerta || ""),
+      String(root.borrador.dns || "")
+    ])
+  }
+
+  function actConexion(nombre: string, up: bool): void {
+    if (nombre === "") return
+    root._conPendiente = true
+    root._conIntentos = 0
+    root._llamarCon("conAct", [nombre, up ? "1" : "0"])
+  }
+
+  // Olvidar un perfil guardado: lo borra NetworkManager (y su contraseña con
+  // él). Si el borrado se lleva por delante el formulario ABIERTO de esa misma
+  // conexión, el panel lo cierra él —que `formPerfil` es suyo—: enseñar campos
+  // de un perfil que ya no existe llevaría a «Aplicar» a un error mudo.
+  function olvidarCon(nombre: string): void {
+    if (nombre === "" || root.conOlvidando) return
+    if (root.formPerfil === nombre) root.abrirForm("")
+    root._conPendiente = true
+    root._conIntentos = 0
+    root._llamarCon("conForget", [nombre])
+  }
+
+  function setBorrador(campo: string, valor: var): void {
+    var b = {}
+    for (var k in root.borrador) b[k] = root.borrador[k]
+    b[campo] = valor
+    // Objeto ENTERO nuevo: mutar el de dentro no dispara `borradorChanged` y
+    // ni el segmentado ni los campos se enterarían del cambio.
+    root.borrador = b
+  }
+
+  function _llamarCon(verbo: string, resto: var): void {
+    if (cmdCon.running) {
+      root._conEspera = verbo
+      root._conEsperaArgs = resto
+      return
+    }
+    root._conLanzar(verbo, resto)
+  }
+
+  function _conLanzar(verbo: string, resto: var): void {
+    var linea = ["qs", "-c", "shell", "ipc", "call", "devices", verbo]
+    for (var i = 0; i < resto.length; i++) linea.push(String(resto[i]))
+    cmdCon.command = linea
+    cmdCon.salida = ""
+    cmdCon.running = true
+  }
+
+  function _conHecho(txt: string): void {
+    if (txt.indexOf("error ") === 0) {
+      // La shell rechazó la llamada (perfil sin abrir, nombre vacío…): es el
+      // motivo del formulario, que es donde el panel sabe mostrar errores.
+      root.formError = txt.slice(6)
+      root.conCargando = false
+    } else if (txt.indexOf("cargando=") >= 0) {
+      root._leerCon(txt)
+    }
+    // Un verbo en cola manda sobre el sondeo: la acción del dedo no se pierde.
+    if (root._conEspera !== "") {
+      var v = root._conEspera
+      var a = root._conEsperaArgs
+      root._conEspera = ""
+      root._conEsperaArgs = []
+      root._conLanzar(v, a)
+      return
+    }
+    if (root._conPendiente) conPoll.start()
+  }
+
+  // Sondeo: solo mientras haya algo en curso, y con tope de intentos para que
+  // un nmcli colgado no deje el proceso repitiéndose para siempre.
+  Timer {
+    id: conPoll
+    interval: 700
+    onTriggered: {
+      if (!root._conPendiente || cmdCon.running) return
+      root._conIntentos++
+      if (root._conIntentos > 25) { root._conPendiente = false; return }
+      root._conLanzar("conState", [])
+    }
+  }
+
+  function _bandera(txt: string, clave: string): string {
+    var m = txt.match(new RegExp("(?:^| )" + clave + "=([^ ]*)"))
+    return m ? m[1] : "0"
+  }
+
+  function _leerCon(txt: string): void {
+    var trozos = txt.split(";;")
+    var cabeza = trozos[0].trim()
+    var filas = []
+    var form = ""
+    for (var i = 1; i < trozos.length; i++) {
+      var t = trozos[i].trim()
+      if (t === "") continue
+      if (t.indexOf("form|") === 0) form = t
+      else filas.push(t)
+    }
+
+    root.conCargando = root._bandera(cabeza, "cargando") === "1"
+    root.conActuando = root._bandera(cabeza, "act") === "1"
+    root.conOlvidando = root._bandera(cabeza, "olvidando") === "1"
+    root.cableConectado = root._bandera(cabeza, "cable") === "1"
+    root.tunelActivo = root._bandera(cabeza, "tunel") === "1"
+    root.vpnOcupada = root._bandera(cabeza, "vpnOcup") === "1"
+
+    // La lista se asigna SOLO si ha cambiado: `conexiones` nueva array en cada
+    // sondeo rehacería las filas 25 veces mientras suena la cola de intentos.
+    var out = []
+    for (var j = 0; j < filas.length; j++) {
+      var c = filas[j].split("|")
+      if (c.length < 4) continue
+      out.push({
+        nombre: c[0],
+        tipo: c[1],
+        activo: c[2] === "1",
+        dispositivo: c[3]
+      })
+    }
+    var misma = out.length === root.conexiones.length
+    if (misma) {
+      for (var m2 = 0; m2 < out.length; m2++) {
+        var a2 = root.conexiones[m2]
+        var b2 = out[m2]
+        if (a2.nombre !== b2.nombre || a2.tipo !== b2.tipo
+            || a2.activo !== b2.activo || a2.dispositivo !== b2.dispositivo) {
+          misma = false
+          break
+        }
+      }
+    }
+    if (!misma) root.conexiones = out
+    if (!root.conCargando) root.conListo = true
+
+    if (form !== "") {
+      var f = form.split("|")
+      // form|listo|manual|dir|gw|dns|vivo|aplicando|error|perfil
+      //
+      // `formPerfil` NO se toca desde aquí: quién dice qué formulario está
+      // abierto es el PANEL (lo abre y lo cierra él), y copiarlo de la
+      // respuesta daba una vuelta fea: al cerrar, una lectura que ya estaba en
+      // vuelo devolvía el perfil viejo, el panel lo reabría de golpe y la
+      // respuesta de «cerrar» ya no traía nada que lo deshiciera.
+      var listo = f.length > 1 && f[1] === "1"
+      root.formListo = listo
+      root.formManual = f.length > 2 && f[2] === "1"
+      root.formDir = f.length > 3 ? f[3] : ""
+      root.formPuerta = f.length > 4 ? f[4] : ""
+      root.formDns = f.length > 5 ? f[5] : ""
+      root.formVivo = f.length > 6 ? f[6] : ""
+      root.formAplicando = f.length > 7 && f[7] === "1"
+      root.formError = f.length > 8 ? f[8] : ""
+      // La lectura terminó: el borrador se pone al día con lo GUARDADO, que es
+      // lo que hay que enseñar y lo que «Aplicar» usará si no se toca nada.
+      if (listo) {
+        root.borrador = {
+          manual: root.formManual,
+          dir: root.formDir,
+          puerta: root.formPuerta,
+          dns: root.formDns
+        }
+      }
+    }
+
+    // ¿Sigue algo en marcha? Mientras sí, el sondeo no para: una aplicación
+    // reactiva la conexión (segundos) y un túnel VPN tarda lo suyo.
+    var ocupado = root.conCargando || root.conActuando || root.conOlvidando
+      || root.formAplicando
+      || root.vpnOcupada || (root.formPerfil !== "" && !root.formListo)
+    root._conPendiente = ocupado
+  }
+
+  Process {
+    id: cmdCon
+    property string salida: ""
+    stdout: StdioCollector {
+      onStreamFinished: cmdCon.salida = this.text
+    }
+    onExited: (code, status) => root._conHecho(String(cmdCon.salida || "").trim())
+  }
 }

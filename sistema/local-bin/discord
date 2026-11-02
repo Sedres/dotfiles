@@ -1,0 +1,33 @@
+#!/bin/sh
+# Wrapper de Discord para el fallo de OpenH264 en Linux (error 2012).
+#
+# Algunas versiones de Discord piden "libopenh264-2.5.1-linux64.7.so" para
+# descodificar el video entrante, pero su limpieza de arranque o de recarga
+# borra ese nombre. Sin la version exacta de la biblioteca, el video entrante
+# falla (avcodec_open2) y no se ven las camaras.
+#
+# Mientras Discord este abierto, este wrapper restaura la copia compatible
+# guardada en ~/.local/share/discord-openh264, tambien tras una recarga.
+#
+# Para desactivarlo: borra este fichero y ~/.local/share/applications/discord.desktop
+
+D="$HOME/.config/discord/discord_asset_cache/openh264"
+T="$D/libopenh264-2.5.1-linux64.7.so"
+S="$HOME/.local/share/discord-openh264/libopenh264-2.5.1-linux64.7.so"
+DISCORD_PID=$$
+
+restore_openh264() {
+    if [ -d "$D" ] && [ -s "$S" ] && ! cmp -s "$S" "$T"; then
+        cp -f "$S" "$T"
+    fi
+}
+
+restore_openh264
+(
+    while kill -0 "$DISCORD_PID" 2>/dev/null; do
+        restore_openh264
+        sleep 2
+    done
+) >/dev/null 2>&1 &
+
+exec /usr/bin/discord "$@"

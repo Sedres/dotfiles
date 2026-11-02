@@ -5,6 +5,7 @@ import Quickshell.Io
 import QtQuick
 
 import qs.services
+import qs.components.widgets
 
 // Captura de pantalla con menú de la shell (Mod+Shift+S, estilo Win+Shift+S).
 //  - Abre el overlay que oscurece la pantalla con el menú INFERIOR para elegir
@@ -50,6 +51,7 @@ Singleton {
   // fallo a medio camino no deje la captura normal en modo grabador.
   property string target: "shot"
   property bool menuOpen: false
+  readonly property bool isOpen: menuOpen
   property bool selecting: false         // arrastre de rectángulo en curso
   property bool picking: false           // eligiendo la ventana a capturar con un clic
   property string mode: "rect"           // "rect" | "window" | "screen"
@@ -77,7 +79,6 @@ Singleton {
   // onRead(s) SIN el delimitador (nunca reconstruye los \n), así que hay que
   // guardarlos en un array y parsear por posición, no buscando separadores
   // en el texto (un título de ventana podría contenerlos).
-  property var _winLines: []
   property int _pickId: -1
   property string _pickTitle: ""
   // Geometría global de la ventana elegida, congelada en el momento del clic
@@ -113,8 +114,8 @@ Singleton {
   readonly property int winLeftX: root.winGap
 
   function islandZone(): int {
-    return (Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin)
-      + Settings.islandCollapsedHeight + Settings.islandBottomMargin;
+    return Settings.islandTopMargin
+      + Settings.surfaceSizes.collapsed.height + Settings.islandBottomMargin;
   }
 
   // Workspace activo directo desde `niri msg --json workspaces`: primero el
@@ -243,12 +244,11 @@ Singleton {
     if (root.picking) {
       root.picking = false;
       winPoller.stop();
-      winProc.running = false;
+      winProc.stop();
       root.openWindows = [];
       root.hoveredWinId = -1;
       root.hoveredTitle = "";
       root.hoveredWinRect = Qt.rect(0, 0, 0, 0);
-      root._winLines = [];
     }
     root.target = "shot";
     root.menuOpen = false;
@@ -400,7 +400,6 @@ Singleton {
   function beginPick(): void {
     root.mode = "window";
     root.menuOpen = false;
-    root._winLines = [];
     root.openWindows = [];
     root.hoveredWinId = -1;
     root.hoveredTitle = "";
@@ -408,18 +407,17 @@ Singleton {
     root.picking = true;
     winPoller.restart();                  // arranca el polling de geometría
     if (!winProc.running)
-      winProc.running = true;           // primer poll ya, sin esperar al tick
+      winProc.start();           // primer poll ya, sin esperar al tick
   }
 
   function cancelPick(): void {
     root.picking = false;
     winPoller.stop();
-    winProc.running = false;
+    winProc.stop();
     root.openWindows = [];
     root.hoveredWinId = -1;
     root.hoveredTitle = "";
     root.hoveredWinRect = Qt.rect(0, 0, 0, 0);
-    root._winLines = [];
     // Cancelar devuelve el menú (igual que un clic diminuto en modo rect):
     // Esc o clic en el fondo dejan el selector listo para reintentar. En modo
     // grabador no: aquí no hay "reintentar" sino volver al panel de donde se
@@ -485,7 +483,7 @@ Singleton {
     if (!winPoller.running) {
       winPoller.restart();
       if (!winProc.running)
-        winProc.running = true;     // poll ya, sin esperar al tick
+        winProc.start();     // poll ya, sin esperar al tick
     }
   }
 
@@ -548,7 +546,7 @@ Singleton {
     var r = root.hoveredWinRect;
     root.picking = false;
     winPoller.stop();
-    winProc.running = false;
+    winProc.stop();
     root.hoveredWinId = -1;
     root._pickId = id;
     root._pickTitle = title;
@@ -574,7 +572,7 @@ Singleton {
         return
       }
       if (!winProc.running)
-        winProc.running = true;
+        winProc.start();
     }
   }
 
@@ -585,19 +583,14 @@ Singleton {
   // el \n): posición fija 0 = windows, 2 = focused-output, 4 = workspaces
   // (el 1 y el 3 son los `echo _NIRI_LINESEP_`). Los `echo` garantizan las 5
   // líneas aunque un comando falle (2>/dev/null = línea vacía).
-  Process {
+  // Proceso encapsulado (StdioProcess): acumula stdout y avisa al terminar.
+  StdioProcess {
     id: winProc
     command: ["sh", "-c", "niri msg --json windows 2>/dev/null; echo _NIRI_LINESEP_; " + "niri msg --json focused-output 2>/dev/null; echo _NIRI_LINESEP_; " + "niri msg --json workspaces 2>/dev/null; echo _NIRI_LINESEP_; " + "niri msg --json outputs 2>/dev/null"]
-    stdout: SplitParser {
-      onRead: data => {
-        root._winLines.push(data);
-      }
-    }
-    onExited: (code, status) => {
+    onFinished: (out) => {
       if (!root.picking && root._watchId < 0)
         return;
-      var lines = root._winLines;
-      root._winLines = [];
+      var lines = String(out).split("\n");
       if (lines.length < 1)
         return;
       // Por posición, no por contenido: el marcador/nombre de una ventana
@@ -1017,10 +1010,13 @@ Singleton {
       // launchRegion.
       if (rec) {
         root.target = "shot";
-        Record.startWindow(c.x, c.y, c.w, c.h, c.clipped);
+        Record.startWindow(c.x, c.y, c.w, c.h, c.clipped, id);
         // Vigilancia, y solo si de verdad hay una ventana detrás: sin id
-        // no hay con qué compararla y no se puede avisar de nada.
-        if (id >= 0)
+        // no hay con qué compararla y no se puede avisar de nada. Tampoco
+        // cuando Record ha cogido el camino nativo: niri graba la ventana y
+        // la SIGUE, así que «se ha movido» no rompe el vídeo y avisar sería
+        // mentira (ver Record.startWindow y noteWindowMoved).
+        if (id >= 0 && !Record._native)
           root.watchWindow(id, rx, ry, rw, rh);
         return;
       }

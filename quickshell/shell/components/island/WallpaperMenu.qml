@@ -34,10 +34,10 @@ Item {
   // Previsualización grande (16:9), fija según el ancho del panel: no depende
   // del tamaño actual del island para que el morph sea estable.
   readonly property int tileW: Math.max(260,
-    Math.round((Settings.islandWallpaperWidth - root.pad * 2) * 0.68))
+    Math.round((Settings.surfaceSizes.wallpaper.width - root.pad * 2) * 0.68))
   readonly property int tileH: Math.round(root.tileW * 9 / 16)
   readonly property real step: root.tileW * 0.64
-  readonly property int centerX: Math.round(Settings.islandWallpaperWidth / 2)
+  readonly property int centerX: Math.round(Settings.surfaceSizes.wallpaper.width / 2)
   readonly property int carouselTop: root.pad + root.searchH + root.gapY
   readonly property real sideScale: 0.72
 
@@ -303,7 +303,7 @@ Item {
   // crecer; los desplazamientos del cursor sí se animan (Behavior 240 ms).
   Item {
     id: carousel
-    width: Settings.islandWallpaperWidth
+    width: Settings.surfaceSizes.wallpaper.width
     height: root.tileH
     anchors.top: parent.top
     anchors.topMargin: root.carouselTop

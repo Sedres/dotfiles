@@ -58,10 +58,10 @@ Scope {
       // solo lo usa el mask para excluirla de la captura de clics.
       Rectangle {
         id: islandArea
-        x: (parent.width - Settings.islandPowerWidth) * (Settings.islandPositionX / 100)
-        y: Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin
-        width: Settings.islandPowerWidth
-        height: Settings.islandPowerHeight
+        x: (parent.width - Settings.surfaceSizes.power.width) * (Settings.islandPositionX / 100)
+        y: Settings.islandTopMargin
+        width: Settings.surfaceSizes.power.width
+        height: Settings.surfaceSizes.power.height
         color: "transparent"
       }
     }

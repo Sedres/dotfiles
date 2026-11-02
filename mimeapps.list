@@ -16,6 +16,7 @@ application/msword-template=ai.storyteller.wordcraft.desktop
 application/rtf=ai.storyteller.wordcraft.desktop
 text/rtf=ai.storyteller.wordcraft.desktop
 application/vnd.oasis.opendocument.text=ai.storyteller.wordcraft.desktop
+x-scheme-handler/discord=vesktop.desktop
 
 [Added Associations]
 x-scheme-handler/claude=com.anthropic.Claude.desktop;

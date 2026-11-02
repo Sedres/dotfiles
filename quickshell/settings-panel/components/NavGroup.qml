@@ -43,14 +43,21 @@ Item {
   signal sectionSelected(string id)
 
   width: parent ? parent.width : 0
-  height: head.height + (root.expanded ? body.implicitHeight : 0)
+  height: head.height + (root.expanded && !root.singleSection ? body.implicitHeight : 0)
 
   // Un apartado abierto lo dice con su icono en acento y el texto en acento, y
   // además su cabecera se queda con una superficie: son las dos señales de en
   // qué mundo estás, y hacen falta las dos porque las listas se parecen.
   readonly property bool expanded: ConfigPanel.openGroup === root.groupId
+  readonly property bool singleSection: ConfigPanel.visibleSections(root.groupId).length === 1
 
   function toggle(): void {
+    if (root.singleSection) {
+      var secs = ConfigPanel.visibleSections(root.groupId)
+      ConfigPanel.openGroup = root.groupId
+      if (secs.length > 0) root.sectionSelected(secs[0].id)
+      return
+    }
     // Solo cambia el apartado. La sección a la que hay que saltar la decide
     // shell.qml, en un `onOpenGroupChanged` común a los dos grupos: aquí solo
     // se tocaría para un grupo y el otro se quedaría en su sección, que es
@@ -126,6 +133,7 @@ Item {
       id: chevron
       width: 16
       height: 16
+      visible: !root.singleSection
       anchors.right: parent.right
       anchors.rightMargin: 16
       anchors.verticalCenter: parent.verticalCenter
@@ -162,7 +170,7 @@ Item {
     y: head.height
     width: parent.width
     spacing: Theme.rowGap
-    height: root.expanded ? body.implicitHeight : 0
+    height: root.expanded && !root.singleSection ? body.implicitHeight : 0
     clip: true
     Behavior on height { NumberAnimation { duration: Theme.motionMed; easing.type: Easing.OutCubic } }
 

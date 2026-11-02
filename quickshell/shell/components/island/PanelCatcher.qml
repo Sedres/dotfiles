@@ -145,19 +145,22 @@ Scope {
         readonly property bool calcOpen: !timerOpen && !recOpen && !clipOpen
           && Calculator.menuActive
 
+        readonly property bool systemOpen: !timerOpen && !recOpen && !clipOpen && !calcOpen
+          && !Media.expanded && !Today.active && SystemUsage.menuActive
+        readonly property int systemX: Math.round((parent.width - 440) * (Settings.islandPositionX / 100))
         x: Today.active ? todayX
           : (timerOpen ? timerX
             : (recOpen ? recordX
               : (clipOpen ? clipboardX
                 : (calcOpen ? calcX
-                : (Media.expanded ? mediaPanelX : bubblePanelX)))))
-        y: Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin
+                : (systemOpen ? systemX : (Media.expanded ? mediaPanelX : bubblePanelX))))))
+        y: Settings.islandTopMargin
         width: Today.active ? Today.todayWidth
           : (timerOpen ? Settings.islandTimerWidth
             : (recOpen ? Settings.islandRecordWidth
               : (clipOpen ? Settings.islandClipboardWidth
                 : (calcOpen ? Settings.islandCalcWidth
-                : (Media.expanded ? Media.panelWidth : Panel.panelWidth)))))
+                : (systemOpen ? 440 : (Media.expanded ? Media.panelWidth : Panel.panelWidth))))))
         // `Today.openHeight` (NO todayHeight pelado): es la altura real de la
         // cápsula con la vista abierta, la MISMA propiedad que usa Island.qml
         // para el morph en vez de repetir la fórmula aquí. Si las dos se
@@ -172,7 +175,7 @@ Scope {
             : (recOpen ? Settings.islandRecordHeight
               : (clipOpen ? Settings.islandClipboardHeight
                 : (calcOpen ? Settings.islandCalcHeight
-                : (Media.expanded ? Media.panelHeight : Panel.expandedHeight)))))
+                : (systemOpen ? 340 : (Media.expanded ? Media.panelHeight : Panel.expandedHeight))))))
         // Misma duración y curva que el Behavior on height del island, por si
         // la vista volviera a crecer: la silueta crece/se recoge junto a la
         // cápsula en lugar de dar un salto instantáneo.

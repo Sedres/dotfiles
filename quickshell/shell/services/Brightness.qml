@@ -185,9 +185,11 @@ Singleton {
   // ── Acciones (IPC / teclas) ────────────────────────────────────────────────
   readonly property int minimum: Settings.minBrightness
 
-  // Nivel porcentual recortado al mínimo y redondeado a la rejilla de 10 en 10.
+  // Nivel porcentual redondeado a la rejilla de 10 en 10. Se permite 0 (pantalla
+  // apagada); el mínimo configurado (`Settings.minBrightness`) solo gobierna el
+  // clic rápido del icono, no el rango del deslizador ni las teclas.
   function clampStep(v: real): int {
-    return Math.max(brightness.minimum, Math.min(100, Math.round(v / 10) * 10))
+    return Math.max(0, Math.min(100, Math.round(v / 10) * 10))
   }
 
   function setRelative(delta: int): void {
@@ -196,7 +198,7 @@ Singleton {
     var base = brightness.clampStep(brightness.level)
     var target = delta > 0
       ? Math.min(100, base + 10)
-      : Math.max(brightness.minimum, base - 10)
+      : Math.max(0, base - 10)
     // `level` solo se mueve si la escritura ocurrió de verdad. Antes se
     // asignaba siempre, y como udev solo emite evento al CAMBIAR el valor, un
     // fallo de escritura (dispositivo sin detectar todavía) dejaba `level`
@@ -212,8 +214,8 @@ Singleton {
   // para no mover `level` si no hubo escritura real.
   function writeLevel(targetPct: int): bool {
     if (brightness.devices.length === 0) return false
-    // Nunca por debajo del mínimo (evita apagar la pantalla con brillo 0) y
-    // siempre en pasos de 10.
+    // Siempre en pasos de 10; se permite 0 (pantalla apagada). El mínimo
+    // configurado solo gobierna el clic rápido del icono.
     var clamped = brightness.clampStep(targetPct)
     // Se escribe en TODOS los dispositivos a la vez (un solo control): en un
     // portátil es uno; en un sobremesa con ddcci, los monitores externos. Cada

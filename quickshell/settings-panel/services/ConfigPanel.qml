@@ -106,8 +106,8 @@ Singleton {
   // El orden de los apartados es el de la frecuencia con la que se buscan, y en
   // esa línea está el criterio de cada uno:
   //
-  //   1. Conectividad — el apartado que se mira cuando algo NO FUNCIONA: las
-  //      redes y los dispositivos emparejados.
+   //   1. Conectividad — el apartado que se mira cuando algo NO FUNCIONA: cada
+   //      tecnología tiene su sección y sus perfiles/configuración al lado.
   //   2. Apariencia — «quiero que esto se vea así». Lo que es aspecto en los dos
   //      mundos: los colores, la barra de arriba, los fondos, el marco de las
   //      ventanas y la animación.
@@ -128,11 +128,9 @@ Singleton {
   //      («qué hago al apagar»), no interruptores. Absorbe a «General», que con
   //      el idioma y la luz nocturna era un apartado de dos cosas.
   //
-  // NINGÚN APARTADO DE UNA SOLA SECCIÓN. Antes eran nueve, y tres de ellos
-  // —«General», «Atajos» y «Sesión»— tenían una sola tarjeta dentro; una tarjeta
-  // sola bajo un encabezado grande no parece un apartado, parece un resto. Ahora
-  // son siete, y cada uno tiene al menos dos secciones: lo que se usaba poco se
-  // fue con quien compartía tema, no a un cajón propio.
+   // Una categoría con una sola sección abre directamente esa página, sin un
+   // segundo nivel de navegación redundante. Las que sí tienen varias conservan
+   // su lista de secciones bajo la cabecera.
   //
   // Cada sección solo se nombra UNA vez, en el catálogo del mundo suyo. Aquí van
   // por id, y si un id no aparece en la lista, su sección NO SE VE. Es
@@ -145,25 +143,31 @@ Singleton {
       id: "conectividad",
       title: Lang.tr("nav.conectividad"),
       icon: "broadcast",
-      secciones: ["shell-wifi", "shell-bluetooth"]
+      secciones: ["shell-wifi", "shell-bluetooth", "shell-wired", "shell-vpn"]
     },
     {
       id: "apariencia",
       title: Lang.tr("nav.apariencia"),
       icon: "palette",
-      secciones: ["shell-appearance", "shell-island", "shell-wallpapers", "decor", "fx"]
+      secciones: ["shell-appearance", "shell-island", "shell-wallpapers", "fx"]
     },
     {
-      id: "escritorio",
-      title: Lang.tr("nav.escritorio"),
+      id: "ventanas",
+      title: Lang.tr("nav.ventanas"),
       icon: "app-window",
-      secciones: ["layout", "navigation", "shell-binds"]
+      secciones: ["layout", "decor", "navigation"]
     },
     {
-      id: "dispositivos",
-      title: Lang.tr("nav.dispositivos"),
+      id: "teclado",
+      title: Lang.tr("nav.teclado"),
       icon: "keyboard",
-      secciones: ["kb", "mouse", "touchpad"]
+      secciones: ["kb", "mouse", "touchpad", "shell-binds"]
+    },
+    {
+      id: "avisos",
+      title: Lang.tr("nav.avisos"),
+      icon: "bell",
+      secciones: ["shell-sound", "shell-osd", "shell-alerts"]
     },
     {
       id: "herramientas",
@@ -172,16 +176,10 @@ Singleton {
       secciones: ["shell-launcher", "shell-panels", "shell-time", "shell-record", "shell-shots"]
     },
     {
-      id: "avisos",
-      title: Lang.tr("nav.avisos"),
-      icon: "bell",
-      secciones: ["shell-osd", "shell-alerts"]
-    },
-    {
       id: "sistema",
       title: Lang.tr("nav.sistema"),
       icon: "user-circle",
-      secciones: ["general", "niri-startup", "shell-power"]
+      secciones: ["general", "shell-power", "niri-startup"]
     }
   ]
 
@@ -379,6 +377,23 @@ Singleton {
       desc: Lang.tr("card.island-open.d"),
       members: ["islandExpandedWidth", "islandExpandedHeight"]
     },
+    // Tres grupos más de la barra, que no son pareja de deslizador: dónde se
+    // coloca, cómo se ve y cuándo aparece cada burbuja.
+    "island-place": {
+      title: Lang.tr("card.island-place"), icon: "pill", slider: false, link: false,
+      desc: Lang.tr("card.island-place.d"),
+      members: ["islandPositionX", "islandTopMargin", "islandBottomMargin"]
+    },
+    "island-look": {
+      title: Lang.tr("card.island-look"), icon: "pill", slider: false, link: false,
+      desc: Lang.tr("card.island-look.d"),
+      members: ["islandRadius", "clockFormat"]
+    },
+    "island-behave": {
+      title: Lang.tr("card.island-behave"), icon: "pill", slider: false, link: false,
+      desc: Lang.tr("card.island-behave.d"),
+      members: ["islandAutoHide", "islandStatusBubbles", "islandMediaBubbles", "islandWorkspaces", "islandWorkspacesDuration"]
+    },
     "launcher": {
       title: Lang.tr("card.launcher"), icon: "squares-four", slider: true, link: true,
       desc: Lang.tr("card.launcher.d"),
@@ -419,6 +434,13 @@ Singleton {
       desc: Lang.tr("card.timer-panel.d"),
       members: ["islandTimerWidth", "islandTimerHeight"]
     },
+    // Las dos opciones de comportamiento del temporizador (no son pareja de
+    // deslizador): si suena y cuánto cuenta.
+    "timer-behavior": {
+      title: Lang.tr("card.timer-behavior"), icon: "timer", slider: false, link: false,
+      desc: Lang.tr("card.timer-behavior.d"),
+      members: ["timerSound", "timerTargetSec"]
+    },
     "recorder-panel": {
       title: Lang.tr("card.recorder-panel"), icon: "record", slider: true, link: true,
       desc: Lang.tr("card.recorder-panel.d"),
@@ -443,6 +465,14 @@ Singleton {
       title: Lang.tr("card.osd"), icon: "gauge", slider: true, link: false,
       desc: Lang.tr("card.osd.d"),
       members: ["osdDuration", "osdMorphDuration"]
+    },
+    // La hoja de Sonido: su alto y las tarjetas que se abren al entrar. Sin
+    // deslizador: es un alto suelto, sin pareja con la que compararlo, y se
+    // teclea igual de rápido que se arrastra.
+    "sound-sheet": {
+      title: Lang.tr("card.sound-sheet"), icon: "speaker-high", slider: false, link: false,
+      desc: Lang.tr("card.sound-sheet.d"),
+      members: ["soundHeight", "soundAppsExpanded", "soundOutputExpanded", "soundInputExpanded"]
     },
     // ── Los que solo se agrupan: van juntos pero no hay nada que arrastrar ──
     //
@@ -610,6 +640,30 @@ Singleton {
         desc: meta.desc, members: live
       })
     }
+
+    // Las secciones de conexiones también tienen grupos, pero sus miembros
+    // dependen de lo que NetworkManager tenga guardado. Se construyen junto con
+    // las filas vivas y se filtran con las mismas reglas que los grupos fijos.
+    for (var dg = 0; dg < root._deviceGroups.length; dg++) {
+      var dynamicGroup = root._deviceGroups[dg]
+      var dynamicMembers = []
+      for (var dm = 0; dm < dynamicGroup.members.length; dm++) {
+        var dynamicId = dynamicGroup.members[dm]
+        var dynamicDef = root.defById(dynamicId)
+        if (dynamicDef === null || dynamicDef.section !== sectionId) continue
+        if (root.onlyModified && !root.isModified(dynamicId)) continue
+        if (root.searching && !root._matches(dynamicDef, sectionId)) continue
+        dynamicMembers.push(dynamicId)
+      }
+      // Un grupo de conexiones con un perfil único también necesita su título:
+      // no se disuelve como los grupos de ajustes acoplados.
+      if (dynamicMembers.length === 0) continue
+      out.push({
+        id: dynamicGroup.id, title: dynamicGroup.title, icon: dynamicGroup.icon,
+        link: false, slider: false, compact: true, desc: dynamicGroup.desc,
+        members: dynamicMembers
+      })
+    }
     return out
   }
 
@@ -645,6 +699,7 @@ Singleton {
     var sec = root.sectionById(sectionId)
     for (var k = 0; k < vivas.length; k++) {
       if (root.onlyModified) continue
+      if (inCard[vivas[k]]) continue
       if (root.searching && !root._matches(root.defById(vivas[k]), sec ? sec.title : "")) continue
       out.push(vivas[k])
     }
@@ -940,11 +995,20 @@ Singleton {
   // llenarla no vale: el aviso de cambio saldría en el vaciado y las filas se
   // quedarían con la lista de siempre.
   property var _devices: ({})
+  property var _deviceGroups: []
   property int _devicesRev: 0
 
   function _rebuildDevices(): void {
     var t = {}
     var i
+
+    // Los campos del formulario IPv4 de un perfil, en el orden en que se leen.
+    // Una sola lista: la usan los dos perfiles (Wi‑Fi y cable) para decir qué
+    // filas se despliegan y la usan los grupos para colocarlas detrás de su
+    // perfil. Si estuviera escrita tres veces, añadir un campo obligaría a
+    // acertar en las tres.
+    var formIds = ["nf:metodo", "nf:direccion", "nf:puerta", "nf:dns",
+                   "nf:estado", "nf:aplicar"]
 
     // Las filas que avisan de que no hay nada que enseñar van PRIMERO, debajo de
     // la del botón. Sin ellas, la fila de «Dispositivos» dice «debajo, una por
@@ -958,21 +1022,21 @@ Singleton {
     }
 
     if (root.currentSection === "shell-bluetooth" || Devices.cargado) {
-      if (Devices.btSinAdaptador)
+      if (Devices.cargado && Devices.btSinAdaptador)
         _aviso(t, "bt:sin-adaptador", "shell-bluetooth", Lang.tr("dev.noAdapter.t"),
                Lang.tr("dev.noAdapter.d"))
-      else if (Devices.btApagado)
+      else if (Devices.cargado && Devices.btApagado)
         _aviso(t, "bt:apagado", "shell-bluetooth", Lang.tr("dev.btOff.t"),
                Lang.tr("dev.btOff.d"))
-      else if (Devices.dispositivos.length === 0)
+      else if (Devices.cargado && Devices.dispositivos.length === 0)
         _aviso(t, "bt:ninguno", "shell-bluetooth", Lang.tr("dev.noDevices.t"),
                Lang.tr("dev.noDevices.d"))
     }
     if (root.currentSection === "shell-wifi" || Devices.cargado) {
-      if (!Devices.radioEncendido)
+      if (Devices.cargado && !Devices.radioEncendido)
         _aviso(t, "wifi:radio-apagada", "shell-wifi", Lang.tr("dev.radioOff.t"),
                Lang.tr("dev.radioOff.d"))
-      else if (Devices.redes.length === 0)
+      else if (Devices.cargado && Devices.redes.length === 0)
         _aviso(t, "wifi:ninguna", "shell-wifi", Lang.tr("dev.noNets.t"),
                Lang.tr("dev.noNets.d"))
     }
@@ -1013,15 +1077,234 @@ Singleton {
         }
       }
     }
+    // ── Red cableada ────────────────────────────────────────────────────────
+    //
+    // El cable no tiene «lista de redes»: tiene conexiones guardadas y, como
+    // mucho, una activa. El estado físico va dentro de la tarjeta, seguido por
+    // los perfiles con su botón para subirlos o bajarlos. Mismo patrón de carga
+    // que wifi/bt: las filas se construyen al entrar o al recibir la lectura que
+    // comparten las tres secciones nuevas.
+    if (root.currentSection === "shell-wired" || Devices.conListo) {
+      var hayCable = false
+      for (i = 0; i < Devices.conexiones.length; i++) {
+        var ce = Devices.conexiones[i]
+        if (ce.tipo !== "ethernet") continue
+        hayCable = true
+        var idCe = "cable:" + ce.nombre
+        var abiertoCable = Devices.formPerfil === ce.nombre
+        t[idCe] = {
+          id: idCe, type: "action", action: idCe, section: "shell-wired",
+          label: ce.nombre,
+          desc: ce.activo
+            ? Lang.tr("dev.conActive")
+              + (ce.dispositivo !== "" ? " · " + ce.dispositivo : "")
+            : Lang.tr("dev.conSaved"),
+          button: ce.activo ? Lang.tr("dev.disconnect") : Lang.tr("dev.connect"),
+          // Editar IPv4 del MISMO perfil, en la MISMA fila: la acción de la
+          // derecha sigue siendo subir/bajar, y esta va a su izquierda.
+          button2: abiertoCable ? Lang.tr("net.cerrar") : Lang.tr("dev.editarIp"),
+          action2: "net:" + ce.nombre,
+          // Mismo desplegable que en Wi‑Fi: los campos IPv4 van justo detrás
+          // de esta fila, como hermanos suyos (ver `sub` y `_deviceIdsOf`).
+          expandable: true, expanded: abiertoCable,
+          expandAction: "net:" + ce.nombre,
+          expandMembers: formIds
+        }
+      }
+      if (Devices.conListo && !hayCable)
+        _aviso(t, "wired:ninguna", "shell-wired", Lang.tr("dev.noWiredCon.t"),
+               Lang.tr("dev.noWiredCon.d"))
+    }
+
+    // ── VPN ─────────────────────────────────────────────────────────────────
+    // Un túnel que no está en ninguna fila es el del cliente de Proton (o el que
+    // sea): `Network` dice que hay túnel pero ningún perfil guardado está activo.
+    // Sin este aviso, la sección diría «sin túnel» con el túnel levantado, que es
+    // justo lo contrario de lo que pasa.
+    if (root.currentSection === "shell-vpn" || Devices.conListo) {
+      var hayVpn = false
+      var hayVpnActiva = false
+      for (i = 0; i < Devices.conexiones.length; i++) {
+        if (Devices.conexiones[i].tipo !== "vpn") continue
+        hayVpn = true
+        if (Devices.conexiones[i].activo) hayVpnActiva = true
+      }
+      if (Devices.conListo && Devices.tunelActivo && !hayVpnActiva)
+        _aviso(t, "vpn:tunel-cli", "shell-vpn", Lang.tr("dev.tunelCli.t"),
+               Lang.tr("dev.tunelCli.d"))
+      if (Devices.conListo && !hayVpn)
+        _aviso(t, "vpn:ninguna", "shell-vpn", Lang.tr("dev.noVpn.t"),
+               Lang.tr("dev.noVpn.d"))
+      for (i = 0; i < Devices.conexiones.length; i++) {
+        var cv = Devices.conexiones[i]
+        if (cv.tipo !== "vpn") continue
+        var idCv = "vpn:" + cv.nombre
+        t[idCv] = {
+          id: idCv, type: "action", action: idCv, section: "shell-vpn",
+          label: cv.nombre,
+          desc: cv.activo ? Lang.tr("dev.conActive") : Lang.tr("dev.conSaved"),
+          button: cv.activo ? Lang.tr("dev.disconnect") : Lang.tr("dev.connect")
+        }
+      }
+    }
+
+    // Los perfiles guardados aparecen en su tecnología, no en una lista
+    // avanzada aparte, y cada uno es UNA fila —antes wifi salía dos veces, una
+    // para conectar y otra para editar la IP, y cable también—.
+    //
+    // En Wi‑Fi no hay botón de conectar: esa acción vive en la lista del
+    // escaneo («wifi:<ssid>»), y aquí solo se pide la IP o borrar el perfil.
+    // Borrar borra TAMBIÉN la contraseña guardada —es irreversible—, así que
+    // el botón va en dos pasos como en la hoja de la píldora.
+    if (root.currentSection === "shell-wifi" || root.currentSection === "shell-wired"
+        || Devices.conListo) {
+      for (i = 0; i < Devices.conexiones.length; i++) {
+        var cc = Devices.conexiones[i]
+        if (cc.tipo !== "wifi" && cc.tipo !== "ethernet") continue
+        var seccionPerfil = cc.tipo === "wifi" ? "shell-wifi" : "shell-wired"
+        var abierto = Devices.formPerfil === cc.nombre
+        if (cc.tipo === "wifi") {
+          var idPerfil = "profile:" + cc.nombre
+          t[idPerfil] = {
+            id: idPerfil, type: "action", action: "net:" + cc.nombre,
+            section: seccionPerfil, label: cc.nombre,
+            desc: cc.activo ? Lang.tr("dev.conActive") : Lang.tr("dev.conSaved"),
+            button: abierto ? Lang.tr("net.cerrar") : Lang.tr("dev.editarIp"),
+            button2: Lang.tr("dev.forget"), action2: "forget:" + cc.nombre,
+            confirm2: true,
+            // Desplegable: con el formulario abierto, los campos IPv4 se
+            // pintan justo DEBAJO de esta fila y el botón principal (y un clic
+            // en la fila) la cierran. Los campos son filas hermanas, no hijas:
+            // QML no deja que `SettingRow` se instancie a sí misma, y un
+            // positioner no coloca hijos añadidos después. Los mete en la lista
+            // del grupo `_rebuildDevices` (más abajo), detrás de este perfil.
+            expandable: true, expanded: abierto,
+            expandAction: "net:" + cc.nombre,
+            expandMembers: formIds
+          }
+        }
+        // En cable, `cable:` ya es la fila de conectar/desconectar: ahí
+        // «Editar IP» se coloca como segundo botón (ver el bloque de arriba),
+        // y aquí solo se monta el formulario si ese perfil está abierto.
+        if (!abierto) continue
+        // `sub`: no es un ajuste suelto, es un campo del perfil que tiene
+        // encima. Va marcado para que la fila sepa que no es un ajuste suyo
+        // (sin tarjeta propia ya lo hace `grouped`); y el primero lleva
+        // `subTop` para que pinte el filete que lo separa de la cabecera.
+        t["nf:metodo"] = {
+          id: "nf:metodo", type: "netmethod", section: seccionPerfil,
+          label: Lang.tr("net.metodo"), desc: Lang.tr("net.metodo.d"),
+          sub: true, subTop: true
+        }
+        t["nf:direccion"] = {
+          id: "nf:direccion", type: "nettext", campo: "dir", section: seccionPerfil,
+          label: Lang.tr("net.dir"), desc: Lang.tr("net.dir.d"), sub: true
+        }
+        t["nf:puerta"] = {
+          id: "nf:puerta", type: "nettext", campo: "puerta", section: seccionPerfil,
+          label: Lang.tr("net.gw"), desc: Lang.tr("net.gw.d"), sub: true
+        }
+        t["nf:dns"] = {
+          id: "nf:dns", type: "nettext", campo: "dns", section: seccionPerfil,
+          label: Lang.tr("net.dns"), desc: Lang.tr("net.dns.d"), sub: true
+        }
+        // Sin botón: solo enseña la dirección en vivo y el error de la última
+        // aplicación. El rótulo va en la etiqueta y el dato en `_estadoVivo`.
+        t["nf:estado"] = {
+          id: "nf:estado", type: "action", action: "nf:estado", button: "",
+          section: seccionPerfil, label: Lang.tr("net.estado.t"), desc: "",
+          sub: true
+        }
+        t["nf:aplicar"] = {
+          id: "nf:aplicar", type: "netapply", action: "nf:aplicar",
+          button: Lang.tr("net.aplicar"), section: seccionPerfil,
+          label: Lang.tr("net.aplicar.t"), desc: Lang.tr("net.aplicar.d"),
+          sub: true
+        }
+      }
+    }
+    var groups = []
+
+    var wifiMembers = ["hojaWifi"]
+    var wifiSavedMembers = []
+    var bluetoothMembers = ["btPower", "hojaBt"]
+    var wiredMembers = ["wiredStatus"]
+    var vpnMembers = ["vpnStatus"]
+    for (i = 0; i < Devices.redes.length; i++) wifiMembers.push("wifi:" + Devices.redes[i].ssid)
+    for (i = 0; i < Devices.dispositivos.length; i++)
+      bluetoothMembers.push("bt:" + Devices.dispositivos[i].direccion)
+    if (t["wifi:radio-apagada"] !== undefined) wifiMembers.push("wifi:radio-apagada")
+    if (t["wifi:ninguna"] !== undefined) wifiMembers.push("wifi:ninguna")
+    if (t["bt:sin-adaptador"] !== undefined) bluetoothMembers.push("bt:sin-adaptador")
+    if (t["bt:apagado"] !== undefined) bluetoothMembers.push("bt:apagado")
+    if (t["bt:ninguno"] !== undefined) bluetoothMembers.push("bt:ninguno")
+    for (i = 0; i < Devices.conexiones.length; i++) {
+      var conexion = Devices.conexiones[i]
+      // El formulario IPv4 de un perfil abierto se cuela en la lista del grupo
+      // JUSTO detrás de la fila de ese perfil: es donde se lee —pegado a la red
+      // que lo abre— y es la única forma de pintarlo, porque QML no deja anidar
+      // una `SettingRow` dentro de otra. Los ids se marcan `sub` al crearlos
+      // (ver arriba), así que las filas saben que no son ajustes sueltos.
+      var miembros = Devices.formPerfil === conexion.nombre ? formIds : []
+      if (conexion.tipo === "wifi") {
+        wifiSavedMembers.push("profile:" + conexion.nombre)
+        wifiSavedMembers = wifiSavedMembers.concat(miembros)
+      } else if (conexion.tipo === "ethernet") {
+        wiredMembers.push("cable:" + conexion.nombre)
+        wiredMembers = wiredMembers.concat(miembros)
+      } else if (conexion.tipo === "vpn") {
+        vpnMembers.push("vpn:" + conexion.nombre)
+      }
+    }
+    if (Devices.conListo && wifiSavedMembers.length === 0) {
+      _aviso(t, "wifi:sin-perfiles", "shell-wifi", Lang.tr("dev.noSavedWifi.t"),
+             Lang.tr("dev.noSavedWifi.d"))
+    }
+    if (t["wifi:sin-perfiles"] !== undefined) wifiSavedMembers.push("wifi:sin-perfiles")
+    if (t["wired:ninguna"] !== undefined) wiredMembers.push("wired:ninguna")
+    if (t["vpn:tunel-cli"] !== undefined) vpnMembers.push("vpn:tunel-cli")
+    if (t["vpn:ninguna"] !== undefined) vpnMembers.push("vpn:ninguna")
+
+    groups.push({
+      id: "connections-wifi", title: Lang.tr("dev.group.wifiAvailable"),
+      icon: "wifi", desc: "", compact: true, members: wifiMembers
+    })
+    if (wifiSavedMembers.length > 0) groups.push({
+      id: "connections-wifi-saved", title: Lang.tr("dev.group.wifiSaved"),
+      icon: "wifi", desc: "", compact: true, members: wifiSavedMembers
+    })
+    groups.push({
+      id: "connections-bluetooth", title: Lang.tr("dev.group.bluetooth"),
+      icon: "bluetooth", desc: "", compact: true, members: bluetoothMembers
+    })
+    groups.push({
+      id: "connections-wired", title: Lang.tr("dev.group.wired"),
+      icon: "plugs-connected", desc: "", compact: true, members: wiredMembers
+    })
+    groups.push({
+      id: "connections-vpn", title: Lang.tr("dev.group.vpn"),
+      icon: "shield", desc: "", compact: true, members: vpnMembers
+    })
+    // Sin tarjeta de editor: el formulario IPv4 se despliega dentro de la
+    // fila de su perfil (`formIds`), así que aquí no hay grupo que montar
+    // ni título que traducir —la fila ya dice el nombre de la red—.
+
     root._devices = t
+    root._deviceGroups = groups
     root._devicesRev++
   }
 
   // Los ids de las filas vivas de un apartado, en el orden en que se pintan.
   function _deviceIdsOf(sectionId: string): var {
     var out = []
-    for (var id in root._devices)
+    for (var id in root._devices) {
+      // Los «nf:» no salen por aquí: el formulario IPv4 de un perfil abierto se
+      // mete en la lista de SU grupo, detrás de la fila del perfil (ver
+      // `_rebuildDevices`), porque va pegado a ella y no al final de la
+      // sección. Si además se devolvieran como sueltas, saldrían dos veces.
+      if (id.indexOf("nf:") === 0) continue
       if (root._devices[id].section === sectionId) out.push(id)
+    }
     return out
   }
 
@@ -1030,6 +1313,11 @@ Singleton {
     function onRedesChanged() { root._rebuildDevices() }
     function onDispositivosChanged() { root._rebuildDevices() }
     function onCargadoChanged() { root._rebuildDevices() }
+    function onConexionesChanged() { root._rebuildDevices() }
+    function onConListoChanged() { root._rebuildDevices() }
+    function onCableConectadoChanged() { root._rebuildDevices() }
+    function onTunelActivoChanged() { root._rebuildDevices() }
+    function onFormPerfilChanged() { root._rebuildDevices() }
   }
 
   // El idioma también rehace las filas: sus rótulos y sus botones se traducen al
@@ -1048,13 +1336,87 @@ Singleton {
     "buscar-redes": function() { Devices.red("scan", "") },
     "buscar-dispositivos": function() { Devices.dispositivo("scan", "") },
     "recargar-dispositivos": function() {
-      Devices.pedir(root.currentSection === "shell-wifi" ? "wifi" : "bt")
+      Devices.refrescar()
     }
   })
 
   function runAction(id: string): void {
-    if (!(id in root.actions)) return
-    root.actions[id]()
+    if (id in root.actions) {
+      root.actions[id]()
+      return
+    }
+    // ── Las filas VIVAS: el id LLEVA el nombre ─────────────────────────────
+    //
+    // «wifi:<ssid>», «bt:<dir>», «cable:<conexión>», «vpn:<conexión>»,
+    // «net:<conexión>», «forget:<conexión>» y «nf:<campo>». No caben en la tabla
+    // de arriba, que es un objeto fijo, porque la lista de redes cambia en cada
+    // escaneo y la de conexiones cada vez que se toca un perfil.
+    //
+    // Y la acción NO la dice el id: la dice el ESTADO. El botón de una red pone
+    // «Conectar» o «Desconectar» según esté en uso, y aquí se mira ese mismo
+    // estado para elegir el verbo. Si la decidiera el id habría que meter el
+    // verbo dentro (y el id cambiaría con cada estado, que rehace la fila).
+    var sep = id.indexOf(":")
+    if (sep < 0) return
+    var pref = id.slice(0, sep)
+    var arg = id.slice(sep + 1)
+
+    if (pref === "wifi") {
+      for (var i = 0; i < Devices.redes.length; i++) {
+        if (Devices.redes[i].ssid !== arg) continue
+        Devices.red(Devices.redes[i].enUso ? "disconnect" : "connect", arg)
+        return
+      }
+      return
+    }
+
+    if (pref === "bt") {
+      // «primary» es el botón de siempre (conectar, desconectar o cancelar el
+      // emparejamiento): la shell decide cuál toca según el estado del aparato.
+      Devices.dispositivo("primary", arg)
+      return
+    }
+
+    // Sin rama «profile»: la fila de un Wi‑Fi guardado YA es su editor (su
+    // botón principal apunta a «net:<nombre>»), y cable/vpn siguen mandando
+    // subir/bajar.
+    if (pref === "cable" || pref === "vpn") {
+      for (var j = 0; j < Devices.conexiones.length; j++) {
+        if (Devices.conexiones[j].nombre !== arg) continue
+        // Subir/bajar. La shell decide el camino: una VPN pasa por
+        // `Vpn.profileAction`, que sabe encadenar el corte del túnel viejo.
+        Devices.actConexion(arg, !Devices.conexiones[j].activo)
+        return
+      }
+      return
+    }
+
+    if (pref === "net") {
+      // Editar y cerrar comparten botón: el que ya está abierto, se cierra.
+      // Se comprueba que exista para que un id de aviso no abra un formulario
+      // fantasma (la shell respondería que esa conexión no está).
+      for (var k = 0; k < Devices.conexiones.length; k++) {
+        if (Devices.conexiones[k].nombre !== arg) continue
+        Devices.abrirForm(Devices.formPerfil === arg ? "" : arg)
+        return
+      }
+      return
+    }
+
+    if (pref === "forget") {
+      // El segundo botón de una fila guardada: borra el perfil y su contraseña.
+      // La comprobación de existencia es la misma que en «net» —un id viejo no
+      // debe lanzar un borrado contra una conexión fantasma—, y mientras
+      // `Devices.conOlvidando` esté activa no se manda nada más.
+      for (var m = 0; m < Devices.conexiones.length; m++) {
+        if (Devices.conexiones[m].nombre !== arg) continue
+        Devices.olvidarCon(arg)
+        return
+      }
+      return
+    }
+
+    if (pref === "nf" && arg === "aplicar") Devices.aplicarForm()
   }
 
   // ── Los colores del fondo ─────────────────────────────────────────────────

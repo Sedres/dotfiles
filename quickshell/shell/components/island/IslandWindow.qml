@@ -62,10 +62,7 @@ Scope {
       // salir de ella las ventanas de abajo tienen que recuperar su sitio.
       readonly property int pillZone: Settings.islandAutoHide
         ? 0
-        : (Settings.islandShape === "notch"
-          // El notch toca el borde: no hay margen superior que sumar.
-          ? Settings.islandCollapsedHeight + Settings.islandBottomMargin
-          : Settings.islandTopMargin + Settings.islandCollapsedHeight + Settings.islandBottomMargin)
+        : Settings.islandTopMargin + Settings.surfaceSizes.collapsed.height + Settings.islandBottomMargin
       property int zone: pillZone
       exclusionMode: ExclusionMode.Normal
       exclusiveZone: window.zone
@@ -313,7 +310,7 @@ Scope {
       // cerrados = None lo devuelve al resto de ventanas. No se usa
       // `focusable` porque ese solo llega a OnDemand (el teclado se daría con
       // el primer clic dentro del panel).
-      WlrLayershell.keyboardFocus: Power.menuActive || Wallpapers.menuActive || Launcher.menuActive || Clipboard.menuActive || Emoji.menuActive || Calculator.menuActive || Panel.expanded || Today.active || Media.expanded || Chrono.configOpen || Chrono.expanded || Record.menuOpen || Record.expanded || Screenshot.menuOpen || Screenshot.selecting || Screenshot.picking ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+      WlrLayershell.keyboardFocus: Power.menuActive || Wallpapers.menuActive || Launcher.menuActive || Clipboard.menuActive || Emoji.menuActive || Calculator.menuActive || Panel.expanded || Today.active || Media.expanded || Chrono.configOpen || Chrono.expanded || Record.menuOpen || Record.expanded || Screenshot.menuOpen || Screenshot.selecting || Screenshot.picking || SystemUsage.isOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
       // ── Auto-ocultar la píldora ──────────────────────────────────────────
       // Con `islandAutoHide` puesta, el pill se esconde hacia arriba y vuelve
@@ -342,8 +339,8 @@ Scope {
       //    ya vuelve a medir 150×36.
       readonly property bool islandAtRest: !island.panelOpen && !island.descend
         && island.splitOffset < 0.01 && island.splitOpacity < 0.01
-        && Math.abs(island.width - Settings.islandCollapsedWidth) < 0.5
-        && Math.abs(island.height - Settings.islandCollapsedHeight) < 0.5
+        && Math.abs(island.width - Settings.surfaceSizes.collapsed.width) < 0.5
+        && Math.abs(island.height - Settings.surfaceSizes.collapsed.height) < 0.5
       //    `pillHold` cubre lo que la geometría NO ve: la contracción de una
       //    BURBUJA (panel de ajustes / medios), que vive fuera del island. Un
       //    margen corto desde que se cierra la superficie basta.
@@ -370,11 +367,9 @@ Scope {
         || statusHovered || statusLatch
         || mediaHovered || mediaLatch
       // Lo que sube la capa para que el pill salga ENTERO por arriba (alto del
-      // pill + su margen + un pelo de aire). En notch la píldora ya toca el
-      // borde, así que solo hay que subir su alto.
+      // pill + su margen + un pelo de aire).
       readonly property real autoHideSpan:
-        (Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin)
-        + Settings.islandCollapsedHeight + 2
+        Settings.islandTopMargin + Settings.surfaceSizes.collapsed.height + 2
 
       // Franja que revela el pill. No cuelga de `shellLayer`: tiene que
       // quedarse arriba, quieta, a esperar el ratón mientras la capa se esconde.
@@ -384,10 +379,8 @@ Scope {
         width: island.width
         y: 0
         // Hasta unos píxeles DENTRO del pill: solapa su borde superior y así no
-        // queda franja muerta entre lo que revela y la propia píldora. En notch
-        // la píldora ya está pegada al borde, así que la franja es solo el
-        // solape (no hay margen que sumar).
-        height: (Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin) + 4
+        // queda franja muerta entre lo que revela y la propia píldora.
+        height: Settings.islandTopMargin + 4
         color: "transparent"
         visible: Settings.islandAutoHide
         HoverHandler { id: hotHover }
@@ -443,7 +436,7 @@ Scope {
         // hacia su sitio desde arriba y frena). La salida está aquí
         // porque es el estado al que hay que volver, no porque se vea:
         // ver `occluded` para por qué niri la imposibilita.
-        readonly property real hideShift: -((Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin) + 72)
+        readonly property real hideShift: -(Settings.islandTopMargin + 72)
 
         NumberAnimation {
           id: shiftOut
@@ -556,13 +549,7 @@ Scope {
           // launcher de 560 deja 208 px de hueco, y sin acotar el borde inferior
           // se salía de la pantalla. El Behavior solo suaviza el descenso
           // y la vuelta arriba.
-          //
-          // En NOTCH la píldora está PEGADA al borde superior y no se mueve: ni
-          // el margen cuenta (y = 0) ni el lanzador la baja (se queda arriba y
-          // el panel crece hacia abajo, que es lo que se pidió para esa forma).
-          y: Settings.islandShape === "notch"
-            ? 0
-            : (island.descend ? Math.max(Settings.islandTopMargin, window.height - height - Settings.islandBottomMargin) : Settings.islandTopMargin)
+          y: island.descend ? Math.max(Settings.islandTopMargin, window.height - height - Settings.islandBottomMargin) : Settings.islandTopMargin
           Behavior on y {
             enabled: island.yAnimated
             NumberAnimation {

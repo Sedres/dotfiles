@@ -62,7 +62,7 @@ Item {
 
   Row {
     anchors.centerIn: parent
-    spacing: 16
+    spacing: 12
 
     PowerButton {
       glyph: root.faPower; actionName: "poweroff"; destructive: true

@@ -17,6 +17,14 @@ Item {
   property bool mono: false
   property string placeholder: ""
   signal committed(string text)
+  // Cada tecla, sin esperar a salir del campo. Añade esto y no cambia nada de
+  // lo demás: `committed` sigue mandando al final y al pulsar Intro, que es lo
+  // que quieren los ajustes guardados uno a uno (si se escribiera en cada
+  // tecla, guardarían en disco con cada pulsación). Lo necesita el formulario
+  // de IP del panel grande: «Aplicar» clica sin que el campo pierda el foco
+  // —los botones de aquí no se lo quitan—, y sin esto el borrador se quedaría
+  // sin las últimas teclas escritas.
+  signal edited(string text)
 
   height: 40
   width: 230
@@ -76,6 +84,7 @@ Item {
 
       onEditingFinished: root.committed(input.text)
       onAccepted: root.committed(input.text)
+      onTextEdited: root.edited(input.text)
     }
   }
 }

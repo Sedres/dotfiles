@@ -7,7 +7,7 @@
 
 // ── Esquinas redondeadas para TODAS las ventanas ─────────────────────────────
 window-rule {
-    geometry-corner-radius 15
+    geometry-corner-radius 20
     clip-to-geometry true
 
     // Activa blur para cualquier aplicación que use un fondo transparente.

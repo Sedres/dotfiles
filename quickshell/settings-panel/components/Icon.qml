@@ -78,6 +78,7 @@ Item {
     "calculator":            0xE538,   // calculadora
     "record":                0xE3EE,
     "power":                 0xE3DA,
+    "speaker-high":          0xE44A,   // sonido (Phosphor speaker-high)
 
     // ── tarjetas de grupo ──
     // Un icono por cada pareja que se agrupa. Todos salen de la misma tabla
@@ -116,6 +117,13 @@ Item {
     // Un icono repetido de los de sus secciones parece un error de copypaste, y
     // este (ph-broadcast) es justo lo que quiere decir un apartado de aquí.
     "broadcast":             0xE0F2,
+    // Red cableada (ph-plugs-connected), VPN (ph-shield) y ajuste avanzado de
+    // conexiones (ph-wrench). Los tres nombres oficiales de Phosphor v2.1.1,
+    // comprobados contra la tabla del cmap de la fuente instalada: un codepoint
+    // que la fuente no tiene no pinta nada, y sin aviso.
+    "plugs-connected":       0xEB5A,
+    "shield":                0xE40A,
+    "wrench":                0xE5D4,
 
     // ── editor de atajos ──
     // Los de las acciones de una fila y el de la cabecera del apartado. Mismos

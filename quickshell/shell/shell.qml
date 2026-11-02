@@ -292,6 +292,23 @@ ShellRoot {
       return "ok"
     }
 
+    function keybinds(action: string): string {
+      if (action === "toggle" || action === "") Keybinds.toggle()
+      else if (action === "open") Keybinds.open()
+      else if (action === "close") Keybinds.close()
+      return "ok"
+    }
+
+    function system(action: string): string {
+      if (action === "toggle" || action === "") SystemUsage.toggle()
+      else if (action === "open") SystemUsage.open()
+      else if (action === "close") SystemUsage.close()
+      return "ok"
+    }
+
+
+
+
     // Burbuja de medios (música/vídeo MPRIS): toggle | open | close, más
     // controles del reproductor: playPause | next | previous | stop.
     function media(action: string): string {
@@ -827,6 +844,98 @@ IpcHandler {
       return "ok olvidado"
     }
     return "error no sé qué es " + action
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // Conexiones para el panel GRANDE: red cableada, VPN e IPv4 avanzado
+  // ══════════════════════════════════════════════════════════════════════════
+  //
+  // El estado vive en `NetAdmin` (allí está documentado por qué no se reutiliza
+  // el de `Network`: las dos ventanas pueden editar a la vez y no se pisan).
+  // El reparto de los siete verbos:
+  //
+  //   devices conList              pide la lista (la siguiente conState la trae)
+  //   devices conState             volcado completo: cabecera + filas + formulario
+  //   devices conOpen <nombre>     abre el IPv4 de esa conexión (o "" para cerrar)
+  //   devices conApply <m> <dir> <gw> <dns>   aplica al perfil abierto
+  //   devices conAct <nombre> <1|0>           sube / baja una conexión
+  //   devices conForget <nombre>   borra el perfil guardado (olvidar la red)
+  //
+  // `conState` es para POLLING y no lanza nada: devuelve el estado del servicio
+  // tal cual está y el panel lo repite mientras haya algo en curso (lectura,
+  // aplicación, túnel). Es el mismo patrón de "pregunta y pregunta" de todo el
+  // panel —el IPC solo devuelve cadenas y no puede esperar a que nmcli termine—
+  // y evita que dos verbos de lectura se cuelen cuando el proceso anterior aún
+  // corre.
+  //
+  // La cabecera trae además lo que NO es de `NetAdmin`: `cable` (¿hay ethernet?)
+  // y `tunel` (¿hay túnel ahora mismo?, que puede ser del cliente de Proton y no
+  // verse en ninguna fila). El resto (`act` subir/bajar, `olvidando` borrar un
+  // perfil, `vpnOcup` acción de `Vpn`) sí es de estos servicios y está aquí
+  // porque el panel no tiene otra forma de saber si algo sigue en marcha antes
+  // de dejar de preguntar.
+  function _conCabecera(): string {
+    return "cargando=" + (NetAdmin.cargando ? 1 : 0)
+      + " act=" + (NetAdmin.actuando ? 1 : 0)
+      + " olvidando=" + (NetAdmin.borrando ? 1 : 0)
+      + " cable=" + (Network.ethernet ? 1 : 0)
+      + " tunel=" + (Network.vpnActive ? 1 : 0)
+      + " vpnOcup=" + (Vpn.busy ? 1 : 0)
+  }
+
+  function _conFilas(): string {
+    var out = []
+    for (var i = 0; i < NetAdmin.conexiones.length; i++) {
+      var c = NetAdmin.conexiones[i]
+      out.push(_limpio(String(c.nombre || "")) + "|" + c.tipo
+        + "|" + (c.activo ? 1 : 0) + "|" + _limpio(String(c.dispositivo || "")))
+    }
+    return out.join(" ;; ")
+  }
+
+  function conList(): string {
+    NetAdmin.refresh()
+    var f = _conFilas()
+    return _conCabecera() + (f !== "" ? " ;; " + f : "")
+  }
+
+  function conState(): string {
+    var f = _conFilas()
+    // El formulario va el ÚLTIMO campo, con el error delante: un mensaje de
+    // nmcli puede traer espacios pero nunca `|` (`_limpio` lo limpia allí).
+    var form = "form|" + (NetAdmin.formListo ? 1 : 0)
+      + "|" + (NetAdmin.manual ? 1 : 0)
+      + "|" + NetAdmin.dir
+      + "|" + NetAdmin.puerta
+      + "|" + NetAdmin.dns
+      + "|" + NetAdmin.vivo
+      + "|" + (NetAdmin.aplicando ? 1 : 0)
+      + "|" + _limpio(NetAdmin.formError)
+      + "|" + _limpio(NetAdmin.perfil)
+    return _conCabecera() + (f !== "" ? " ;; " + f : "") + " ;; " + form
+  }
+
+  function conOpen(name: string): string {
+    NetAdmin.abrir(name)
+    return "ok"
+  }
+
+  function conApply(manual: string, dir: string, gw: string, dns: string): string {
+    if (NetAdmin.perfil === "") return "error no hay conexión abierta"
+    NetAdmin.aplicar(manual === "1", dir, gw, dns)
+    return "ok"
+  }
+
+  function conAct(name: string, up: string): string {
+    if (name === "") return "error falta el nombre de la conexión"
+    NetAdmin.act(name, up === "1")
+    return "ok"
+  }
+
+  function conForget(name: string): string {
+    if (name === "") return "error falta el nombre de la conexión"
+    NetAdmin.forget(name)
+    return "ok"
   }
   }
 }

@@ -15,6 +15,7 @@ Singleton {
   id: root
 
   property bool menuActive: false
+  readonly property bool isOpen: menuActive
 
   // ── Abrir / cerrar ─────────────────────────────────────────────────────────
   function open(): void {

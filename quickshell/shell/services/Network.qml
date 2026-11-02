@@ -115,56 +115,40 @@ Singleton {
   // La barra NO se pide a nmcli (`-f BARS`): se calcula aquí desde el porcentaje
   // con la misma escala que `bars` y `commitList`, para que haya una sola
   // definición de qué es "3 barras" en el sitio.
-  Process {
+  StdioProcess {
     id: listProcess
     command: ["sh", "-c",
       "LC_ALL=C nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null"]
-    stdout: SplitParser {
-      onRead: (data) => network._bufferList.push(data)
+    onFinished: (out, code) => {
+      network._bufferList = String(out).trim().split("\n").filter(x => x !== "")
+      network.commitList()
     }
-    onExited: (code, status) => network.commitList()
   }
 
-  Process {
+  // Proceso encapsulado (StdioProcess).
+  StdioProcess {
     id: envProcess
     command: ["sh", "-c",
       "r=$(LC_ALL=C nmcli -t -f WIFI radio 2>/dev/null); " +
       "st=$(LC_ALL=C nmcli -t -f DEVICE,TYPE,STATE dev status 2>/dev/null); " +
       "e=$(printf '%s\\n' \"$st\" | awk -F: '$2==\"ethernet\" && $3 ~ /^connected/ {print \"y\"; exit}'); " +
       "w=$(printf '%s\\n' \"$st\" | awk -F: '$2==\"wifi\" && $3 ~ /^connected/ {print \"y\"; exit}'); " +
-      // Primaria de NM: el primer default route cuyo dispositivo sea FÍSICO
-      // (ethernet/wifi). Se salta el que vaya por un túnel (VPN), porque para el
-      // icono vale el soporte de debajo, no el túnel.
       "p=$(for dev in $(ip -o route show default 2>/dev/null | " +
       "awk '{for(i=1;i<=NF;i++) if($i==\"dev\"){print $(i+1)}}'); do " +
       "t=$(printf '%s\\n' \"$st\" | awk -F: -v d=\"$dev\" '$1==d {print $2; exit}'); " +
       "case \"$t\" in ethernet|wifi) echo \"$t\"; break;; esac; done); " +
-      // Perfiles GUARDADOS, solo wifi: es lo único que puede salir en la lista
-      // de redes (y lo que alimenta la sección «Guardadas»). El tipo es el ÚLTIMO
-      // campo y no lleva ':' escapado, así que quitando el sufijo ":802-11-wireless"
-      // con `sed` queda el nombre entero, ':' escapados incluidos (los deshace
-      // `onEnvData`). Un solo nmcli para lo de antes y para esto.
       "ct=$(LC_ALL=C nmcli -t -f NAME,TYPE connection show 2>/dev/null); " +
       "c=$(printf '%s\\n' \"$ct\" | sed -n 's/:802-11-wireless$//p' | tr '\\n' ';'); " +
-      // El túnel sale de la MISMA `$st`, así que no se llama a nmcli otra vez:
-      // se filtra la salida que ya está en la variable. Solo el nombre del
-      // dispositivo ($1) y el tipo ($2): el nombre de la conexión ($4) puede
-      // llevar ':' —nmcli lo escapa como '\:' y awk lo partiría mal— y aquí no
-      // hace falta; el nombre de servidor lo da el cliente de la VPN.
       "v=$(printf '%s\\n' \"$st\" | awk -F: '$3==\"connected\" && " +
       "($2==\"wireguard\" || $2==\"vpn\" || $2==\"openvpn\" || $2==\"ipsec\") " +
       "{print $1\"|\"$2; exit}'); " +
       "echo \"${r:-disabled}|${e:-n}|${w:-n}|${c}|${p}|${v:-n}\""]
-    stdout: SplitParser {
-      onRead: (data) => network.onEnvData(data)
-    }
-    // Refresh pedido mientras esta lectura corría (ver `refresh`): ahora que
-    // terminó, se sirve. Se limpia ANTES de arrancar de nuevo, porque `running =
-    // true` dispara `refresh()` y volver a marcarla desde dentro sería un bucle.
-    onExited: (code, status) => {
+    onFinished: (out, code) => {
+      network.onEnvData(String(out).trim())
       if (!network._envRefreshPending) return
       network._envRefreshPending = false
-      envProcess.running = true
+      envProcess.command = envProcess.command
+      envProcess.start()
     }
   }
 
@@ -184,17 +168,16 @@ Singleton {
   // Se guardan las líneas CRUDAS y se comparan crudo con crudo, sin desescapar
   // antes: nmcli escapa ':' y '\' en modo `-t`, y un nombre de conexión puede
   // llevar los dos. Partirlo por ':' en shell parte de más.
-  Process {
+  StdioProcess {
     id: vpnListProcess
     command: ["sh", "-c",
       "echo '#a'; LC_ALL=C nmcli -t -f NAME,TYPE,DEVICE con show 2>/dev/null; " +
       "echo '#x'; LC_ALL=C nmcli -t -f NAME,TYPE,DEVICE con show --active 2>/dev/null"]
-    stdout: SplitParser {
-      onRead: (data) => network.onVpnProfileLine(data)
+    onFinished: (out, code) => {
+      var lines = String(out).split("\n")
+      for (var i = 0; i < lines.length; i++) network.onVpnProfileLine(lines[i])
+      network.commitVpnProfiles()
     }
-    // Las dos secciones se emparejan aquí, no línea a línea: hasta que el
-    // proceso no ha terminado no se sabe cuáles estaban arriba.
-    onExited: (code, status) => network.commitVpnProfiles()
   }
 
   property var _vpnProfileAll: []
@@ -205,7 +188,8 @@ Singleton {
     if (vpnListProcess.running) return
     network._vpnProfileAll = []
     network._vpnProfileActive = []
-    vpnListProcess.running = true
+    vpnListProcess.command = vpnListProcess.command
+    vpnListProcess.start()
   }
 
   // Reparte una fila `NOMBRE:TIPO:DEVICE` desde la DERECHA. Ni el tipo ni el
@@ -362,15 +346,16 @@ Singleton {
   // Las dos en el MISMO proceso: así una lectura ya en marcha sirve para
   // cualquiera de los dos objetivos (el objetivo solo decide qué sección se
   // mira) y cambiar de hoja mientras corre no deja datos de la forma equivocada.
-  Process {
+  StdioProcess {
     id: activeConnProcess
     command: ["sh", "-c",
       "echo '#dev'; LC_ALL=C nmcli -t -f DEVICE,TYPE,STATE,CONNECTION dev status 2>/dev/null; " +
       "echo '#con'; LC_ALL=C nmcli -t -f NAME,TYPE,ACTIVE,DEVICE con show 2>/dev/null"]
-    stdout: SplitParser {
-      onRead: (data) => network.onConnLine(data)
+    onFinished: (out, code) => {
+      var lines = String(out).split("\n")
+      for (var i = 0; i < lines.length; i++) network.onConnLine(lines[i])
+      network.commitActiveConn()
     }
-    onExited: (code, status) => network.commitActiveConn()
   }
 
   property var _devRows: []
@@ -392,13 +377,15 @@ Singleton {
   // como "--" y ese "--" se colaría como dirección. Con `-g` las líneas vacías
   // se pueden descartar y el orden se correría, mezclando puerta de enlace y DNS.
   // `-t` escapa ':' y '\', y `unescapeNm` ya lo deshace.
-  Process {
+  StdioProcess {
     id: ipv4Process
     command: []
-    stdout: SplitParser {
-      onRead: (data) => network._ipv4Rows.push(data)
+    onFinished: (out, code) => {
+      var lines = String(out).split("\n")
+      if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop()
+      network._ipv4Rows = lines
+      network.commitIpv4()
     }
-    onExited: (code, status) => network.commitIpv4()
   }
 
   property var _ipv4Rows: []
@@ -418,7 +405,8 @@ Singleton {
     if (activeConnProcess.running) return
     network._devRows = []
     network._conRows = []
-    activeConnProcess.running = true
+    activeConnProcess.command = activeConnProcess.command
+    activeConnProcess.start()
   }
 
   // Parte una fila `DEVICE:TYPE:STATE:CONNECTION`. Los TRES primeros campos no
@@ -570,7 +558,7 @@ Singleton {
     }
     network._ipv4Rows = []
     ipv4Process.command = ["sh", "-c", cmd]
-    ipv4Process.running = true
+    ipv4Process.start()
   }
 
   function commitIpv4(): void {
@@ -606,16 +594,15 @@ Singleton {
     return String(s).replace(/'/g, "'\\''")
   }
 
-  Process {
+  StdioProcess {
     id: applyProcess
     command: []
-    stdout: SplitParser {
-      onRead: (data) => network._applyRows.push(data)
+    onFinished: (out, code) => {
+      var lines = String(out).split("\n")
+      if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop()
+      network._applyRows = lines
+      network.commitApply(code)
     }
-    stderr: SplitParser {
-      onRead: (data) => network._applyRows.push(data)
-    }
-    onExited: (code, status) => network.commitApply(code)
   }
 
   property var _applyRows: []
@@ -655,9 +642,8 @@ Singleton {
     network.netError = ""
     network.netBusy = true
     network._applyRows = []
-    applyProcess.running = false
     applyProcess.command = ["sh", "-c", cmd]
-    applyProcess.running = true
+    applyProcess.start()
   }
 
   function commitApply(code: int): void {
@@ -681,30 +667,15 @@ Singleton {
   // avisa después. La salida se captura (stdout+stderr) para dar feedback:
   // si una conexión falla (clave errónea, red caída…) se expone en lastError
   // y el panel puede mostrar el motivo y volver a pedir la contraseña.
-  Process {
+  // Proceso encapsulado (StdioProcess).
+  StdioProcess {
     id: actionProcess
     command: []
-    // Solo la clave del wifi, y solo mientras dura la acción (ver `_launch`).
-    // Extiende el entorno heredado, no lo sustituye: nmcli sigue viendo HOME,
-    // DBUS y PATH.
     environment: network._actionEnv
-    stdout: SplitParser {
-      onRead: (data) => {
-        // _actionBuffer se declara después de este Process; durante un reload
-        // los eventos pueden llegar antes de que exista y no debe romper.
-        if (network._actionBuffer !== undefined) network._actionBuffer.push(data)
-      }
+    onLineRead: (line) => {
+      if (network._actionBuffer !== undefined) network._actionBuffer.push(line)
     }
-    stderr: SplitParser {
-      onRead: (data) => {
-        if (network._actionBuffer !== undefined) network._actionBuffer.push(data)
-      }
-    }
-    onExited: (code, status) => {
-      // `void` fuerza a undefined el valor de la llamada: evita el aviso de
-      // Qt 6.11 "should be coerced to void" (anotación insuficiente) cuando
-      // una acción de red termina con éxito y el handler pasa por la guarda
-      // typeof (llamada dinámica). Efecto secundario idéntico.
+    onFinished: (out, code) => {
       if (typeof network._actionExited === "function") void network._actionExited(code)
     }
   }
@@ -761,7 +732,8 @@ Singleton {
     // buffer a mitad de una lectura corrompe la lista (filas intermitentes).
     if (!listProcess.running) {
       network._bufferList = []
-      listProcess.running = true
+      listProcess.command = listProcess.command
+      listProcess.start()
     }
     // La lectura de entorno (radio/ethernet/wifi/túnel) no tiene buffer, así que
     // una petición que llega mientras corre no se pierde: se APUNTA y se sirve
@@ -769,7 +741,7 @@ Singleton {
     // estado se quedaba viejo hasta el siguiente evento del monitor — hasta
     // 15 s, que es lo que tardaba en encenderse la VPN que se acababa de
     // levantar.
-    if (!envProcess.running) envProcess.running = true
+    if (!envProcess.running) { envProcess.command = envProcess.command; envProcess.start() }
     else network._envRefreshPending = true
   }
 
@@ -959,11 +931,12 @@ Singleton {
     // de lanzar la nueva (si no, el clic siguiente podría perderse). El buffer
     // se limpia DESPUÉS de detenerla, no antes: la salida de la anterior puede
     // llegar entre medias y mezclarse con la nueva.
-    actionProcess.running = false
+    actionProcess.stop()
     network._actionBuffer = []
     network._actionEnv = (env === undefined || env === null) ? ({}) : env
+    actionProcess.environment = network._actionEnv
     actionProcess.command = ["sh", "-c", cmd]
-    actionProcess.running = true
+    actionProcess.start()
   }
 
   // El código de salida de `Process.exited` es un `int`, y `int` es lo que hay que

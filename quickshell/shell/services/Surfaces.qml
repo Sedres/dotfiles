@@ -35,7 +35,7 @@ Singleton {
   // siempre perdía).
   readonly property var order: [
     "record", "chrono", "power", "wallpaper", "launcher",
-    "clipboard", "emoji", "calc", "today", "panel", "media", "screenshot"
+    "clipboard", "emoji", "calc", "today", "panel", "media", "screenshot", "keybinds"
   ]
 
   // La única superficie puesta, o "" si el island está en reposo. Se DERIVA de
@@ -52,18 +52,19 @@ Singleton {
   // Quien añada una superficie la registra aquí (order, active, morphs, caught
   // y _close) y en Island.qml (bandera, estado, contenido y transiciones).
   readonly property string active:
-      Record.menuOpen || Record.expanded ? "record"
-    : Chrono.configOpen || Chrono.expanded ? "chrono"
-    : Power.menuActive ? "power"
-    : Wallpapers.menuActive ? "wallpaper"
-    : Launcher.menuActive ? "launcher"
-    : Clipboard.menuActive ? "clipboard"
-    : Emoji.menuActive ? "emoji"
-    : Calculator.menuActive ? "calc"
-    : Today.active ? "today"
-    : Panel.expanded ? "panel"
-    : Media.expanded ? "media"
-    : Screenshot.menuOpen ? "screenshot"
+      Record.isOpen ? "record"
+    : Chrono.isOpen ? "chrono"
+    : Power.isOpen ? "power"
+    : Wallpapers.isOpen ? "wallpaper"
+    : Launcher.isOpen ? "launcher"
+    : Clipboard.isOpen ? "clipboard"
+    : Emoji.isOpen ? "emoji"
+    : Calculator.isOpen ? "calc"
+    : Today.isOpen ? "today"
+    : Panel.isOpen ? "panel"
+    : Media.isOpen ? "media"
+    : Screenshot.isOpen ? "screenshot"
+    : Keybinds.isOpen ? "keybinds"
     : ""
 
   // Las que hacen MORF: las que cambian las medidas de la píldora, o sea las que
@@ -81,15 +82,16 @@ Singleton {
   // vez, ningún estado activo, el motor caía al estado vacío `""` y la
   // transición `pill→launcher` no llegaba a buscarse nunca. El launcher se
   // veía como un rectángulo negro.
-  readonly property bool morphs: Record.menuOpen || Record.expanded
-    || Chrono.configOpen || Chrono.expanded
-    || Power.menuActive
-    || Wallpapers.menuActive
-    || Launcher.menuActive
-    || Clipboard.menuActive
-    || Emoji.menuActive
-    || Calculator.menuActive
-    || Today.active
+  readonly property bool morphs: Record.isOpen
+    || Chrono.isOpen
+    || Power.isOpen
+    || Wallpapers.isOpen
+    || Launcher.isOpen
+    || Clipboard.isOpen
+    || Emoji.isOpen
+    || Calculator.isOpen
+    || Today.isOpen
+    || Keybinds.isOpen
 
   // Las que comparten el capturador de clics de PanelCatcher (la ventana
   // invisible que se come el clic de fuera). Lista aparte porque ese `visible`
@@ -97,6 +99,7 @@ Singleton {
   readonly property bool caught: root.active === "panel" || root.active === "media"
     || root.active === "today" || root.active === "chrono" || root.active === "record"
     || root.active === "clipboard" || root.active === "calc"
+    || root.active === "keybinds"
 
   // ── Abrir ──────────────────────────────────────────────────────────────────
   // "Lo último gana": se descarta cualquier OSD o banner abierto (para que la
@@ -151,5 +154,6 @@ Singleton {
     else if (name === "screenshot") Screenshot.resetRec()
     else if (name === "chrono") Chrono.closeAll()
     else if (name === "record") Record.closeAll()
+    else if (name === "keybinds") Keybinds.close()
   }
 }

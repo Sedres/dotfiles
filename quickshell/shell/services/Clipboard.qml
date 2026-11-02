@@ -27,6 +27,7 @@ Singleton {
   property bool loading: false
   property string lastError: ""
   property bool menuActive: false
+  readonly property bool isOpen: menuActive
   property bool hasWtype: true
 
   // Lista de entradas

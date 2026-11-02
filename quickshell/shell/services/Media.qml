@@ -34,6 +34,7 @@ Singleton {
 
   // ── Estado del reproductor ─────────────────────────────────────────────────
   property bool expanded: false         // burbuja de medios expandida
+  readonly property bool isOpen: expanded
   property var players: []              // TODOS los reproductores (selector):
                                         // [{player, identity, title, status}]
   property string selectedPlayer: ""    // nombre D-Bus del elegido

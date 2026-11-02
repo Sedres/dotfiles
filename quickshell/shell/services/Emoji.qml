@@ -23,6 +23,7 @@ Singleton {
 
   // Estado
   property bool menuActive: false
+  readonly property bool isOpen: menuActive
   property string lastError: ""
   property string query: ""
   property string category: ""   // id de EmojiData.groups, "" = todas

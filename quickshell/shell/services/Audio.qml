@@ -72,19 +72,14 @@ Singleton {
   // la shell llevaba el volumen de mentira. Con las teclas de volumen yendo
   // directas a `wpctl` (ver keybinds.kdl) esto era imprescindible: sin leer el
   // cambio real, ni el OSD salía ni el slider del panel se movía.
-  Process {
+  // Proceso de lectura encapsulado (components/widgets/StdioProcess.qml).
+  StdioProcess {
     id: readProcess
-    command: []
-    stdout: SplitParser {
-      onRead: (data) => { audio._readBuf += data + "\n" }
-    }
-    onExited: (code, status) => {
-      audio.onVolumeData(audio._readBuf)
-      audio._readBuf = ""
+    onFinished: (out) => {
+      audio.onVolumeData(out)
       if (audio._readAgain) audio.readVolume()
     }
   }
-  property string _readBuf: ""
 
   // Si llega un cambio mientras la lectura anterior sigue en curso, no se tira:
   // se marca para releer en cuanto termine. Sin esto, mantener pulsada la tecla de
@@ -95,17 +90,22 @@ Singleton {
   function readVolume(): void {
     if (readProcess.running) { audio._readAgain = true; return }
     audio._readAgain = false
-    audio._readBuf = ""
     // Salida + entrada en una sola pasada, separadas con marcadores para poder
     // parsear cada bloque con sus propios vol/mute.
     readProcess.command = ["sh", "-c",
       "echo __SINK__; pactl get-sink-volume @DEFAULT_SINK@; pactl get-sink-mute @DEFAULT_SINK@; echo __SOURCE__; pactl get-source-volume @DEFAULT_SOURCE@; pactl get-source-mute @DEFAULT_SOURCE@"]
-    readProcess.running = true
+    readProcess.start()
   }
 
   // Un evento del watcher: interesan los cambios de sink (volumen/mute, con
-  // OSD) y de source (volumen del micro, para la hoja de Sonido).
+  // OSD), de source (volumen del micro, para la hoja de Sonido) y de
+  // sink-input (una app empieza/para o cambia su volumen → refrescar el
+  // mezclador, con rebote).
   function onPactlEvent(line: string): void {
+    if (line.indexOf("sink-input") >= 0) {
+      if (audio.appsWatching) appsDebounce.restart()
+      return
+    }
     if (line.indexOf("on sink") < 0 && line.indexOf("on source") < 0) return
     audio.readVolume()
   }
@@ -216,6 +216,15 @@ Singleton {
       "wpctl set-mute @DEFAULT_AUDIO_SINK@ " + (m ? "1" : "0")])
   }
 
+  // Silenciar/activar el micro desde el icono de su slider en la hoja Sonido.
+  // Igual que el mute de salida, actualiza el estado enseguida y deja que el
+  // watcher confirme el valor real sin disparar OSD.
+  function setSourceMuted(m: bool): void {
+    audio.sourceMuted = m
+    Quickshell.execDetached(["sh", "-c",
+      "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ " + (m ? "1" : "0")])
+  }
+
   // ── Dispositivos de audio (hoja de Sonido del panel) ───────────────────────
   // Enumeración a demanda: solo cuando se abre la hoja o al cambiar la salida
   // predeterminada (cero sondeo). `pactl list sinks/sources` en modo texto
@@ -324,28 +333,276 @@ Singleton {
   // PipeWire aplica al instante y el watcher no emite evento de "default").
   function setDefaultSink(name: string): void {
     audio.defaultSinkName = name
-    Quickshell.execDetached(["sh", "-c", "pactl set-default-sink '" + name + "'"])
+    Quickshell.execDetached(["pactl", "set-default-sink", name])
     audio.refreshDevices()
     audio.readVolume()   // el slider del panel refleja la nueva salida
   }
 
   function setDefaultSource(name: string): void {
     audio.defaultSourceName = name
-    Quickshell.execDetached(["sh", "-c", "pactl set-default-source '" + name + "'"])
+    Quickshell.execDetached(["pactl", "set-default-source", name])
     audio.refreshDevices()
     audio.readVolume()   // el slider de entrada refleja el micro nuevo
   }
 
+  // ── Volumen por aplicación (mezclador de la hoja de Sonido) ────────────────
+  // Los streams que están sonando ahora (sink-inputs). Uno por fila, con su
+  // índice de Pulse (el identificador estable para `set-sink-input-volume`), el
+  // nombre de la app y su volumen/mute. Event-driven: el watcher `pactl
+  // subscribe` ya emite "on sink-input #NN", que aquí dispara un refresco
+  // (con rebote, para no apilar `pactl list` en una ráfaga de cambios).
+  // El mezclador expone un ListModel VIVO con actualización granular, no un
+  // array que se reasigna entero: reasignar un array `var` obliga al Repeater
+  // a destruir y recrear TODOS los delegados, y eso mataba cualquier arrastre
+  // de slider a los ~130 ms del primer evento (el press se perdía y el dedo
+  // se quedaba sin controlar nada). Con set()/clear()+append() por propiedad
+  // las filas conservan su identidad y el gesto sobrevive a los refrescos.
+  readonly property ListModel appsModel: ListModel {}
+  // El mezclador solo necesita actualizarse mientras se muestra la hoja de
+  // Sonido. `pactl subscribe` sigue vivo para el volumen global, pero evitamos
+  // lanzar `pactl list sink-inputs` en cada evento con el panel cerrado.
+  property bool appsWatching: false
+
+  Process {
+    id: appsProc
+    command: []
+    stdout: SplitParser {
+      // SplitParser entrega UNA línea por onRead; se acumula el bloque completo
+      // y se parsea al terminar el proceso (onExited), igual que devicesProc.
+      onRead: (data) => { audio._appsBuf += data + "\n" }
+    }
+    onExited: (code, status) => {
+      audio.parseApps(audio._appsBuf)
+      audio._appsBuf = ""
+      if (audio._appsReadAgain && audio.appsWatching) {
+        audio._appsReadAgain = false
+        appsDebounce.restart()
+      } else audio._appsReadAgain = false
+    }
+  }
+  property string _appsBuf: ""
+  // Si llegan eventos de sink-input mientras `pactl list` sigue en curso, no
+  // se pierde el último cambio: se repite una lectura al terminar la actual.
+  property bool _appsReadAgain: false
+
+  function refreshApps(): void {
+    if (appsProc.running) { audio._appsReadAgain = true; return }
+    audio._appsReadAgain = false
+    audio._appsBuf = ""
+    appsProc.command = ["pactl", "list", "sink-inputs"]
+    appsProc.running = true
+  }
+
+  function watchApps(enabled: bool): void {
+    if (audio.appsWatching === enabled) return
+    audio.appsWatching = enabled
+    if (enabled) audio.refreshApps()
+    else {
+      appsDebounce.stop()
+      audio._appsReadAgain = false
+    }
+  }
+
+  // Rebote del refresco por eventos: una tanda de cambios de volumen/mute en
+  // un mismo stream llega como varios eventos seguidos y se colapsa en una
+  // sola lectura.
+  Timer {
+    id: appsDebounce
+    interval: 130
+    onTriggered: audio.refreshApps()
+  }
+
+  function parseApps(data: string): void {
+    var streams = []
+    var block = data
+    var re = /Sink Input #(\d+)[\s\S]*?(?=Sink Input #\d+|$)/
+    var m
+    while ((m = re.exec(block)) !== null) {
+      audio._pushApp(m, streams)
+      block = block.substring(m.index + m[0].length)
+    }
+
+    // Una aplicación puede abrir varios sink-inputs (p. ej. varias pestañas del
+    // navegador). Para el mezclador presentamos UNA fila por ejecutable y
+    // aplicamos volumen/mute a todos sus streams a la vez.
+    var groups = []
+    for (var s = 0; s < streams.length; s++) {
+      var stream = streams[s]
+      var key = String(stream.name).toLowerCase()
+      var group = null
+      for (var g = 0; g < groups.length; g++) {
+        if (groups[g].key === key) { group = groups[g]; break }
+      }
+      if (!group) {
+        group = {
+          key: key,
+          name: stream.name,
+          ids: [],
+          volumeTotal: 0,
+          streamCount: 0,
+          mutedCount: 0
+        }
+        groups.push(group)
+      }
+      group.ids.push(stream.idx)
+      group.volumeTotal += stream.volumePct
+      group.streamCount++
+      if (stream.muted) group.mutedCount++
+    }
+
+    var out = []
+    for (var i = 0; i < groups.length; i++) {
+      var item = groups[i]
+      out.push({
+        name: item.name,
+        ids: item.ids,
+        volumePct: Math.round(item.volumeTotal / item.streamCount),
+        streamCount: item.streamCount,
+        muted: item.mutedCount === item.streamCount,
+        mixedMute: item.mutedCount > 0 && item.mutedCount < item.streamCount
+      })
+    }
+
+    // El orden de sink-inputs no es una lista de usuario estable; ordenar por
+    // nombre mantiene cada aplicación en el mismo sitio al refrescar el mixer.
+    out.sort(function(a, b) {
+      var an = String(a.name).toLowerCase()
+      var bn = String(b.name).toLowerCase()
+      return an < bn ? -1 : an > bn ? 1 : 0
+    })
+    audio.applyApps(out)
+  }
+
+  // Aplica el resultado ordenado al modelo vivo. Mismo número de filas → solo
+  // se actualizan las propiedades que difieren (los delegados NO se tocan);
+  // clear+append queda para altas y bajas reales de apps, que es lo único que
+  // debe costarse una recreación de filas.
+  function applyApps(out: var): void {
+    var m = audio.appsModel
+    if (m.count === out.length) {
+      for (var i = 0; i < out.length; i++) {
+        var o = out[i]
+        var r = m.get(i)
+        if (r.name !== o.name || r.volumePct !== o.volumePct || r.muted !== o.muted
+            || r.mixedMute !== o.mixedMute || r.streamCount !== o.streamCount
+            || audio._idsDiffer(r.ids, o.ids))
+          m.set(i, o)
+      }
+    } else {
+      m.clear()
+      for (var j = 0; j < out.length; j++) m.append(out[j])
+    }
+  }
+
+  function _idsDiffer(a: var, b: var): bool {
+    if (!a || !b || a.length !== b.length) return true
+    for (var i = 0; i < a.length; i++)
+      if (Number(a[i]) !== Number(b[i])) return true
+    return false
+  }
+
+  function _pushApp(m: var, out: var): void {
+    var idx = parseInt(m[1], 10)
+    if (isNaN(idx)) return
+    var chunk = m[0]
+    // El nombre: el binario (Discord, spotify, chrome) es más amigable y
+    // estable que application.name (que en Discord es "WEBRTC VoiceEngine").
+    var bin = chunk.match(/application\.process\.binary\s*=\s*"([^"]+)"/)
+    var aname = chunk.match(/application\.name\s*=\s*"([^"]+)"/)
+    var name = bin ? bin[1] : (aname ? aname[1] : ("App " + idx))
+    // `application.process.binary` puede venir como ruta completa. En la fila
+    // del mezclador interesa el nombre legible del ejecutable, no `/usr/bin/…`.
+    if (name.indexOf("/") >= 0) name = name.substring(name.lastIndexOf("/") + 1)
+    name = name.replace(/\.(exe|bin)$/i, "")
+    var vol = chunk.match(/Volume:[\s\S]*?(\d+)\s*%/)
+    var mt = chunk.match(/Mute:\s*(yes|no)/)
+    out.push({
+      idx: idx,
+      name: name,
+      volumePct: vol ? parseInt(vol[1], 10) : 100,
+      muted: mt ? mt[1] === "yes" : false
+    })
+  }
+
+  // Volumen de un grupo de streams de la misma app. Al arrastrar se conserva
+  // el control sencillo de una fila por app y todos sus sink-inputs quedan al
+  // mismo nivel. `ids` procede del parser de pactl, no de texto del usuario.
+  function setAppGroupVolume(ids: var, pct: int): void {
+    if (!ids || ids.length === 0) return
+    var t = Math.max(0, Math.min(100, pct)) + "%"
+    var command = ["sh", "-c",
+      "value=\"$1\"; shift; for id do pactl set-sink-input-volume \"$id\" \"$value\"; done",
+      "sh", t]
+    for (var i = 0; i < ids.length; i++) {
+      var idx = parseInt(ids[i], 10)
+      if (!isNaN(idx)) command.push(String(idx))
+    }
+    if (command.length > 5) Quickshell.execDetached(command)
+  }
+
+  // Mute de los streams agrupados; si el grupo estaba parcialmente silenciado,
+  // el primer clic lo lleva a mute completo y el siguiente lo reactiva entero.
+  function setAppGroupMuted(ids: var, m: bool): void {
+    if (!ids || ids.length === 0) return
+    var state = m ? "1" : "0"
+    var command = ["sh", "-c",
+      "state=\"$1\"; shift; for id do pactl set-sink-input-mute \"$id\" \"$state\"; done",
+      "sh", state]
+    for (var i = 0; i < ids.length; i++) {
+      var idx = parseInt(ids[i], 10)
+      if (!isNaN(idx)) command.push(String(idx))
+    }
+    if (command.length > 5) Quickshell.execDetached(command)
+  }
+
+  // Compatibilidad con acciones puntuales sobre un solo sink-input.
+  function setAppVolume(idx: int, pct: int): void {
+    audio.setAppGroupVolume([idx], pct)
+  }
+
+  // Silenciar/activar un solo sink-input.
+  function setAppMuted(idx: int, m: bool): void {
+    audio.setAppGroupMuted([idx], m)
+  }
+
+  // ── Escrituras de volumen coalescidas ─────────────────────────────────────
+  // Al arrastrar el slider llega un cambio por cada % recorrido; cada uno
+  // fork-ejecutaba `sh -c wpctl …` (decenas de procesos por gesto, con las
+  // lecturas pactl del watcher detrás). El resultado era jank y escrituras que
+  // podían aplicarse fuera de orden. Ahora el ÚLTIMO valor gana en una ventana
+  // corta: un solo proceso por ventana y siempre el nivel que dejó el dedo.
+  property real _pendingVol: -1         // −1 = sin escritura pendiente
+  property real _pendingSrcVol: -1
+  Timer {
+    id: volFlush
+    interval: 30
+    onTriggered: {
+      if (audio._pendingVol >= 0) {
+        var v = audio._pendingVol
+        audio._pendingVol = -1
+        Quickshell.execDetached(["sh", "-c",
+          "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ " + v.toFixed(2) + " -l 1.0"])
+      }
+      if (audio._pendingSrcVol >= 0) {
+        var s = audio._pendingSrcVol
+        audio._pendingSrcVol = -1
+        Quickshell.execDetached(["sh", "-c",
+          "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0; wpctl set-volume @DEFAULT_AUDIO_SOURCE@ " + s.toFixed(2) + " -l 1.0"])
+      }
+    }
+  }
+
   // Volumen absoluto para el slider del panel: SIN OSD (el watcher pactl lo
   // confirmará; suppressUntil evita que el OSD salte durante el arrastre y
-  // cierre el panel).
+  // cierre el panel). El estado local se actualiza al instante (el slider no
+  // depende del proceso) y la escritura sale coalescida por el Timer.
   function setVolume(pct: int): void {
     audio.suppressUntil = Date.now() / 1000 + 3
     var target = Math.min(1.0, Math.max(0.0, pct / 100))
     audio.volume = target
     audio.muted = false
-    Quickshell.execDetached(["sh", "-c",
-      "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ " + target.toFixed(2) + " -l 1.0"])
+    audio._pendingVol = target
+    volFlush.restart()
   }
 
   // Volumen absoluto del micro para el slider de la hoja de Sonido (sin OSD).
@@ -353,8 +610,8 @@ Singleton {
     var target = Math.min(1.0, Math.max(0.0, pct / 100))
     audio.sourceVolume = target
     audio.sourceMuted = false
-    Quickshell.execDetached(["sh", "-c",
-      "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0; wpctl set-volume @DEFAULT_AUDIO_SOURCE@ " + target.toFixed(2) + " -l 1.0"])
+    audio._pendingSrcVol = target
+    volFlush.restart()
   }
 
   Component.onCompleted: {

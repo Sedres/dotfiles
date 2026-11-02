@@ -56,6 +56,14 @@ Item {
   property bool released: false     // esperando confirmación del servicio
   property int dragValue: 0
 
+  // Ancla del press en coordenadas de ESCENA (ventana). El valor del arrastre
+  // se mide contra la posición REAL del puntero, no contra la coordenada
+  // local: si el layout se mueve debajo del dedo (una card que se
+  // redimensiona, la hoja que scrollea), la coordenada local cambiaría y el
+  // slider saltaría de valor; anclado a escena, el gesto sigue al dedo.
+  property real _pressSceneX: 0
+  property real _pressLocalX: 0
+
   readonly property int display: (root.dragging || root.released) ? root.dragValue
                                                                   : root.value
   readonly property real frac: Math.max(0, Math.min(1, root.display / 100))
@@ -262,18 +270,25 @@ Item {
     anchors.fill: parent
     cursorShape: root.interactive ? Qt.PointingHandCursor : Qt.ArrowCursor
     enabled: root.interactive
-    onPressed: {
+    onPressed: mouse => {
       root.pressed = true
       root.dragging = true
       root.dragMoved = false
       root.released = false
       settleTimer.stop()
+      root._pressSceneX = dragArea.mapToItem(null, mouse.x, mouse.y).x
+      root._pressLocalX = mouse.x
       root.dragValue = root.valueFromX(mouse.x)
       root.changed(root.dragValue)
     }
-    onPositionChanged: {
+    onPositionChanged: mouse => {
       if (!root.dragging) return
-      var v = root.valueFromX(mouse.x)
+      // Equivalente local del puntero MEDIDO CONTRA EL ANCLA del press: si la
+      // barra se movió debajo del dedo, `mouse.x` solo reflejaría el cambio de
+      // layout; la diferencia contra la escena del press aísla el movimiento
+      // real del dedo.
+      var sceneX = dragArea.mapToItem(null, mouse.x, mouse.y).x
+      var v = root.valueFromX(root._pressLocalX + (sceneX - root._pressSceneX))
       if (v === root.dragValue) return
       root.dragMoved = true
       root.dragValue = v

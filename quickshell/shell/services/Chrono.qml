@@ -118,6 +118,7 @@ Singleton {
   // ── Superficies ─────────────────────────────────────────────────────────────
   property bool configOpen: false   // panel de configuración en el pill central
   property bool expanded: false     // panel de control en el pill central
+  readonly property bool isOpen: configOpen || expanded
 
   // ── Estado de la cuenta ─────────────────────────────────────────────────────
   property bool active: false       // hay algo que mostrar → la cara del pill

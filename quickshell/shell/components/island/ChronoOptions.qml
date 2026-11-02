@@ -29,8 +29,8 @@ Item {
   // Tamaño y sitio FIJOS, los del estado "timer" (Island.qml), como el panel de
   // configuración que tiene al lado: el contenido no se relaea durante el
   // morph, lo va revelando la cápsula con su clip.
-  width: Settings.islandTimerWidth
-  height: Settings.islandTimerHeight
+  width: Settings.surfaceSizes.timer.width
+  height: Settings.surfaceSizes.timer.height
   anchors.centerIn: parent
 
   readonly property color tint: Chrono.finished ? Theme.danger : Settings.accent

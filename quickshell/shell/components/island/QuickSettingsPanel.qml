@@ -10,9 +10,10 @@ import qs.services
 //    superficie y flota directamente sobre la burbuja, así que el peso visual
 //    lo dan los propios botones (la escala de superficies vive en
 //    `panel.surface` / `panel.surfaceHover`).
-//  - Vista principal ("toggles"): cuadrícula 2×2 de RoundToggle (Wi‑Fi,
-//    Bluetooth, Rendimiento y Luz nocturna), UNA fila completa con la VPN
-//    debajo y los sliders de brillo y volumen como DOS FILAS INDEPENDIENTES
+//  - Vista principal ("toggles"): cabecera + cuadrícula 2×2 estable de
+//    RoundToggle (Wi‑Fi, Bluetooth, Rendimiento y Luz nocturna); el cable solo
+//    aparece como fila completa cuando está conectado, seguido de VPN y de los
+//    sliders de brillo y volumen como DOS FILAS INDEPENDIENTES
 //    (cada una con su píldora propia y su ›; brillo abre la hoja de Pantalla
 //    y volumen la de Sonido). La fila de brillo se oculta si no hay backlight.
 //    Barra compartida con el OSD.
@@ -31,7 +32,7 @@ Item {
   id: panel
 
   property var host: null
-  property string view: "toggles"    // "toggles" | "wifi" | "wired" | "red" | "bluetooth" | "power" | "brillo" | "sonido" | "vpn"
+  property string view: "toggles"    // "toggles" | "wifi" | "wired" | "red" | "bluetooth" | "power" | "brillo" | "sonido" | "vpn" | "sistema"
 
   // De dónde se abrió la hoja de ajustes IPv4 ("red"), para que su ‹ vuelva al
   // sitio correcto: la lista de Wi‑Fi o la hoja de la red cableada.
@@ -60,6 +61,7 @@ Item {
   // barrido de ~12 s y se detiene solo. Al salir/cerrar, se corta cualquier
   // barrido en curso.
   onViewChanged: {
+    Audio.watchApps(panel.view === "sonido")
     if (panel.view === "brillo") Monitors.refresh()
     if (panel.view === "sonido") Audio.refreshDevices()
     // Las hojas de red (Wi‑Fi, cableada e IPv4) leen al abrirse la conexión que
@@ -87,7 +89,7 @@ Item {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  //  VISTA PRINCIPAL: la cuadrícula 2×2 de tiles + los dos sliders
+  //  VISTA PRINCIPAL: mosaico de controles + los dos sliders
   //  SIN tarjeta de fondo: cada tile y cada fila de slider lleva su propia
   //  superficie y flota directamente sobre la burbuja. Es el cambio de fondo
   //  del rediseño — el gris venía de la card que los envolvía a todos, así que
@@ -109,11 +111,28 @@ Item {
       anchors.leftMargin: 16
       anchors.rightMargin: 16
       anchors.topMargin: 14
-      spacing: 12
+      spacing: 14
 
-      // Cuadrícula 2×2 (Wi‑Fi, Bluetooth, Rendimiento, Luz nocturna). Cada
-      // tile es su propia píldora tonal (RoundToggle): apagado, superficie
-      // neutra; encendido, teñido del color del control.
+      // Título de la vista principal: la burbuja se abre directamente en los
+      // controles, sin hoja ni cabecera externa, así que le damos un ancla
+      // visual pequeña antes del mosaico.
+      Item {
+        width: parent.width
+        height: 22
+        Text {
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+          text: Lang.tr("panel.quick.title")
+          font.pixelSize: 15
+          font.weight: Font.DemiBold
+          color: Settings.foreground
+          textFormat: Text.PlainText
+        }
+      }
+
+      // Cuadrícula 2×2 estable: las cuatro opciones no dependen de si hay cable
+      // conectado. Cada tile es su propia píldora tonal; Ethernet tiene su fila
+      // aparte debajo y ya no deja una casilla huérfana cuando aparece.
       Grid {
         id: tileGrid
         width: parent.width
@@ -121,17 +140,11 @@ Item {
         columnSpacing: 10
         rowSpacing: 10
 
-        // DOS fichas de red SEPARADAS, una por soporte (antes era una sola que
-        // se adaptaba a `Network.primary` según cuál mandara):
-        //  - Wi‑Fi: SIEMPRE está. El clic izquierdo enciende/apaga la radio; la
-        //    hoja (clic derecho) lleva a los ajustes de Wi‑Fi.
-        //  - Cable: aparece SOLO con cable enchufado. Sin él no hay conexión
-        //    cableada que editar (la hoja edita la conexión ACTIVA) y sería una
-        //    ficha muerta. No hay nada que encender —el cable se enchufa—, así
-        //    que las dos pulsaciones abren la hoja de la red cableada.
+        // Wi‑Fi es siempre visible: el clic izquierdo alterna la radio y el
+        // derecho abre su hoja de ajustes.
         RoundToggle {
           width: (tileGrid.width - 10) / 2
-          height: 74
+          height: 76
           kind: "wifi"
           active: Network.radioOn
           connected: Network.connected && Network.ssid !== ""
@@ -139,27 +152,15 @@ Item {
           status: {
             if (!Network.radioOn) return Lang.tr("tile.off")
             if (Network.connected && Network.ssid !== "") return Network.ssid
-            return Lang.tr("tile.searching")
+            return Lang.tr("tile.disconnected")
           }
           onToggled: Network.toggleWifi()
           onSettingsRequested: panel.host.setView("wifi")
         }
 
         RoundToggle {
-          visible: Network.ethernet
           width: (tileGrid.width - 10) / 2
-          height: 74
-          kind: "ethernet"
-          active: Network.ethernet
-          label: Lang.tr("tile.ethernet")
-          status: Lang.tr("net.wired.on")
-          onToggled: panel.host.setView("wired")
-          onSettingsRequested: panel.host.setView("wired")
-        }
-
-        RoundToggle {
-          width: (tileGrid.width - 10) / 2
-          height: 74
+          height: 76
           kind: "bluetooth"
           active: panel.bluetoothEnabled
           available: panel.bluetoothPresent
@@ -172,7 +173,7 @@ Item {
 
         RoundToggle {
           width: (tileGrid.width - 10) / 2
-          height: 74
+          height: 76
           kind: "power"
           active: PowerProfile.active !== ""
           tint: panel.powerTint
@@ -186,7 +187,7 @@ Item {
 
         RoundToggle {
           width: (tileGrid.width - 10) / 2
-          height: 74
+          height: 76
           kind: "night"
           active: NightLight.enabled
           label: Lang.tr("tile.night")
@@ -203,11 +204,44 @@ Item {
         }
       }
 
+      // Modo juego: desactiva animaciones y notificaciones para máximo rendimiento.
+      RoundToggle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 64
+        kind: "power"
+        active: Settings.gamingMode
+        tint: Settings.gamingMode ? Theme.danger : Settings.accent
+        label: "Modo juego"
+        status: Settings.gamingMode ? "Activado" : "Desactivado"
+        onToggled: {
+            var nv = !Settings.gamingMode
+            Settings.set("gamingMode", nv)
+            Quickshell.execDetached(["sh", "-c", "~/.config/quickshell/shell/scripts/toggle_gaming_mode.sh " + (nv ? "on" : "off")])
+        }
+      }
+
+      // Ethernet aparece como una fila completa solo con el cable enchufado.
+      // No es una casilla intermitente dentro del mosaico: así el 2×2 queda
+      // siempre equilibrado y el estado cableado tiene sitio para explicarse.
+      RoundToggle {
+        visible: Network.ethernet
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 64
+        kind: "ethernet"
+        active: Network.ethernet
+        textRightMargin: 34
+        label: Lang.tr("tile.ethernet")
+        status: Lang.tr("net.wired.on")
+        onToggled: panel.host.setView("wired")
+        onSettingsRequested: panel.host.setView("wired")
+      }
+
       // ── VPN · fila COMPLETA ───────────────────────────────────────────────
-      // Va suelta, debajo de la cuadrícula, y no como una quinta ficha: con dos
-      // columnas una ficha más deja medio renglón huérfano, y el ancho entero le
-      // sobra a un rótulo corto. Además su estado sí es largo cuando hay túnel
-      // ("NL-FREE#82"), y eso sí pide sitio.
+      // Va suelta debajo de las conexiones y no como una quinta ficha: con dos
+      // columnas dejaría medio renglón huérfano, y el ancho entero ayuda a leer
+      // su estado cuando hay túnel ("NL-FREE#82").
       // El alto es el de una fila de píldora (62), no el de una ficha de la
       // cuadrícula (74): así los tres bloques de abajo —VPN, brillo, volumen— se
       // leen como tres filas del mismo peso y la rejilla de arriba sigue siendo
@@ -217,7 +251,7 @@ Item {
       RoundToggle {
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 62
+        height: 64
         kind: "vpn"
         available: Vpn.cliAvailable
         active: Vpn.connected
@@ -253,7 +287,7 @@ Item {
           id: rowBrillo
           visible: Brightness.maxBrightness > 0
           width: parent.width
-          height: 62
+          height: 64
 
           // Superficie contenedora del slider (Android 16: el slider vive en
           // su propia "píldora"): se ilumina en hover como pista de que la
@@ -320,9 +354,9 @@ Item {
 
             Rectangle {
               anchors.centerIn: parent
-              width: 28
-              height: 28
-              radius: 14
+              width: 24
+              height: 24
+              radius: 12
               color: Qt.alpha(Settings.foreground, 0.06)
             }
 
@@ -340,7 +374,7 @@ Item {
         Item {
           id: rowVolumen
           width: parent.width
-          height: 62
+          height: 64
 
           Rectangle {
             anchors.fill: parent
@@ -384,9 +418,9 @@ Item {
 
             Rectangle {
               anchors.centerIn: parent
-              width: 28
-              height: 28
-              radius: 14
+              width: 24
+              height: 24
+              radius: 12
               color: Qt.alpha(Settings.foreground, 0.06)
             }
 
@@ -438,7 +472,6 @@ Item {
       anchors.right: parent.right
       anchors.top: parent.top
       title: "Wi‑Fi"
-      showClose: false
       onBack: () => panel.host.setView("toggles")
       onClose: panel.host.collapse()
     }
@@ -455,150 +488,25 @@ Item {
       anchors.topMargin: 56
       anchors.leftMargin: 16
       anchors.rightMargin: 16
-      spacing: 12
+      spacing: 14
 
-      // Héroe: icono + estado + interruptor del radio.
-      Item {
-        width: parent.width
-        height: 44
-
-        Rectangle {
-          width: 32
-          height: 32
-          radius: 16
-          x: 2
-          anchors.verticalCenter: parent.verticalCenter
-          color: Network.radioOn ? Qt.alpha(Settings.accent, Theme.selectBg) : Qt.alpha(Settings.foreground, 0.06)
-          border.color: Network.radioOn ? Qt.alpha(Settings.accent, Theme.selectBorder) : Qt.alpha(Settings.foreground, 0.10)
-          border.width: 1
-          Behavior on color { ColorAnimation { duration: 150 } }
-
-          Text {
-            anchors.centerIn: parent
-            text: Glyphs.wifiHigh
-            font.family: Theme.fontPhosphor
-            font.pixelSize: 15
-            color: Network.radioOn ? Settings.accent : Settings.muted
-          }
+      SheetHero {
+        glyph: Glyphs.wifiHigh
+        glyphFont: Theme.fontPhosphor
+        on: Network.radioOn
+        title: "Wi‑Fi"
+        subtitle: {
+          if (!Network.radioOn) return Lang.tr("wifi.sheet.off")
+          if (Network.connected && Network.ssid !== "") return Lang.trf("wifi.sheet.connected", { s: Network.ssid })
+          if (Network.connected) return Lang.tr("wifi.sheet.on")
+          return Lang.tr("wifi.sheet.disconnected")
         }
-
-        Text {
-          anchors.left: parent.left
-          anchors.leftMargin: 46
-          anchors.right: wifiSwitch.left
-          anchors.rightMargin: 12
-          anchors.verticalCenter: parent.verticalCenter
-          text: {
-            if (!Network.radioOn) return Lang.tr("wifi.sheet.off")
-            if (Network.connected && Network.ssid !== "") return Lang.trf("wifi.sheet.connected", { s: Network.ssid })
-            if (Network.connected) return Lang.tr("wifi.sheet.on")
-            return Lang.tr("wifi.sheet.searching")
-          }
-          font.pixelSize: 12
-          color: Network.radioOn ? Settings.foreground : Settings.muted
-          elide: Text.ElideRight
-          textFormat: Text.PlainText
-        }
-
-        ToggleSwitch {
-          id: wifiSwitch
-          anchors.right: parent.right
-          anchors.rightMargin: 0
-          anchors.verticalCenter: parent.verticalCenter
-          checked: Network.radioOn
-          onToggled: Network.toggleWifi()
-        }
+        showSwitch: true
+        switchChecked: Network.radioOn
+        onToggled: Network.toggleWifi()
       }
 
-      // Datos de la conexión Wi‑Fi (solo lo que hay): la MISMA pieza que usa la
-      // hoja cableada, para que las dos enseñen lo mismo. Se llenan al abrir la
-      // hoja (Network.refreshNetDetails("wifi")); sin conexión sale vacía y la
-      // columna se oculta, así la lista sube en vez de dejar un hueco.
-      Column {
-        width: parent.width
-        spacing: 2
-        visible: panel.netInfoRows.length > 0
 
-        Repeater {
-          model: panel.netInfoRows
-          delegate: NetInfoRow {
-            required property var modelData
-            label: modelData.label
-            value: modelData.value
-          }
-        }
-      }
-
-      // ── Avanzado (IPv4) de la conexión Wi‑Fi ──────────────────────────────
-      // Fila-píldora con el mismo lenguaje que las de brillo/volumen de la vista
-      // principal: superficie propia, hover y chevron ›. Aparece CONECTADO el
-      // Wi‑Fi, y abre el editor IPv4 con origen "wifi" para editar la conexión
-      // Wi‑Fi —no la primaria—.
-      Item {
-        id: wifiAdvanced
-        width: parent.width
-        height: 44
-        // Con Wi‑Fi conectado, SIEMPRE (ya no se exige que el Wi‑Fi sea el que
-        // lleva el tráfico): el editor IPv4 se abre con origen "wifi" y edita LA
-        // CONEXIÓN Wi‑Fi, así que con cable + Wi‑Fi a la vez ya no abriría la IP
-        // del cable. La hoja cableada tiene su propio «Avanzado ›».
-        visible: Network.radioOn && Network.connected
-
-        Rectangle {
-          anchors.fill: parent
-          radius: 18
-          color: Qt.alpha(Settings.foreground, wifiAdvArea.containsMouse ? 0.12 : 0.07)
-          Behavior on color { ColorAnimation { duration: 130 } }
-        }
-
-        Text {
-          anchors.left: parent.left
-          anchors.leftMargin: 14
-          anchors.verticalCenter: parent.verticalCenter
-          text: panel.advancedGlyph
-          font.family: Theme.fontSymbols
-          font.pixelSize: 15
-          color: Settings.foreground
-          textFormat: Text.PlainText
-        }
-
-        Text {
-          anchors.left: parent.left
-          anchors.leftMargin: 40
-          anchors.right: wifiAdvChevron.left
-          anchors.rightMargin: 8
-          anchors.verticalCenter: parent.verticalCenter
-          text: Lang.tr("net.advanced")
-          font.pixelSize: 13
-          font.weight: Font.DemiBold
-          color: Settings.foreground
-          elide: Text.ElideRight
-          textFormat: Text.PlainText
-        }
-
-        Text {
-          id: wifiAdvChevron
-          anchors.right: parent.right
-          anchors.rightMargin: 16
-          anchors.verticalCenter: parent.verticalCenter
-          text: "›"
-          font.pixelSize: 14
-          color: Qt.alpha(Settings.muted, 0.75)
-          textFormat: Text.PlainText
-        }
-
-        MouseArea {
-          id: wifiAdvArea
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: {
-            panel.redOrigin = "wifi"
-            panel.redProfile = ""
-            panel.host.setView("red")
-          }
-        }
-      }
     }
 
     // ── Lista de redes (SIN card: el contenedor solo ancla) ──────────────────
@@ -918,7 +826,10 @@ Item {
           required property int index
 
           // ¿Ya guardada (tiene contraseña almacenada en NetworkManager)?
-          property bool saved: Network.hasSavedConnection(ssid)
+          // Binding directo sobre `savedWifiProfiles` para que se reevalúe cuando
+          // llega la lista de perfiles guardados (si no, la fila se queda con el
+          // valor de la primera pasada y pide la contraseña aunque ya esté guardada).
+          property bool saved: Network.savedWifiProfiles.indexOf(ssid) >= 0
           // Fila desplegada pidiendo la contraseña de una red nueva protegida.
           property bool expanded: false
           property bool showPass: false
@@ -1312,7 +1223,7 @@ Item {
       anchors.right: parent.right
       anchors.top: parent.top
       title: Lang.tr("net.wired.title")
-      showClose: false
+      showClose: true
       onBack: () => panel.host.setView("toggles")
       onClose: panel.host.collapse()
     }
@@ -1333,72 +1244,40 @@ Item {
       Column {
         id: wiredCol
         width: parent.width
-        spacing: 12
+        spacing: 14
 
-        // Héroe: círculo de icono (como las cabeceras de las hojas) + nombre.
-        Item {
-          width: parent.width
-          height: 44
-
-          Rectangle {
-            width: 32
-            height: 32
-            radius: 16
-            x: 2
-            anchors.verticalCenter: parent.verticalCenter
-            color: Qt.alpha(Settings.accent, Theme.selectBg)
-            border.color: Qt.alpha(Settings.accent, Theme.selectBorder)
-            border.width: 1
-
-            Text {
-              anchors.centerIn: parent
-              text: Glyphs.ethernet
-              font.family: Theme.fontSymbols
-              font.pixelSize: 15
-              color: Settings.accent
-              textFormat: Text.PlainText
-            }
-          }
-
-          Text {
-            anchors.left: parent.left
-            anchors.leftMargin: 46
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            text: Network.activeConnection !== ""
-              ? Network.activeConnection
-              : (Network.ethernet ? Lang.tr("net.wired.on") : Lang.tr("net.wired.off"))
-            font.pixelSize: 14
-            font.weight: Font.DemiBold
-            color: Settings.foreground
-            elide: Text.ElideRight
-            textFormat: Text.PlainText
-          }
+        SheetHero {
+          glyph: Glyphs.ethernet
+          glyphFont: Theme.fontSymbols
+          on: Network.ethernet
+          title: Network.activeConnection !== ""
+            ? Network.activeConnection
+            : (Network.ethernet ? Lang.tr("net.wired.on") : Lang.tr("net.wired.off"))
+          subtitle: Network.activeConnection !== "" && Network.ethernet
+            ? Lang.tr("net.wired.on") : ""
         }
 
-        // Datos actuales de la conexión (solo lo que hay).
-        Column {
-          width: parent.width
-          spacing: 2
+        SheetGroup {
+          label: Lang.tr("net.sec.data")
           Repeater {
             model: panel.netInfoRows
-            delegate: NetInfoRow {
+            delegate: SheetRow {
               required property var modelData
+              required property int index
               label: modelData.label
               value: modelData.value
+              divider: index < panel.netInfoRows.length - 1
             }
           }
         }
 
-        // Enlace a los ajustes avanzados (IP) de ESTA conexión cableada. El
-        // atajo al Wi‑Fi que había aquí sobra desde que el Wi‑Fi tiene su propia
-        // ficha en el panel (su propio «Avanzado»).
-        Column {
-          width: parent.width
-          spacing: 10
-          NetLinkRow {
+        SheetGroup {
+          label: Lang.tr("net.sec.settings")
+          SheetRow {
             glyph: panel.advancedGlyph
             label: Lang.tr("net.advanced")
+            chevron: true
+            divider: false
             onActivated: {
               panel.redOrigin = "wired"
               panel.redProfile = ""
@@ -1449,7 +1328,7 @@ Item {
       anchors.right: parent.right
       anchors.top: parent.top
       title: Lang.tr("ipv4.title")
-      showClose: false
+      showClose: true
       onBack: () => panel.host.setView(panel.redOrigin)
       onClose: panel.host.collapse()
     }
@@ -1637,69 +1516,29 @@ Item {
       anchors.right: parent.right
       anchors.top: parent.top
       title: "Bluetooth"
-      showClose: false
+      showClose: true
       onBack: () => panel.host.setView("toggles")
       onClose: panel.host.collapse()
     }
 
-    // Héroe: icono + estado + interruptor del adaptador.
-    Item {
-      anchors.left: parent.left
-      anchors.right: parent.right
+    SheetHero {
       anchors.top: parent.top
       anchors.topMargin: 56
-      height: 44
-      visible: panel.bluetoothPresent
-
-      Rectangle {
-        width: 32
-        height: 32
-        radius: 16
-        x: 18
-        anchors.verticalCenter: parent.verticalCenter
-        color: panel.bluetoothEnabled
-          ? Qt.alpha(Settings.accent, Theme.selectBg)
-          : Qt.alpha(Settings.foreground, 0.06)
-        border.color: panel.bluetoothEnabled
-          ? Qt.alpha(Settings.accent, Theme.selectBorder)
-          : Qt.alpha(Settings.foreground, 0.10)
-        border.width: 1
-        Behavior on color { ColorAnimation { duration: 150 } }
-
-        BluetoothGlyph {
-          anchors.centerIn: parent
-          width: 16
-          height: 16
-          connected: panel.anyBluetoothConnected
-        }
-      }
-
-      Text {
-        anchors.left: parent.left
-        anchors.leftMargin: 62
-        anchors.right: btSwitch.left
-        anchors.rightMargin: 12
-        anchors.verticalCenter: parent.verticalCenter
-        text: panel.bluetoothPresent
-          ? (panel.bluetoothEnabled
-              ? (panel.anyBluetoothConnected ? "Conectado" : "Activado")
-              : "Bluetooth apagado")
-          : "Sin adaptador Bluetooth"
-        font.pixelSize: 12
-        color: panel.bluetoothEnabled ? Settings.foreground : Settings.muted
-        elide: Text.ElideRight
-        textFormat: Text.PlainText
-      }
-
-      ToggleSwitch {
-        id: btSwitch
-        anchors.right: parent.right
-        anchors.rightMargin: 16
-        anchors.verticalCenter: parent.verticalCenter
-        checked: panel.bluetoothEnabled
-        enabled: panel.bluetoothPresent
-        onToggled: panel.toggleBluetooth()
-      }
+      anchors.leftMargin: 16
+      anchors.rightMargin: 16
+      glyph: panel.anyBluetoothConnected ? Glyphs.bluetoothConnected : Glyphs.bluetooth
+      glyphFont: Theme.fontPhosphor
+      on: panel.bluetoothEnabled
+      title: "Bluetooth"
+      subtitle: panel.bluetoothPresent
+        ? (panel.bluetoothEnabled
+            ? (panel.anyBluetoothConnected ? "Conectado" : "Activado")
+            : "Apagado")
+        : "Sin adaptador Bluetooth"
+      showSwitch: true
+      switchChecked: panel.bluetoothEnabled
+      switchEnabled: panel.bluetoothPresent
+      onToggled: panel.toggleBluetooth()
     }
 
     // ── Lista de dispositivos (SIN card, como la de redes) ──────────────────
@@ -1710,7 +1549,7 @@ Item {
       anchors.bottom: parent.bottom
       anchors.leftMargin: 14
       anchors.rightMargin: 14
-      anchors.topMargin: 104
+      anchors.topMargin: 136
       anchors.bottomMargin: 14
 
       // Cabecera: etiqueta + escaneo temporal.
@@ -1925,10 +1764,9 @@ Item {
 
   // ═══════════════════════════════════════════════════════════════════════════
   //  VISTA: Pantalla (hoja del clic derecho en el slider de brillo)
-  //  - Una card por monitor conectado: nombre, zoom ("aumento": 1.0/1.25/…,
-  //    aplicado en runtime con `niri msg output`) y el slider de brillo.
-  //  - Card "Luz nocturna" (aquí también; la misma card vive en su vista
-//    dedicada "night", a la que apunta el clic derecho del tile del panel).
+  //  - Cabecera con el brillo actual y grupo «Brillo» con su deslizador.
+  //  - Un grupo por monitor con sus presets de zoom (aumento, en runtime).
+  //  - «Luz nocturna ›» abre SU hoja: no se repite el bloque aquí.
   // ═══════════════════════════════════════════════════════════════════════════
   Item {
     anchors.fill: parent
@@ -1939,13 +1777,11 @@ Item {
       anchors.right: parent.right
       anchors.top: parent.top
       title: "Pantalla"
-      showClose: false
+      showClose: true
       onBack: () => panel.host.setView("toggles")
       onClose: panel.host.collapse()
     }
 
-    // Con varios monitores las cards pueden superar la altura de la hoja:
-    // columna desplazable, con scroll solo si el contenido no cabe.
     Flickable {
       id: screenSheet
       anchors.left: parent.left
@@ -1955,6 +1791,7 @@ Item {
       anchors.topMargin: 56
       anchors.leftMargin: 16
       anchors.rightMargin: 16
+      anchors.bottomMargin: 14
       clip: true
       contentHeight: screenCol.implicitHeight
       boundsBehavior: Flickable.StopAtBounds
@@ -1962,226 +1799,104 @@ Item {
       Column {
         id: screenCol
         width: parent.width
-        spacing: 12
+        spacing: 14
 
-        // ── Un bloque por monitor conectado (SIN card: el contenido va ───────
-        //    directo sobre la burbuja y los controles llevan su propia
-        //    superficie). El alto sube de 170 a 176 porque al desaparecer la
-        //    card el contenido (cabecera 30 + hueco 12 + píldoras de zoom 38
-        //    + hueco 12 + slider 52 = 144) ya no tiene marco que lo recorte.
-        Repeater {
-          model: Monitors.outputs
-          delegate: Item {
-            id: monCard
-            required property var modelData
-            width: screenCol.width
-            height: 176
+        SheetHero {
+          glyph: panel.monitorGlyph
+          glyphFont: Theme.fontSymbols
+          title: "Pantalla"
+          subtitle: Math.round(Brightness.level) + " %"
+        }
 
-            Column {
-              anchors.fill: parent
-              anchors.margins: 16
-              spacing: 12
+        SheetGroup {
+          label: Lang.tr("screen.brightness")
+          visible: Brightness.maxBrightness > 0
 
-              // Nombre del monitor + zoom actual (derecha).
-              Item {
-                width: parent.width
-                height: 30
+          Item {
+            width: parent.width
+            height: 60
 
-                Rectangle {
-                    width: 30
-                    height: 30
-                    radius: 15
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: panel.surfaceFaint
-
-                    Text {
-                      anchors.centerIn: parent
-                      text: panel.monitorGlyph
-                      font.family: Theme.fontSymbols
-                      font.pixelSize: 15
-                      color: Settings.foreground
-                      textFormat: Text.PlainText
-                    }
-                  }
-
-                  Text {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 42
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: modelData.label
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                    color: Settings.foreground
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
-                  }
-
-                  Text {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Lang.trf("mon.zoom", { s: panel.fmtScale(modelData.scale) })
-                    font.pixelSize: 11
-                    color: Settings.muted
-                    textFormat: Text.PlainText
-                  }
-                }
-
-                // Presets de zoom (el "aumento": 1.0 / 1.25 / 1.5 / 2.0).
-                Row {
-                  width: parent.width
-                  spacing: 8
-                  Repeater {
-                    model: Monitors.scalePresets
-                    delegate: Item {
-                      id: scalePill
-                      required property var modelData
-                      readonly property bool near:
-                        Math.abs(monCard.modelData.scale - modelData) < 0.01
-                      width: (parent.width - 24) / 4
-                      height: 38
-
-                      Rectangle {
-                        anchors.fill: parent
-                        radius: 19
-                        // Chip: sin card detrás, el reposo es superficie
-                        // neutra y el activo se tiñe con borde de acento.
-                        color: scalePill.near
-                          ? Qt.alpha(Settings.accent, Theme.selectBg)
-                          : panel.surface
-                        border.color: scalePill.near
-                          ? Qt.alpha(Settings.accent, Theme.selectBorder)
-                          : "transparent"
-                        border.width: 1
-                      }
-
-                      Text {
-                        anchors.centerIn: parent
-                        text: panel.fmtScale(modelData)
-                        font.pixelSize: 11
-                        font.weight: Font.DemiBold
-                        color: scalePill.near ? Settings.accent : Settings.foreground
-                        textFormat: Text.PlainText
-                      }
-
-                      MouseArea {
-                        anchors.fill: parent
-                        onClicked: Monitors.setScale(monCard.modelData.name, modelData)
-                      }
-                    }
-                  }
-                }
-
-                // Brillo de la pantalla (backend global único de momento).
-                LevelSlider {
-                  width: parent.width
-                  value: Math.round(Brightness.level)
-                  iconGlyph: panel.brightnessGlyph
-                  interactive: Brightness.maxBrightness > 0
-                  visible: Brightness.maxBrightness > 0
-                  onChanged: (v) => Brightness.setLevel(v)
-                }
+            LevelSlider {
+              anchors.left: parent.left
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              anchors.leftMargin: 16
+              anchors.rightMargin: 16
+              value: Math.round(Brightness.level)
+              iconGlyph: panel.brightnessGlyph
+              interactive: Brightness.maxBrightness > 0
+              onChanged: (v) => Brightness.setLevel(v)
             }
           }
         }
 
-        // ── Bloque "Luz nocturna" (vive aquí y en su vista "night" propia) ───
-        // Contenedor transparente: el contenido va sobre la burbuja y los
-        // controles (píldoras de presets) llevan su propia superficie.
-        Item {
-          width: parent.width
-          height: 148
+        // Un grupo por monitor: su nombre como rótulo y el zoom debajo.
+        Repeater {
+          model: Monitors.outputs
+          delegate: SheetGroup {
+            id: monGroup
+            required property var modelData
+            label: modelData.label
 
-          Column {
-            anchors.fill: parent
-            anchors.margins: 16
-            spacing: 14
-
-            // Luna + interruptor.
             Item {
               width: parent.width
-              height: 22
-              Image {
-                id: screenMoon
+              height: 60
+
+              Row {
                 anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: 18
-                height: 18
-                source: "moon-stars.svg"
-                sourceSize.width: 18
-                sourceSize.height: 18
-              }
-              ColorOverlay {
-                anchors.fill: screenMoon
-                source: screenMoon
-                color: NightLight.enabled ? Settings.accent : Settings.muted
-              }
-              Text {
-                anchors.left: screenMoon.right
-                anchors.leftMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
-                text: Lang.tr("night.title")
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-                color: Settings.foreground
-                textFormat: Text.PlainText
-              }
-              ToggleSwitch {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                checked: NightLight.enabled
-                onToggled: NightLight.toggle()
-              }
-            }
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
+                spacing: 8
 
-            // Slider de intensidad (rampa real del compositor).
-            LevelBar {
-              width: parent.width
-              // Sin altura: en una columna, la barra usa su medida natural, que
-              // es la manija de 44 de la ficha.
-              value: Math.round(NightLight.intensity)
-              onChanged: (v) => NightLight.setIntensity(v)
-            }
+                Repeater {
+                  model: Monitors.scalePresets
+                  delegate: Item {
+                    id: scalePill
+                    required property var modelData
+                    readonly property bool near:
+                      Math.abs(monGroup.modelData.scale - modelData) < 0.01
+                    width: (parent.width - 24) / 4
+                    height: 38
 
-            // Presets rápidos (Suave / Medio / Fuerte).
-            Row {
-              width: parent.width
-              spacing: 8
-              Repeater {
-                model: NightLight.presets
-                delegate: Item {
-                  required property var modelData
-                  readonly property bool near:
-                    Math.abs(NightLight.intensity - modelData.value) < 5
-                  width: (parent.width - 16) / 3
-                  height: 38
-                  Rectangle {
-                    anchors.fill: parent
-                    radius: 19
-                    color: parent.near
-                      ? Qt.alpha(Settings.accent, Theme.selectBg)
-                      : panel.surface
-                    border.color: parent.near
-                      ? Qt.alpha(Settings.accent, Theme.selectBorder)
-                      : "transparent"
-                    border.width: 1
-                  }
-                  Text {
-                    anchors.centerIn: parent
-                    text: modelData.name
-                    font.pixelSize: 11
-                    font.weight: Font.DemiBold
-                    color: parent.near ? Settings.accent : Settings.foreground
-                    textFormat: Text.PlainText
-                  }
-                  MouseArea {
-                    anchors.fill: parent
-                    onClicked: NightLight.setIntensity(modelData.value)
+                    Rectangle {
+                      anchors.fill: parent
+                      radius: 19
+                      color: scalePill.near
+                        ? Qt.alpha(Settings.accent, Theme.selectBg)
+                        : Qt.alpha(Settings.foreground, 0.08)
+                    }
+
+                    Text {
+                      anchors.centerIn: parent
+                      text: panel.fmtScale(scalePill.modelData)
+                      font.pixelSize: 12
+                      font.weight: Font.DemiBold
+                      color: scalePill.near ? Settings.accent : Settings.foreground
+                      textFormat: Text.PlainText
+                    }
+
+                    MouseArea {
+                      anchors.fill: parent
+                      onClicked: Monitors.setScale(monGroup.modelData.name, scalePill.modelData)
+                    }
                   }
                 }
               }
             }
+          }
+        }
+
+        SheetGroup {
+          SheetRow {
+            label: Lang.tr("night.title")
+            value: NightLight.enabled
+              ? Math.round(NightLight.intensity) + " %"
+              : Lang.tr("tile.off")
+            chevron: true
+            divider: false
+            onActivated: panel.host.setView("night")
           }
         }
       }
@@ -2203,107 +1918,84 @@ Item {
       anchors.right: parent.right
       anchors.top: parent.top
       title: "Luz nocturna"
-      showClose: false
+      showClose: true
       onBack: () => panel.host.setView("toggles")
       onClose: panel.host.collapse()
     }
 
-    // Bloque "Luz nocturna" de su vista propia (mismo contenido que en la hoja
-    // de Pantalla): sin card, el interruptor, la barra y las píldoras de
-    // presets se apoyan directamente en la burbuja.
-    Item {
+    Column {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: parent.top
       anchors.topMargin: 56
       anchors.leftMargin: 16
       anchors.rightMargin: 16
-      height: 148
+      spacing: 14
 
-      Column {
-        anchors.fill: parent
-        anchors.margins: 16
-        spacing: 14
+      SheetHero {
+        iconSource: "moon-stars.svg"
+        on: NightLight.enabled
+        tint: Settings.accent
+        title: Lang.tr("night.title")
+        subtitle: NightLight.enabled ? Math.round(NightLight.intensity) + " %" : Lang.tr("tile.off")
+        showSwitch: true
+        switchChecked: NightLight.enabled
+        onToggled: NightLight.toggle()
+      }
 
-        // Luna + interruptor.
+      SheetGroup {
+        label: Lang.tr("night.intensity")
+
         Item {
           width: parent.width
-          height: 22
-          Image {
-            id: nightMoon
+          height: 120
+
+          // Barra de la rampa real del compositor.
+          LevelBar {
             anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            width: 18
-            height: 18
-            source: "moon-stars.svg"
-            sourceSize.width: 18
-            sourceSize.height: 18
-          }
-          ColorOverlay {
-            anchors.fill: nightMoon
-            source: nightMoon
-            color: NightLight.enabled ? Settings.accent : Settings.muted
-          }
-          Text {
-            anchors.left: nightMoon.right
-            anchors.leftMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            text: Lang.tr("night.title")
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
-            color: Settings.foreground
-            textFormat: Text.PlainText
-          }
-          ToggleSwitch {
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            checked: NightLight.enabled
-            onToggled: NightLight.toggle()
+            anchors.top: parent.top
+            anchors.topMargin: 16
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            value: Math.round(NightLight.intensity)
+            onChanged: (v) => NightLight.setIntensity(v)
           }
-        }
 
-        // Slider de intensidad (rampa real del compositor).
-        LevelBar {
-          // Sin altura: la de la ficha (44), que es lo natural en una columna.
-          width: parent.width
-          value: Math.round(NightLight.intensity)
-          onChanged: (v) => NightLight.setIntensity(v)
-        }
-
-        // Presets rápidos (Suave / Medio / Fuerte).
-        Row {
-          width: parent.width
-          spacing: 8
-          Repeater {
-            model: NightLight.presets
-            delegate: Item {
-              required property var modelData
-              readonly property bool near:
-                Math.abs(NightLight.intensity - modelData.value) < 5
-              width: (parent.width - 16) / 3
-              height: 38
-              Rectangle {
-                anchors.fill: parent
-                radius: 19
-                color: parent.near
-                  ? Qt.alpha(Settings.accent, Theme.selectBg)
-                  : panel.surface
-                border.color: parent.near
-                  ? Qt.alpha(Settings.accent, Theme.selectBorder)
-                  : "transparent"
-                border.width: 1
-              }
-              Text {
-                anchors.centerIn: parent
-                text: modelData.name
-                font.pixelSize: 11
-                font.weight: Font.DemiBold
-                color: parent.near ? Settings.accent : Settings.foreground
-                textFormat: Text.PlainText
-              }
-              MouseArea {
-                anchors.fill: parent
-                onClicked: NightLight.setIntensity(modelData.value)
+          Row {
+            anchors.left: parent.left
+            anchors.leftMargin: 16
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 16
+            width: parent.width - 32
+            spacing: 8
+            Repeater {
+              model: NightLight.presets
+              delegate: Item {
+                required property var modelData
+                readonly property bool near:
+                  Math.abs(NightLight.intensity - modelData.value) < 5
+                width: (parent.width - 16) / 3
+                height: 38
+                Rectangle {
+                  anchors.fill: parent
+                  radius: 19
+                  color: parent.near
+                    ? Qt.alpha(Settings.accent, Theme.selectBg)
+                    : Qt.alpha(Settings.foreground, 0.08)
+                }
+                Text {
+                  anchors.centerIn: parent
+                  text: modelData.name
+                  font.pixelSize: 12
+                  font.weight: Font.DemiBold
+                  color: parent.near ? Settings.accent : Settings.foreground
+                  textFormat: Text.PlainText
+                }
+                MouseArea {
+                  anchors.fill: parent
+                  onClicked: NightLight.setIntensity(modelData.value)
+                }
               }
             }
           }
@@ -2314,9 +2006,8 @@ Item {
 
   // ═══════════════════════════════════════════════════════════════════════════
   //  VISTA: Sonido (hoja del clic derecho en el slider de volumen)
-  //  - Card "Salida": selector del sink predeterminado + slider de volumen.
-  //  - Card "Entrada": selector del source predeterminado + slider del micro.
-  //  (Mismo patrón de cards que la hoja Pantalla.)
+  //  - Tarjetas separadas para salida, entrada y mezclador por aplicación.
+  //  - Cada nivel aparece una sola vez; el selector del dispositivo queda debajo.
   // ═══════════════════════════════════════════════════════════════════════════
   Item {
     anchors.fill: parent
@@ -2327,7 +2018,6 @@ Item {
       anchors.right: parent.right
       anchors.top: parent.top
       title: "Sonido"
-      showClose: false
       onBack: () => panel.host.setView("toggles")
       onClose: panel.host.collapse()
     }
@@ -2344,322 +2034,84 @@ Item {
       anchors.leftMargin: 16
       anchors.rightMargin: 16
       clip: true
-      contentHeight: soundCol.implicitHeight
+      contentHeight: soundCol.height
       boundsBehavior: Flickable.StopAtBounds
 
-      Column {
+      Item {
         id: soundCol
         width: parent.width
-        spacing: 12
+        height: soundAppsCard.height + soundOutputCard.height
+          + soundInputCard.height + 24
 
-        // ── Bloque Salida (sin card; la cabecera conserva su icono en
-        //    círculo y las filas de dispositivo su propia superficie) ───────
-        Item {
+        // Mezclador primero: al abrir Sonido se ven las apps activas sin tener
+        // que desplazar la hoja por las listas de dispositivos. El abierto/
+        // cerrado de las tres tarjetas es un AJUSTE (Settings.soundAppsExpanded
+        // y compañía): se guarda en settings.json y se edita desde el panel de
+        // control, así que la hoja reabre como se dejó.
+        SoundAppsCard {
+          id: soundAppsCard
+          x: 0
+          y: 0
           width: parent.width
-          height: soundSinkCol.implicitHeight + 32
-
-          Column {
-            id: soundSinkCol
-            anchors.fill: parent
-            anchors.margins: 16
-            spacing: 12
-
-            // Cabecera: icono (altavoz, variante BT si el activo es azul) +
-            // título + salida activa (derecha).
-            Item {
-              width: parent.width
-              height: 30
-
-              Rectangle {
-                width: 30
-                height: 30
-                radius: 15
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                color: panel.surfaceFaint
-
-                Text {
-                  anchors.centerIn: parent
-                  text: {
-                    var bt = false
-                    for (var i = 0; i < Audio.sinks.length; i++)
-                      if (Audio.sinks[i].name === Audio.defaultSinkName) {
-                        bt = Audio.sinks[i].name.indexOf("bluez") >= 0
-                        break
-                      }
-                    return bt ? panel.speakerBtGlyph : panel.speakerGlyph
-                  }
-                  font.family: Theme.fontSymbols
-                  font.pixelSize: 15
-                  color: Settings.foreground
-                  textFormat: Text.PlainText
-                }
-              }
-
-              Text {
-                id: outCardTitle
-                anchors.left: parent.left
-                anchors.leftMargin: 42
-                anchors.verticalCenter: parent.verticalCenter
-                text: Lang.tr("snd.output")
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-                color: Settings.foreground
-                textFormat: Text.PlainText
-              }
-
-              // Pegada al título (no a una x fija): "Entrada"/"Salida" tienen
-              // anchos distintos y un margen fijo solapaba el nombre activo.
-              Text {
-                anchors.left: outCardTitle.right
-                anchors.leftMargin: 10
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: panel.activeSinkLabel
-                font.pixelSize: 11
-                color: Settings.muted
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-              }
-            }
-
-            // Dispositivos de salida (clic para seleccionar).
-            Text {
-              visible: Audio.sinks.length === 0
-              text: Lang.tr("snd.noOutput")
-              height: 40
-              verticalAlignment: Text.AlignVCenter
-              font.pixelSize: 11
-              color: Settings.muted
-              textFormat: Text.PlainText
-            }
-
-            Repeater {
-              width: parent.width
-              model: Audio.sinks
-              delegate: Item {
-                required property var modelData
-                readonly property bool active: modelData.name === Audio.defaultSinkName
-                readonly property bool isBt: modelData.name.indexOf("bluez") >= 0
-                width: parent.width
-                height: 40
-
-                Rectangle {
-                  anchors.fill: parent
-                  radius: 14
-                  color: sinkRow.containsMouse
-                    ? panel.surfaceHover
-                    : active ? Qt.alpha(Settings.accent, 0.16) : "transparent"
-                  Behavior on color { ColorAnimation { duration: 120 } }
-                }
-
-                Text {
-                  anchors.left: parent.left
-                  anchors.leftMargin: 10
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: String.fromCodePoint(modelData.muted ? 0xF04C4 : (isBt ? 0xF09A2 : 0xF04C3))
-                  font.family: Theme.fontSymbols
-                  font.pixelSize: 15
-                  color: active
-                    ? Settings.accent
-                    : (modelData.muted ? Settings.muted : Settings.foreground)
-                  textFormat: Text.PlainText
-                }
-
-                Text {
-                  anchors.left: parent.left
-                  anchors.leftMargin: 36
-                  anchors.right: parent.right
-                  anchors.rightMargin: 64
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: modelData.description
-                  font.pixelSize: 12
-                  font.weight: active ? Font.DemiBold : Font.Normal
-                  color: active ? Settings.accent : Settings.foreground
-                  elide: Text.ElideRight
-                  textFormat: Text.PlainText
-                }
-
-                Text {
-                  anchors.right: parent.right
-                  anchors.rightMargin: 10
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: active ? "En uso"
-                    : (modelData.muted ? "Silenciado"
-                      : (modelData.volumePct >= 0 ? modelData.volumePct + " %" : ""))
-                  font.pixelSize: 10
-                  font.weight: Font.DemiBold
-                  color: active
-                    ? Settings.accent
-                    : (modelData.muted ? Qt.alpha(Settings.muted, 0.8) : Settings.muted)
-                  textFormat: Text.PlainText
-                }
-
-                MouseArea {
-                  id: sinkRow
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: Audio.setDefaultSink(modelData.name)
-                }
-              }
-            }
-
-            // Volumen de salida.
-            LevelSlider {
-              width: parent.width
-              value: Audio.volumePct
-              iconGlyph: panel.volumeGlyph
-              iconColor: Audio.muted ? Settings.muted : Settings.foreground
-              onChanged: (v) => Audio.setVolume(v)
-            }
-          }
+          surface: panel.surface
+          surfaceFaint: panel.surfaceFaint
+          divider: panel.divider
+          expanded: Settings.soundAppsExpanded
+          onToggleRequested: Settings.set("soundAppsExpanded", !Settings.soundAppsExpanded)
         }
 
-        // ── Bloque Entrada (mismo criterio que Salida, sin card) ─────────────
-        Item {
+        SoundEndpointCard {
+          id: soundOutputCard
+          x: 0
+          y: soundAppsCard.height + 12
           width: parent.width
-          height: soundSrcCol.implicitHeight + 32
-
-          Column {
-            id: soundSrcCol
-            anchors.fill: parent
-            anchors.margins: 16
-            spacing: 12
-
-            // Cabecera: micro + título + entrada activa (derecha).
-            Item {
-              width: parent.width
-              height: 30
-
-              Rectangle {
-                width: 30
-                height: 30
-                radius: 15
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                color: panel.surfaceFaint
-
-                Text {
-                  anchors.centerIn: parent
-                  text: panel.micGlyph
-                  font.family: Theme.fontSymbols
-                  font.pixelSize: 15
-                  color: Settings.foreground
-                  textFormat: Text.PlainText
-                }
-              }
-
-              Text {
-                id: srcCardTitle
-                anchors.left: parent.left
-                anchors.leftMargin: 42
-                anchors.verticalCenter: parent.verticalCenter
-                text: Lang.tr("snd.input")
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-                color: Settings.foreground
-                textFormat: Text.PlainText
-              }
-
-              Text {
-                anchors.left: srcCardTitle.right
-                anchors.leftMargin: 10
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: panel.activeSourceLabel
-                font.pixelSize: 11
-                color: Settings.muted
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
+          title: Lang.tr("snd.output")
+          activeLabel: panel.activeSinkLabel
+          levelLabel: Audio.muted ? Lang.tr("snd.muted") : Audio.volumePct + "%"
+          headerGlyph: {
+            var bt = false
+            for (var i = 0; i < Audio.sinks.length; i++) {
+              if (Audio.sinks[i].name === Audio.defaultSinkName) {
+                bt = Audio.sinks[i].name.indexOf("bluez") >= 0
+                break
               }
             }
-
-            // Dispositivos de entrada (clic para seleccionar).
-            Text {
-              visible: Audio.sources.length === 0
-              text: Lang.tr("snd.noInput")
-              height: 40
-              verticalAlignment: Text.AlignVCenter
-              font.pixelSize: 11
-              color: Settings.muted
-              textFormat: Text.PlainText
-            }
-
-            Repeater {
-              width: parent.width
-              model: Audio.sources
-              delegate: Item {
-                required property var modelData
-                readonly property bool active: modelData.name === Audio.defaultSourceName
-                width: parent.width
-                height: 40
-
-                Rectangle {
-                  anchors.fill: parent
-                  radius: 14
-                  color: srcRow.containsMouse
-                    ? panel.surfaceHover
-                    : active ? Qt.alpha(Settings.accent, 0.16) : "transparent"
-                  Behavior on color { ColorAnimation { duration: 120 } }
-                }
-
-                Text {
-                  anchors.left: parent.left
-                  anchors.leftMargin: 10
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: panel.micGlyph
-                  font.family: Theme.fontSymbols
-                  font.pixelSize: 15
-                  color: active ? Settings.accent : Settings.foreground
-                  textFormat: Text.PlainText
-                }
-
-                Text {
-                  anchors.left: parent.left
-                  anchors.leftMargin: 36
-                  anchors.right: parent.right
-                  anchors.rightMargin: 64
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: modelData.description
-                  font.pixelSize: 12
-                  font.weight: active ? Font.DemiBold : Font.Normal
-                  color: active ? Settings.accent : Settings.foreground
-                  elide: Text.ElideRight
-                  textFormat: Text.PlainText
-                }
-
-                Text {
-                  anchors.right: parent.right
-                  anchors.rightMargin: 10
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: active ? "En uso" : ""
-                  font.pixelSize: 10
-                  font.weight: Font.DemiBold
-                  color: active ? Settings.accent : Settings.muted
-                  textFormat: Text.PlainText
-                }
-
-                MouseArea {
-                  id: srcRow
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: Audio.setDefaultSource(modelData.name)
-                }
-              }
-            }
-
-            // Volumen de entrada (micro).
-            LevelSlider {
-              width: parent.width
-              value: Audio.sourceVolumePct
-              iconGlyph: panel.micGlyph
-              iconColor: Audio.sourceMuted ? Settings.muted : Settings.foreground
-              onChanged: (v) => Audio.setSourceVolume(v)
-            }
+            return bt ? panel.speakerBtGlyph : panel.speakerGlyph
           }
+          sliderGlyph: panel.volumeGlyph
+          value: Audio.volumePct
+          muted: Audio.muted
+          devices: Audio.sinks
+          defaultName: Audio.defaultSinkName
+          expanded: Settings.soundOutputExpanded
+          onToggleRequested: Settings.set("soundOutputExpanded", !Settings.soundOutputExpanded)
+          onLevelChanged: (v) => Audio.setVolume(v)
+          onMuteToggled: Audio.setMuted(!Audio.muted)
+          onDeviceSelected: (name) => Audio.setDefaultSink(name)
         }
+
+        SoundEndpointCard {
+          id: soundInputCard
+          x: 0
+          y: soundOutputCard.y + soundOutputCard.height + 12
+          width: parent.width
+          title: Lang.tr("snd.input")
+          activeLabel: panel.activeSourceLabel
+          levelLabel: Audio.sourceMuted ? Lang.tr("snd.muted") : Audio.sourceVolumePct + "%"
+          headerGlyph: panel.micGlyph
+          sliderGlyph: panel.micGlyph
+          value: Audio.sourceVolumePct
+          muted: Audio.sourceMuted
+          input: true
+          devices: Audio.sources
+          defaultName: Audio.defaultSourceName
+          expanded: Settings.soundInputExpanded
+          onToggleRequested: Settings.set("soundInputExpanded", !Settings.soundInputExpanded)
+          onLevelChanged: (v) => Audio.setSourceVolume(v)
+          onMuteToggled: Audio.setSourceMuted(!Audio.sourceMuted)
+          onDeviceSelected: (name) => Audio.setDefaultSource(name)
+        }
+
       }
     }
   }
@@ -2676,75 +2128,22 @@ Item {
       anchors.right: parent.right
       anchors.top: parent.top
       title: "Rendimiento"
-      showClose: false
+      showClose: true
       onBack: () => panel.host.setView("toggles")
       onClose: panel.host.collapse()
     }
 
-    // Héroe: rayo del perfil activo + chip con el nombre.
-    Item {
-      anchors.left: parent.left
-      anchors.right: parent.right
+    SheetHero {
       anchors.top: parent.top
       anchors.topMargin: 56
-      height: 44
-
-      Rectangle {
-        id: powerHeroCap
-        width: 32
-        height: 32
-        radius: 16
-        x: 18
-        anchors.verticalCenter: parent.verticalCenter
-        color: Qt.alpha(panel.powerTint, Theme.selectBg)
-        border.color: Qt.alpha(panel.powerTint, Theme.selectBorder)
-        border.width: 1
-        Behavior on color { ColorAnimation { duration: 150 } }
-
-        Text {
-          anchors.centerIn: parent
-          text: Glyphs.lightning
-          font.family: Theme.fontPhosphor
-          font.pixelSize: 15
-          color: panel.powerTint
-        }
-      }
-
-      Text {
-        anchors.left: parent.left
-        anchors.leftMargin: 60
-        anchors.right: powerHeroChip.left
-        anchors.rightMargin: 12
-        anchors.verticalCenter: parent.verticalCenter
-        text: PowerProfile.active !== "" ? PowerProfile.activeModel.desc : "Perfil no disponible"
-        font.pixelSize: 12
-        color: Settings.foreground
-        elide: Text.ElideRight
-        textFormat: Text.PlainText
-      }
-
-      Rectangle {
-        id: powerHeroChip
-        anchors.right: parent.right
-        anchors.rightMargin: 16
-        anchors.verticalCenter: parent.verticalCenter
-        width: powerHeroChipText.width + 20
-        height: 26
-        radius: 13
-        color: Qt.alpha(panel.powerTint, PowerProfile.active !== "" ? 0.16 : 0.05)
-        border.color: Qt.alpha(panel.powerTint, PowerProfile.active !== "" ? 0.45 : 0.1)
-        border.width: 1
-
-        Text {
-          id: powerHeroChipText
-          anchors.centerIn: parent
-          text: PowerProfile.active !== "" ? PowerProfile.activeModel.name : "—"
-          font.pixelSize: 11
-          font.weight: Font.DemiBold
-          color: PowerProfile.active !== "" ? panel.powerTint : Settings.muted
-          textFormat: Text.PlainText
-        }
-      }
+      anchors.leftMargin: 16
+      anchors.rightMargin: 16
+      glyph: Glyphs.lightning
+      glyphFont: Theme.fontPhosphor
+      on: PowerProfile.active !== ""
+      tint: panel.powerTint
+      title: "Rendimiento"
+      subtitle: PowerProfile.active !== "" ? PowerProfile.activeModel.desc : "Perfil no disponible"
     }
 
     // ── Los tres perfiles (SIN card: cada opción lleva su propia superficie) ─
@@ -2755,7 +2154,7 @@ Item {
       anchors.bottom: parent.bottom
       anchors.leftMargin: 14
       anchors.rightMargin: 14
-      anchors.topMargin: 104
+      anchors.topMargin: 136
       anchors.bottomMargin: 14
 
       Column {
@@ -2866,12 +2265,10 @@ Item {
 
   // ═══════════════════════════════════════════════════════════════════════════
   //  VISTA: VPN (hoja del clic derecho en su fila)
-  //  - Héroe: escudo + estado + interruptor. Mismo patrón que el resto de hojas.
-  //  - Datos: lo que el cliente sabe del servidor (nombre, ciudad, protocolo,
-  //    carga). Se ocultan enteros sin túnel: una tabla vacía de "Servidor —"
-  //    cuando no hay servidor parece un fallo, no un dato.
-  //  - Acción: un botón grande (Conectar / Desconectar) y el aviso de por qué no
-  //    hay lista de países.
+  //  - Cabecera: escudo + estado + interruptor (SheetHero).
+  //  - Botón grande: dice en palabras qué va a pasar.
+  //  - Grupo «Servidor» (solo con túnel) y grupo «Perfiles», cada perfil con su
+  //    acción en la misma fila. Sin perfiles, la explicación de cómo importar.
   // ═══════════════════════════════════════════════════════════════════════════
   Item {
     anchors.fill: parent
@@ -2882,93 +2279,17 @@ Item {
       anchors.right: parent.right
       anchors.top: parent.top
       title: "VPN"
-      showClose: false
+      showClose: true
       onBack: () => panel.host.setView("toggles")
       onClose: panel.host.collapse()
     }
 
-    // ── Héroe: escudo + estado + interruptor ────────────────────────────────
-    Item {
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.top: parent.top
-      anchors.topMargin: 56
-      height: 44
-
-      Rectangle {
-        width: 32
-        height: 32
-        radius: 16
-        x: 18
-        anchors.verticalCenter: parent.verticalCenter
-        color: Vpn.connected ? Qt.alpha(panel.ok, Theme.selectBg) : Qt.alpha(Settings.foreground, 0.06)
-        border.color: Vpn.connected ? Qt.alpha(panel.ok, Theme.selectBorder) : Qt.alpha(Settings.foreground, 0.10)
-        border.width: 1
-        Behavior on color { ColorAnimation { duration: 150 } }
-        Behavior on border.color { ColorAnimation { duration: 150 } }
-
-        // El glifo cambia con el estado, como el de los tiles: escudo con check
-        // con túnel, escudo tachado sin él. Los CÓDIGOS están en Glyphs.
-        Text {
-          anchors.centerIn: parent
-          text: Vpn.connected ? Glyphs.shieldCheck : Glyphs.shieldSlash
-          font.family: Theme.fontPhosphor
-          font.pixelSize: 15
-          color: panel.vpnTint
-          textFormat: Text.PlainText
-          Behavior on color { ColorAnimation { duration: 180 } }
-        }
-      }
-
-      Text {
-        anchors.left: parent.left
-        anchors.leftMargin: 62
-        anchors.right: vpnSwitch.left
-        anchors.rightMargin: 12
-        anchors.verticalCenter: parent.verticalCenter
-        text: {
-          if (Vpn.viaProfile) return "Perfil " + Network.activeVpnProfile
-          if (!Vpn.cliAvailable) return "Sin cliente de VPN"
-          if (Vpn.busy) return Vpn.busyLabel
-          // "Túnel por <servidor>" solo cuando hay nombre. Sin él (otro cliente,
-          // o los primeros segundos) se dice "Conectado" a secas: "Túnel por
-          // Conectado" es una frase que no significa nada.
-          if (Vpn.connected) return Vpn.server !== "" ? "Túnel por " + Vpn.server : "Conectado"
-          return "Tráfico sin cifrar"
-        }
-        font.pixelSize: 12
-        color: Vpn.connected ? Settings.foreground : Settings.muted
-        elide: Text.ElideRight
-        textFormat: Text.PlainText
-      }
-
-      ToggleSwitch {
-          id: vpnSwitch
-          anchors.right: parent.right
-          anchors.rightMargin: 16
-          anchors.verticalCenter: parent.verticalCenter
-          checked: Vpn.connected
-          // Verde, no accent: el resto de esta hoja (fila, escudo, botón, tabla)
-          // ya usa el verde de `ok` para decir "el tráfico está protegido", y un
-          // interruptor de otro color ahí dentro lee como un estado aparte.
-          tint: panel.ok
-          // Se puede apagar SIEMPRE que haya túnel (venga de donde venga), pero
-          // solo se puede ENCENDER con el cliente de Proton: sin él, encender es
-          // subir un perfil de la lista, y eso lo hace cada fila por su cuenta.
-          enabled: Vpn.connected
-            ? !Vpn.busy
-            : (Vpn.cliAvailable && !Vpn.busy)
-          onToggled: Vpn.toggle()
-        }
-    }
-
-    // ── Cuerpo desplazable (el botón grande + la nota pueden no caber) ───────
     Flickable {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: parent.top
       anchors.bottom: parent.bottom
-      anchors.topMargin: 104
+      anchors.topMargin: 56
       anchors.leftMargin: 16
       anchors.rightMargin: 16
       anchors.bottomMargin: 14
@@ -2979,173 +2300,49 @@ Item {
       Column {
         id: vpnCol
         width: parent.width
-        spacing: 12
+        spacing: 14
 
-        // ── Datos del servidor (solo con túnel) ─────────────────────────────
-        Item {
-          width: parent.width
-          // El alto sale del contenido, no de una cifra: las filas dependen de
-          // cuántas cosas sepa el cliente (ubicación, protocolo, carga), que
-          // varían de un servidor a otro y de un día a otro.
-          height: visible ? vpnInfoCol.implicitHeight + 32 : 0
-          visible: Vpn.connected
-
-          Column {
-            id: vpnInfoCol
-            anchors.fill: parent
-            anchors.margins: 16
-            spacing: 2
-
-            // Cabecera: escudo + "Servidor" + la cuenta con la que se conecta.
-            Item {
-              width: parent.width
-              height: 30
-
-              Rectangle {
-                width: 30
-                height: 30
-                radius: 15
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                color: Qt.alpha(panel.ok, 0.14)
-
-                Text {
-                  anchors.centerIn: parent
-                  text: Glyphs.shieldCheck
-                  font.family: Theme.fontPhosphor
-                  font.pixelSize: 15
-                  color: panel.ok
-                  textFormat: Text.PlainText
-                }
-              }
-
-              Text {
-                id: vpnInfoTitle
-                anchors.left: parent.left
-                anchors.leftMargin: 42
-                anchors.verticalCenter: parent.verticalCenter
-                // El título dice lo que la tabla enumera: un servidor de
-                // Proton o un perfil importado. Con la cabecera fija en
-                // "Servidor" y las filas de un perfil, la hoja se
-                // contradecía a sí misma.
-                text: Vpn.viaProfile ? "Perfil" : "Servidor"
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-                color: Settings.foreground
-                textFormat: Text.PlainText
-              }
-
-              Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 42 + vpnInfoTitle.width + 10
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: Vpn.account
-                font.pixelSize: 11
-                color: Settings.muted
-                elide: Text.ElideLeft
-                textFormat: Text.PlainText
-              }
-            }
-
-            // Las filas se GENERAN (`vpnInfoRows`), no se pintan a mano: el
-            // cliente no siempre sabe lo mismo de cada servidor, y un Repeater
-            // sobre una lista hace que añadir un dato sea una línea y no un
-            // bloque copiado.
-            Repeater {
-              width: parent.width
-              model: panel.vpnInfoRows
-
-              delegate: Item {
-                id: vpnInfoRow
-                required property var modelData
-                required property int index
-                width: vpnInfoCol.width
-                height: 34
-
-                // Cada fila lleva su propia superficie (ya no hay card detrás):
-                // la tinta es lo que las separa. El separador solo entre filas.
-                Rectangle {
-                  anchors.fill: parent
-                  radius: 12
-                  color: vpnInfoArea.containsMouse ? panel.surfaceHover : panel.surface
-                  Behavior on color { ColorAnimation { duration: 120 } }
-                }
-
-                Rectangle {
-                  anchors.left: parent.left
-                  anchors.right: parent.right
-                  anchors.top: parent.top
-                  anchors.topMargin: -1
-                  height: 1
-                  color: panel.divider
-                  visible: vpnInfoRow.index > 0
-                }
-
-                Text {
-                  anchors.left: parent.left
-                  anchors.leftMargin: 12
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: vpnInfoRow.modelData.label
-                  font.pixelSize: 11
-                  color: Settings.muted
-                  textFormat: Text.PlainText
-                }
-
-                Text {
-                  anchors.right: parent.right
-                  anchors.rightMargin: 12
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: vpnInfoRow.modelData.value
-                  font.pixelSize: 12
-                  font.weight: Font.DemiBold
-                  color: Settings.foreground
-                  elide: Text.ElideRight
-                  textFormat: Text.PlainText
-                }
-
-                MouseArea {
-                  id: vpnInfoArea
-                  anchors.fill: parent
-                  hoverEnabled: true
-                }
-              }
-            }
+        SheetHero {
+          glyph: Vpn.connected ? Glyphs.shieldCheck : Glyphs.shieldSlash
+          glyphFont: Theme.fontPhosphor
+          on: Vpn.connected
+          tint: panel.ok
+          title: "VPN"
+          subtitle: {
+            if (Vpn.viaProfile) return "Perfil " + Network.activeVpnProfile
+            if (!Vpn.cliAvailable) return "Sin cliente de VPN"
+            if (Vpn.busy) return Vpn.busyLabel
+            if (Vpn.connected) return Vpn.server !== "" ? "Túnel por " + Vpn.server : "Conectado"
+            return "Tráfico sin cifrar"
           }
+          showSwitch: true
+          switchChecked: Vpn.connected
+          switchTint: panel.ok
+          // Apagar vale con cualquier túnel; encender con el cliente de Proton.
+          switchEnabled: Vpn.connected ? !Vpn.busy : (Vpn.cliAvailable && !Vpn.busy)
+          onToggled: Vpn.toggle()
         }
 
-        // ── Acción grande ────────────────────────────────────────────────────
-        // El interruptor del héroe ya hace esto, pero aquí el botón dice QUÉ
-        // va a pasar en palabras ("Conectar" / "Desconectar") y ocupa sitio
-        // para un dedo: el hero es de 32 px y el hero es información.
-        // Con túnel la píldora se queda neutra (es la acción que se quiere
-        // menos); sin él se tiñe del verde de `ok`, como el tile encendido.
+        // Acción en palabras, para quien no lee el interruptor. Con túnel se
+        // queda neutra (es la acción que se quiere menos).
         Item {
           id: vpnAction
           width: parent.width
-          height: 48
-          // Se puede apagar con túnel de CUALQUIER fuente; para ENCENDER hace
-          // falta el cliente de Proton, porque encender un perfil es cosa de su
-          // fila, no de un botón único.
+          height: 46
           readonly property bool canAct: Vpn.connected
             ? !Vpn.busy
             : (Vpn.cliAvailable && !Vpn.busy)
           enabled: vpnAction.canAct
           opacity: enabled ? 1 : 0.5
           Behavior on opacity { NumberAnimation { duration: 150 } }
-
           readonly property bool disconnecting: Vpn.connected
 
           Rectangle {
             anchors.fill: parent
-            radius: 24
+            radius: 23
             color: vpnAction.disconnecting
               ? Qt.alpha(Settings.foreground, vpnActionArea.containsMouse ? 0.13 : 0.08)
               : Qt.alpha(panel.ok, vpnActionArea.containsMouse ? 0.28 : Theme.selectBg)
-            border.color: vpnAction.disconnecting
-              ? "transparent"
-              : Qt.alpha(panel.ok, Theme.selectBorder)
-            border.width: 1
             Behavior on color { ColorAnimation { duration: 140 } }
           }
 
@@ -3169,52 +2366,73 @@ Item {
           }
         }
 
-        // ── Perfiles VPN guardados (los importados con `nmcli con import`) ──
-        // Es la parte que SÍ deja elegir servidor, y por eso va antes que el
-        // aviso de abajo.
-        Item {
-          width: parent.width
-          height: vpnProfilesCol.implicitHeight + 32
+        // ── Servidor (solo con túnel) ──────────────────────────────────────
+        SheetGroup {
+          visible: Vpn.connected
+          label: Vpn.viaProfile ? "Perfil" : "Servidor"
+          Repeater {
+            model: panel.vpnInfoRows
+            delegate: SheetRow {
+              required property var modelData
+              required property int index
+              label: modelData.label
+              value: modelData.value
+              divider: index < panel.vpnInfoRows.length - 1
+            }
+          }
+        }
+
+        // ── Perfiles guardados (los importados con `nmcli con import`) ─────
+        SheetGroup {
           visible: Network.vpnProfiles.count > 0
+          label: Lang.tr("vpn.profiles")
+          Repeater {
+            model: Network.vpnProfiles
+            delegate: SheetRow {
+              id: vpnProfileRow
+              required property string name
+              required property string type
+              required property bool up
+              required property int index
+              label: vpnProfileRow.name
+              value: vpnProfileRow.up ? "Desconectar" : "Conectar"
+              clickable: !Vpn.busy
+              divider: index < Network.vpnProfiles.count - 1
+              onActivated: Vpn.profileAction(vpnProfileRow.name, !vpnProfileRow.up)
+            }
+          }
+        }
 
-          Column {
-            id: vpnProfilesCol
-            anchors.fill: parent
-            anchors.margins: 16
-            spacing: 2
+        Text {
+          width: parent.width
+          visible: Network.vpnProfiles.count > 0
+          text: Lang.tr("vpn.killswitch")
+          font.pixelSize: 11
+          color: Settings.muted
+          wrapMode: Text.WordWrap
+          textFormat: Text.PlainText
+        }
 
-            // Cabecera: "Perfiles" + el aviso de que cambiar de perfil deja un
-            // instante sin túnel. El aviso va AQUÍ y no al final de la hoja
-            // porque es la advertencia de ESTE bloque, y quien va a leer la
-            // lista es quien tiene que ver el coste antes de elegir.
-            Item {
-              width: parent.width
-              height: 40
+        // ── Cómo tener perfiles, si no hay ninguno ─────────────────────────
+        // Necesario aunque la lista esté vacía: explica cómo se consigue la única
+        // forma de elegir servidor con un plan gratis.
+        SheetGroup {
+          visible: Network.vpnProfiles.count === 0
+          Item {
+            width: parent.width
+            height: hintCol.implicitHeight + 28
 
-              Rectangle {
-                width: 30
-                height: 30
-                radius: 15
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                color: panel.surfaceFaint
-
-                Text {
-                  anchors.centerIn: parent
-                  text: Glyphs.shield
-                  font.family: Theme.fontPhosphor
-                  font.pixelSize: 15
-                  color: Settings.foreground
-                  textFormat: Text.PlainText
-                }
-              }
+            Column {
+              id: hintCol
+              anchors.left: parent.left
+              anchors.right: parent.right
+              anchors.top: parent.top
+              anchors.margins: 16
+              spacing: 8
 
               Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 42
-                anchors.top: parent.top
-                anchors.topMargin: 2
-                text: Lang.tr("vpn.profiles")
+                width: parent.width
+                text: Lang.tr("vpn.noProfiles")
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
                 color: Settings.foreground
@@ -3222,152 +2440,28 @@ Item {
               }
 
               Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 42
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.topMargin: 18
-                // El killswitch es de pago ("Upgrade to enable"), así que al
-                // cambiar hay un instante sin cifrar. Decirlo aquí es lo
-                // honesto; omitirlo haría creer que el cambio es instantáneo.
-                text: Lang.tr("vpn.killswitch")
-                font.pixelSize: 10
-                color: Qt.alpha(Settings.muted, 0.9)
-                elide: Text.ElideRight
+                width: parent.width
+                text: Lang.tr("vpn.freePlan")
+                font.pixelSize: 11
+                color: Settings.muted
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+              }
+
+              Text {
+                width: parent.width
+                text: "nmcli con import type wireguard file NL-FREE.conf"
+                font.pixelSize: 11
+                font.family: "monospace"
+                color: Qt.alpha(Settings.foreground, 0.85)
+                wrapMode: Text.WrapAnywhere
                 textFormat: Text.PlainText
               }
             }
-
-            // Las filas: el nombre del perfil y su acción. El tipo se enseña
-            // solo cuando NO es wireguard, que es lo esperable y no aporta nada
-            // en una lista donde casi todo es wireguard.
-            Repeater {
-              width: parent.width
-              model: Network.vpnProfiles
-
-              delegate: Item {
-                id: vpnProfileRow
-                required property string name
-                required property string type
-                required property bool up
-                required property int index
-                width: vpnProfilesCol.width
-                height: 40
-                opacity: Vpn.busy && Vpn.busyProfile ? 0.5 : 1
-                Behavior on opacity { NumberAnimation { duration: 150 } }
-
-                Rectangle {
-                  anchors.fill: parent
-                  radius: 12
-                  color: vpnProfileRow.up
-                    ? Qt.alpha(panel.ok, 0.14)
-                    : (vpnProfileArea.containsMouse ? panel.surfaceHover : panel.surface)
-                  Behavior on color { ColorAnimation { duration: 130 } }
-                }
-
-                Rectangle {
-                  anchors.left: parent.left
-                  anchors.right: parent.right
-                  anchors.top: parent.top
-                  anchors.topMargin: -1
-                  height: 1
-                  color: panel.divider
-                  visible: vpnProfileRow.index > 0
-                }
-
-                Text {
-                  anchors.left: parent.left
-                  anchors.leftMargin: 12
-                  anchors.right: vpnProfileBtn.left
-                  anchors.rightMargin: 8
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: vpnProfileRow.name
-                  font.pixelSize: 12
-                  font.weight: vpnProfileRow.up ? Font.DemiBold : Font.Normal
-                  color: vpnProfileRow.up ? panel.ok : Settings.foreground
-                  elide: Text.ElideRight
-                  textFormat: Text.PlainText
-                }
-
-                TextButton {
-                  id: vpnProfileBtn
-                  anchors.right: parent.right
-                  anchors.rightMargin: 12
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: vpnProfileRow.up ? "Desconectar" : "Conectar"
-                  color: vpnProfileRow.up ? panel.ok : Qt.alpha(Settings.muted, 0.9)
-                  onClicked: Vpn.profileAction(vpnProfileRow.name, !vpnProfileRow.up)
-                }
-
-                MouseArea {
-                  id: vpnProfileArea
-                  anchors.fill: parent
-                  anchors.rightMargin: 96
-                  hoverEnabled: true
-                }
-              }
-            }
           }
         }
 
-        // ── Cómo tener perfiles, si no hay ninguno ─────────────────────────────
-        // Bloque NECESARIO aunque la lista esté vacía: es la única parte de la
-        // hoja que explica cómo se consigue la única forma de elegir servidor
-        // con un plan gratis. Sin él la función existe pero es indemostrable, y
-        // una lista vacía sin explicación parece un fallo del panel.
-        // (Se ve cuando `count === 0`; con perfiles, la lista de arriba lo
-        // sustituye entero.)
-        Item {
-          width: parent.width
-          // Sin el `id` del contenedor: `vpnHintCol` vive en el ámbito de ESTE
-          // Item, no en el del panel, así que se referencia sin `panel.` (con el
-          // prefijo es `undefined` y el alto sale NaN).
-          height: vpnHintCol.implicitHeight + 32
-          visible: Network.vpnProfiles.count === 0
-
-          Column {
-            id: vpnHintCol
-            anchors.fill: parent
-            anchors.margins: 16
-            spacing: 8
-
-            Text {
-              width: parent.width
-              text: Lang.tr("vpn.noProfiles")
-              font.pixelSize: 13
-              font.weight: Font.DemiBold
-              color: Settings.foreground
-              textFormat: Text.PlainText
-            }
-
-            Text {
-              width: parent.width
-              text: Lang.tr("vpn.freePlan")
-              font.pixelSize: 11
-              color: Settings.muted
-              wrapMode: Text.WordWrap
-              textFormat: Text.PlainText
-            }
-
-            Text {
-              width: parent.width
-              text: "nmcli con import type wireguard file NL-FREE.conf"
-              font.pixelSize: 11
-              font.family: "monospace"
-              color: Qt.alpha(Settings.foreground, 0.85)
-              wrapMode: Text.WrapAnywhere
-              textFormat: Text.PlainText
-            }
-          }
-        }
-
-        // ── El aviso que sustituye a la lista de países ──────────────────────
-        // NO hay lista de países en esta hoja, y es deliberado: el plan gratis
-        // de Proton VPN no deja elegir ubicación ("Location selection is not
-        // available on the free plan"), así que una lista de banderas sería una
-        // promesa que el servidor no puede cumplir. Lo que dice es la verdad de
-        // por qué: qué pasa al conectar y, si falta el cliente o la sesión, el
-        // comando exacto que lo arregla.
+        // Por qué no hay lista de países: el plan gratis no la deja elegir.
         Text {
           width: parent.width
           text: panel.vpnNote
@@ -3377,10 +2471,7 @@ Item {
           textFormat: Text.PlainText
         }
 
-        // ── Error de la última acción ───────────────────────────────────────
-        // El cliente escribe el motivo por stderr y devuelve 0 en varios casos,
-        // así que el texto es la única fuente (ver `Vpn.finishAction`). Se
-        // pinta en `Theme.danger`: es un aviso, no un dato.
+        // Error de la última acción: es un aviso, no un dato.
         Text {
           width: parent.width
           visible: Vpn.lastError !== ""

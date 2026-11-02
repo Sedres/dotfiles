@@ -160,6 +160,7 @@ binds {
     Mod+Ctrl+F  { expand-column-to-available-width; }
 
     // ── Ventanas flotantes ────────────────────────────────────────────────────
+    Mod+Alt+V hotkey-overlay-title="Ventana: alternar flotante/tiled" { toggle-window-floating; }
     Mod+Shift+V { switch-focus-between-floating-and-tiling; }
 
     // ── Capturas de pantalla ─────────────────────────────────────────────────
@@ -187,6 +188,8 @@ binds {
 
     // ── Selector de fondos de pantalla (miniaturas en el pill) ───────────────
     Mod+Shift+W hotkey-overlay-title="Wallpapers: selector de fondos" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "wallpaper" "toggle"; }
+    Mod+Alt+K hotkey-overlay-title="Atajos: hoja de teclado" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "keybinds" "toggle"; }
+    Ctrl+Shift+Escape hotkey-overlay-title="Sistema: monitor de recursos" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "system" "toggle"; }
 
     // ── Lanzador de aplicaciones (el pill se divide y baja al centro) ────────
     Mod+Space hotkey-overlay-title="Launcher: aplicaciones" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "launcher" "toggle"; }

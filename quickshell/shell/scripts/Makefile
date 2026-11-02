@@ -1,12 +1,14 @@
-# Compilación del filtro nocturno (el único binario C del repo).
+# Compilación de los binarios C del repo.
 #
-#   make          → compila ./bluenight
-#   make clean    → borra el binario y los ficheros generados
+#   make          → compila ./bluenight y ./niri-window-rec
+#   make clean    → borra los binarios y los ficheros generados
 #   make regen    → regenera los ficheros del protocolo y vuelve a compilar
-#   make install  → copia bluenight al directorio de la config de Quickshell
+#   make install  → copia los binarios al directorio de la config de Quickshell
 #
-# Dependencias (Arch): base-devel  →  gcc + make
-#                     wayland     →  wayland-scanner, wayland-client (headers)
+# Dependencias (Arch): base-devel            →  gcc + make
+#                     wayland               →  wayland-scanner, wayland-client (headers)
+#                     libpipewire libdrm   →  grabador de ventana
+#                     glib2                 →  gio-2.0 (D-Bus), para el grabador
 #
 # La cabecera de los ficheros generados dice qué versión de wayland-scanner los
 # produjo. Se fija aquí para que una regeneración con otra versión se note en el
@@ -31,6 +33,11 @@ SCANNER_VERSION := 1.26.0
 BIN       := bluenight
 SRC       := bluenight.c
 
+# Grabador de UNA ventana por el screencast de niri. No usa wayland: habla
+# D-Bus con niri (gio) y consume su nodo de PipeWire (libpipewire + libdrm).
+BIN_WIN   := niri-window-rec
+SRC_WIN   := niri-window-rec.c
+
 # WL_PRIVATE (dentro del .c generado) obliga a que el protocolo se compile en el
 # MISMO binario que bluenight.c: por eso van los dos en una sola orden y no en
 # objetos separados. -lm es por temperature_factors() en bluenight.c.
@@ -38,15 +45,23 @@ CFLAGS    ?= -O2 -Wall -Wextra
 CFLAGS    += $(shell pkg-config --cflags wayland-client)
 LDLIBS    += $(shell pkg-config --libs wayland-client) -lm
 
-# La config de Quickshell: aquí es donde vive bluenight en el repo.
+# El grabador de ventana usa estas otras. -lpthread es por el hilo que vacía la
+# cola de fotogramas en ffmpeg.
+WIN_CFLAGS += $(shell pkg-config --cflags libpipewire-0.3 libdrm gio-2.0)
+WIN_LDLIBS += $(shell pkg-config --libs libpipewire-0.3 libdrm gio-2.0) -lpthread
+
+# La config de Quickshell: aquí es donde viven los binarios en el repo.
 PREFIX    ?= ..
 
 .PHONY: all clean regen install check-scanner
 
-all: $(BIN)
+all: $(BIN) $(BIN_WIN)
 
 $(BIN): $(SRC) $(GEN_C) $(GEN_H)
 	$(CC) $(CFLAGS) -o $@ $(SRC) $(GEN_C) $(LDLIBS)
+
+$(BIN_WIN): $(SRC_WIN)
+	$(CC) $(CFLAGS) $(WIN_CFLAGS) -o $@ $(SRC_WIN) $(WIN_LDLIBS)
 
 # `private-code` y no `code`: bluenight.c define WL_PRIVATE y el .c tiene que
 # llevar la definición de la interfaz, no solo las tablas de marshalling.
@@ -71,8 +86,9 @@ check-scanner:
 	fi; \
 	echo "wayland-scanner $$v: coincide con los ficheros versionados."
 
-install: $(BIN)
+install: $(BIN) $(BIN_WIN)
 	install -m 755 $(BIN) $(PREFIX)/$(BIN)
+	install -m 755 $(BIN_WIN) $(PREFIX)/$(BIN_WIN)
 
 clean:
-	rm -f $(BIN)
+	rm -f $(BIN) $(BIN_WIN)

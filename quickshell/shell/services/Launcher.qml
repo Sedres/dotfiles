@@ -23,6 +23,7 @@ Singleton {
   id: root
 
   property bool menuActive: false
+  readonly property bool isOpen: menuActive
 
   // Aplicaciones instaladas: array de {name, icon, exec, terminal, id}.
   property var apps: []

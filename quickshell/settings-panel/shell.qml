@@ -61,6 +61,9 @@ ShellRoot {
   // recargue; el estado vacío de abajo es la red de seguridad para cuando ni
   // así haya sección.
   property string currentSection: ""
+  readonly property bool compactConnectivity:
+    ["shell-wifi", "shell-bluetooth", "shell-wired", "shell-vpn"]
+      .indexOf(root.currentSection) >= 0
 
   Component.onCompleted: {
     if (root.currentSection === "") {
@@ -825,7 +828,7 @@ ShellRoot {
                   anchors.fill: parent
                   anchors.leftMargin: Theme.pageMargin
                   anchors.rightMargin: Theme.pageMargin
-                  anchors.topMargin: Theme.headGap
+                  anchors.topMargin: root.compactConnectivity ? 12 : Theme.headGap
                   // El aviso de error se pinta ENCIMA, en el borde de abajo. Con
                   // un margen fijo se comía la última fila justo cuando hay un
                   // error, que es el momento en que menos te importa no leer la
@@ -854,7 +857,7 @@ ShellRoot {
                     // Solo hay algo que centrar si el techo de 1080 ha mordido en
                     // una ventana ancha; en la habitual da igual.
                     x: Math.max(0, (scroll.contentWidth - width) / 2)
-                    spacing: Theme.cardGap
+                    spacing: root.compactConnectivity ? 8 : Theme.cardGap
 
                     // ══ 1) Las tarjetas de los ajustes acoplados ════════════
                     // Su propia `Column` y no Repeater sueltos en la de fuera: el
@@ -868,7 +871,7 @@ ShellRoot {
                     // nada ahí (el mundo "binds" no entrega filas).
                     Column {
                       width: parent.width
-                      spacing: Theme.cardGap
+                      spacing: root.compactConnectivity ? 8 : Theme.cardGap
                       visible: !root.bindsSection
 
                       Repeater {
@@ -886,6 +889,7 @@ ShellRoot {
                       }
                     }
 
+
                     // ══ 2) Todo lo demás, fila suelta ═══════════════════════
                     // Los sueltos van DEBAJO de los grupos, y no intercalados: un
                     // interruptor entre dos tarjetas de grupo parte la lectura
@@ -899,6 +903,7 @@ ShellRoot {
                       spacing: Theme.rowGap
                       visible: !root.bindsSection
 
+
                       Repeater {
                         model: ConfigPanel.looseOf(root.currentSection)
 
@@ -907,6 +912,7 @@ ShellRoot {
                           width: parent.width
                         }
                       }
+
                     }
 
                     // ══ 3) El editor de atajos ═════════════════════════════
@@ -1079,14 +1085,20 @@ ShellRoot {
     // máquina no tiene adaptador» antes de haber preguntado nada, que es como se
     // gasta la credibilidad de una fila en dos líneas.
     //
-    // Se pregunta solo lo del apartado que se entra: entrar en Wi‑Fi no necesita
-    // la lista de auriculares, y preguntarlo todo cada vez es hacer trabajo que
-    // nadie ha pedido.
+    // Cada sección carga solo lo que muestra. Wi‑Fi y cableada piden además
+    // los perfiles guardados para que su editor IP viva junto a cada conexión.
     Connections {
       target: root
       function onCurrentSectionChanged(): void {
-        if (root.currentSection === "shell-wifi") Devices.pedir("wifi")
-        else if (root.currentSection === "shell-bluetooth") Devices.pedir("bt")
+        if (root.currentSection === "shell-wifi") {
+          Devices.pedir("wifi")
+          Devices.pedirConexiones()
+        } else if (root.currentSection === "shell-bluetooth") {
+          Devices.pedir("bt")
+        } else if (root.currentSection === "shell-wired"
+                   || root.currentSection === "shell-vpn") {
+          Devices.pedirConexiones()
+        }
       }
     }
 
@@ -1153,7 +1165,16 @@ ShellRoot {
     // tocar la ventana: sirve para lanzar la paleta desde un atajo o un script, y
     // es el verbo que permite comprobar el botón sin ratón.
     function action(id: string): string {
-      if (!(id in ConfigPanel.actions)) return "no existe la acción " + id
+      // Las de la tabla, y también las VIVAS («wifi:…», «bt:…», «cable:…»,
+      // «vpn:…», «net:…», «forget:…», «nf:…»): el id de una fila lleva el nombre, así
+      // que no cabe en la tabla fija. Sin esta segunda rama, el verbo que
+      // existe para comprobar los botones sin ratón se negaba justo con los
+      // botones que más lo necesitan —una red, una conexión—, que solo se
+      // pueden pulsar con el ratón en una lista que cambia sola.
+      var vivo = id.indexOf(":") > 0
+        && ["wifi", "bt", "cable", "vpn", "net", "forget", "nf"]
+             .indexOf(id.slice(0, id.indexOf(":"))) >= 0
+      if (!(id in ConfigPanel.actions) && !vivo) return "no existe la acción " + id
       ConfigPanel.runAction(id)
       return ConfigPanel.actionAviso
     }

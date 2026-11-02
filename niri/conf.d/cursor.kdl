@@ -8,7 +8,7 @@ cursor {
     // hay que escalar nada. niri además exporta XCURSOR_THEME/XCURSOR_SIZE a
     // los procesos hijos, para que las apps muestren el mismo cursor que el
     // compositor.
-    xcursor-theme "Vision-Black"
+    xcursor-theme "Vision-White"
     xcursor-size 32
 }
 

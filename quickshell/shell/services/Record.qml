@@ -5,6 +5,7 @@ import Quickshell.Io
 import QtQuick
 
 import qs.services
+import qs.components.widgets
 import "../util/Base64.js" as B64
 import "../util/Dates.js" as Dates
 import "../util/Shell.js" as Shell
@@ -136,7 +137,7 @@ Singleton {
 
   // ── Superficies ─────────────────────────────────────────────────────────────
   // Los dos paneles del grabador son el MISMO estado del pill central ("record"
-  // en Island.qml) y miden lo mismo (Settings.islandRecordWidth/Height). Lo que
+  // en Island.qml) y miden lo mismo (Settings.surfaceSizes.record.width/Height). Lo que
   // cambia entre uno y otro es solo el contenido: `menuOpen` es la CONFIGURACIÓN
   // (qué se graba, a cuántos fotogramas) y `expanded` es el CONTROL (la cuenta,
   // el fichero y pausar/parar). El mismo atajo (Mod+Shift+R) abre uno u otro
@@ -144,6 +145,7 @@ Singleton {
   // al pasar de uno a otro: se recorta el contenido y entra el otro.
   property bool menuOpen: false   // panel de configuración
   property bool expanded: false   // panel de control
+  readonly property bool isOpen: menuOpen || expanded
 
   // ── La cara del pill ────────────────────────────────────────────────────────
   // El pill central muestra UNA de tres: la hora, la GRABACIÓN (el punto rojo y
@@ -255,10 +257,11 @@ Singleton {
   property bool probed: false
   property bool available: false
 
-  Process {
+  // Proceso encapsulado (StdioProcess).
+  StdioProcess {
     id: probeProc
     command: ["sh", "-c", "command -v wf-recorder"]
-    onExited: (code, status) => {
+    onFinished: (out, code) => {
       root.available = code === 0
       root.probed = true
     }
@@ -267,7 +270,8 @@ Singleton {
   function probe(): void {
     if (probeProc.running)
       return
-    probeProc.running = true
+    probeProc.command = ["sh", "-c", "command -v wf-recorder"]
+    probeProc.start()
   }
 
   // Lo que el panel muestra cuando falta el codificador: el comando exacto,
@@ -337,6 +341,20 @@ Singleton {
   // la geometría de la captura rompería la grabación sin que se notice.
   property string _geom: ""
 
+  // Id de la ventana de niri que se va a grabar, o -1. En modo ventana la captura
+  // NO la hace wf-recorder: la hace niri por screencast, con el binario del repo
+  // (scripts/niri-window-rec), porque es lo único que SIGUE a la ventana —se
+  // mueve, cambia de escritorio, se redimensiona— en vez de grabar un rectángulo
+  // congelado. Todo el porqué, medido, está en el README ("Grabar una ventana").
+  property int _winId: -1
+
+  // ¿Esta grabación va por el camino nativo? Lo decide el id y no el ajuste: sin
+  // id no hay ventana a la que agarrarse (Screenshot puede llegar aquí con -1 si
+  // no había ninguna bajo el cursor) y se cae al rectángulo de wf-recorder, que
+  // es el camino de siempre. Se resuelve por grabación y no una vez, porque
+  // `_winId` se rearma en cada `start`/`startRegion`.
+  readonly property bool _native: root._winId > 0
+
   function start(): void {
     if (root.recording) {
       root.togglePause()
@@ -351,6 +369,7 @@ Singleton {
       return
     }
     root._geom = ""
+    root._winId = -1
     root._begin()
   }
 
@@ -382,6 +401,7 @@ Singleton {
       root.openMenu()
       return
     }
+    root._winId = -1
     root._geom = root._geomStr(gx, gy, w, h)
     root._begin()
     // Ya grabando: el aviso va por el servidor de notificaciones y no por el
@@ -392,21 +412,34 @@ Singleton {
       root.noteClipped()
   }
 
-  function startWindow(gx: int, gy: int, w: int, h: int, clipped: bool): void {
-    root.startRegion(gx, gy, w, h, clipped)
+  // Ventana elegida en el selector. A diferencia de `startRegion`, aquí NO se pasa
+  // por las comprobaciones de tamaño ni de recorte: con el camino nativo no hay
+  // `-g` que acotar —niri graba la ventana entera aunque sea diminuta o se salga
+  // de la pantalla—, así que «demasiado pequeña» y «se sale de la pantalla» no
+  // describen nada. Lo que sí se guarda es el rectángulo acotado, por si el id no
+  // vale (Screenshot puede llegar con -1): entonces `_cmd` lanza wf-recorder con
+  // ese `-g` y el aviso de recorte vuelve a tener sentido.
+  function startWindow(gx: int, gy: int, w: int, h: int, clipped: bool, winId: int): void {
+    if (!root._canLaunch())
+      return
+    root._winId = winId
+    root._geom = root._geomStr(gx, gy, w, h)
+    root._begin()
+    if (clipped && !root._native)
+      root.noteClipped()
   }
 
   // La ventana vigilada ya no está donde se eligió. Lo llama Screenshot, que es
   // quien tiene el rectángulo de niri (esto solo guarda el "ya se ha avisado" y
-  // avisa): el `-g` está congelado desde el principio y la ruta de captura de esta
-  // shell —wf-recorder grabando un rectángulo de pantalla— no puede seguir a una
-  // ventana. niri sí tiene vídeo continuo de una ventana por screencast, y hasta
-  // se llegó a medir con un cliente nativo; lo que no se toma es ese camino
-  // porque el área es lo pedido (está todo en el README). Así que lo único que se
-  // puede hacer es decirlo. Se dice UNA vez por grabación: un aviso que se repite
-  // cada 120 ms mientras la ventana siga moviéndose sería ruido, y el movimiento
-  // no se puede arreglar desde aquí.
+  // avisa). En modo ventana esto YA NO SE LLAMA: la captura la hace niri y sigue
+  // a la ventana (Screenshot no arranca la vigilancia si `_native`), así que
+  // avisar de que se movió sería mentira. Queda para el camino de wf-recorder, el
+  // del rectángulo congelado, donde el `-g` no puede seguir nada. Se dice UNA vez
+  // por grabación: un aviso que se repite cada 120 ms mientras la ventana siga
+  // moviéndose sería ruido, y el movimiento no se puede arreglar desde aquí.
   function noteWindowMoved(): void {
+    if (root._native)
+      return
     if (root.windowMoved)
       return
     root.windowMoved = true
@@ -622,6 +655,8 @@ Singleton {
   // La orden que se lanza de verdad. `-f` es el TROZO que toca, no `currentFile`:
   // tras una pausa son ficheros distintos, y el 0 es justamente `currentFile`.
   function _cmd(): var {
+    if (root._native)
+      return root._niriCmd()
     var cmd = ["wf-recorder", "-f", root._segFile, "-c", "h264_vaapi"]
     // Sin fotogramas B: el h264 por VAAPI del Intel no los produce (ver cabecera).
     cmd.push("-b", "0")
@@ -634,6 +669,23 @@ Singleton {
     // a propósito, no el obvio — ver Settings.defaultRecordAudioBackend.
     if (root.audio) cmd.push("-a" + root._audioDev, "--audio-backend=" + root.audioBackend)
     if (root._geom !== "") cmd.push("-g", root._geom)
+    return cmd
+  }
+
+  // La orden del camino nativo. El binario hace las tres cosas: pide a niri el
+  // screencast de ESA ventana, consume el nodo de PipeWire y codifica con
+  // ffmpeg. Se le dan las mismas piezas que a wf-recorder —el fichero del trozo y
+  // los fotogramas— y el audio del sistema lo mete él en su propio ffmpeg (por eso
+  // va `--audio` en vez del `-a` y del backend), así que el micrófono sigue por su
+  // cuenta (ver `_startMic`) y el pegado final no cambia ni una línea. No lleva
+  // `-g`: el rectángulo no se usa, niri graba la ventana y la sigue.
+  function _niriCmd(): var {
+    var cmd = [Quickshell.shellPath("scripts/niri-window-rec"),
+      "--window", String(root._winId),
+      "--output", root._segFile,
+      "--fps", String(root.fps)]
+    if (root.audio) cmd.push("--audio", root._audioDev)
+    else cmd.push("--no-audio")
     return cmd
   }
 
@@ -1294,27 +1346,40 @@ Singleton {
   // es una caída de verdad y se puede nombrar, en vez de llamarlo «error» a secas:
   // grabando una región se ha visto a wf-recorder estrellarse al rematar, y sin
   // esto el usuario recibía el mismo texto que si hubiera puesto mal una bandera.
+  //
+  // El nombre del programa va en el texto porque hay DOS posibles: wf-recorder en
+  // pantalla/región y scripts/niri-window-rec grabando una ventana. Nombrar al
+  // que no ha corrido sería desconcertante justo cuando algo va mal.
+  readonly property string _recorderName: root._native ? "niri-window-rec" : "wf-recorder"
+
   function _exitPhrase(code: int): string {
     if (code === 11)
-      return Lang.tr("rec.exit.crashed")
+      return Lang.trf("rec.exit.crashed", { p: root._recorderName })
     if (code === 9)
-      return Lang.tr("rec.exit.killed")
+      return Lang.trf("rec.exit.killed", { p: root._recorderName })
     if (code === 2)
-      return Lang.tr("rec.exit.stopped")
+      return Lang.trf("rec.exit.stopped", { p: root._recorderName })
     if (code > 0 && code < 32)
-      return Lang.trf("rec.exit.signal", { c: code })
-    return Lang.trf("rec.exit.code", { c: code })
+      return Lang.trf("rec.exit.signal", { c: code, p: root._recorderName })
+    return Lang.trf("rec.exit.code", { c: code, p: root._recorderName })
   }
 
   // El fallo con su explicación y, si la hubo, la última línea de su stderr. El
   // texto genérico de `_shortError` se descarta cuando no hubo stderr: con el
   // código de salida ya se dice algo concreto y repetirlo solo añade ruido.
+  //
+  // En el camino nativo el binario ya escribe su motivo en castellano y con
+  // sentido ("esa ventana ya no está abierta"), así que cuando lo hay se enseña él
+  // solo: el "niri-window-rec terminó con el código 1" delante no aportaría nada.
+  // El prefijo "grabador: " se quita porque el panel ya dice que es la grabación.
   function _failMsg(code: int, err: string): string {
     if (code === 0)
       return ""
     var det = root._shortError(err)
     if (det === "wf-recorder terminó con error")
       det = ""
+    if (root._native && det !== "")
+      return det.replace(/^grabador:\s*/, "")
     var base = root._exitPhrase(code)
     return det === "" ? base : base + ". Dice: " + det
   }
@@ -1478,6 +1543,7 @@ Singleton {
       + (root._extraSegs.length > 0 ? " trozos=" + root._extraSegs.length : "")
       + " t=" + root.displayText
       + (root._geom !== "" ? " g=" + root._geom : "")
+      + (root._native ? " nativa=" + root._winId : "")
       + (root.windowMoved ? " mv=1" : "")
       + (root.windowClipped ? " wc=1" : "")
       + (root.error !== "" ? " err=" + root.error : "")

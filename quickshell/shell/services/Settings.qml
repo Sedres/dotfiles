@@ -64,13 +64,6 @@ Singleton {
   readonly property int defaultIslandCollapsedHeight: 36
   readonly property int defaultIslandBottomMargin: 2
   readonly property int defaultIslandRadius: 18
-  // Forma de la píldora:
-  //   "pill"  cápsula suelta con las CUATRO esquinas redondeadas, separada del
-  //           borde por `islandTopMargin` (el aspecto de siempre).
-  //   "notch" pegada al borde SUPERIOR de la pantalla, con las esquinas de
-  //           ARRIBA rectas y las de ABAJO redondeadas. En este modo el margen
-  //           superior no se aplica (la píldora toca el borde).
-  readonly property string defaultIslandShape: "pill"
   // Burbujas laterales del island (la de estado a la derecha, la de medios a
   // la izquierda), cada una con su modo:
   //   "auto"   la de estado se enseña si hay red o batería; la de medios, solo
@@ -131,10 +124,12 @@ Singleton {
   readonly property int defaultIslandWallpaperHeight: 350
 
   // Temporizador / cronómetro (Mod+Shift+T): TODO su panel —config y control—
-  // vive en el pill central, y la cuenta en curso es una cara más del pill. Las
-  // medidas son las mismas que las del grabador (320×172) porque los dos son el
-  // mismo caso: algo que se configura y se controla en el mismo sitio, con el
-  // mismo alto para que pasar de uno a otro no mueva el pill.
+  // vive en el pill central, y la cuenta en curso es una cara más del pill. Es el
+  // mismo caso que el grabador —algo que se configura y se controla en el mismo
+  // sitio, con la misma medida en sus dos paneles para que pasar de uno a otro no
+  // mueva el pill—, pero con su propia clave y su propia medida: el grabador
+  // creció a 380×230 cuando hubo que ponerles nombre a los dos sonidos, y estos
+  // paneles no tienen por qué crecer con él.
   readonly property int defaultIslandTimerWidth: 320
   readonly property int defaultIslandTimerHeight: 172
   // Última configuración usada: es lo que arranca el camino rápido Mod+Ctrl+T
@@ -187,8 +182,14 @@ Singleton {
   // configuración y el de control— nacen del pill central (services/Record), con
   // estas mismas medidas, y la cuenta es una cara del propio pill. Aquí está solo
   // el tamaño, igual que para el temporizador: el resto lo decide el servicio.
-  readonly property int defaultIslandRecordWidth: 320
-  readonly property int defaultIslandRecordHeight: 172
+  //
+  // 380×230 y no los 320×172 de antes: el grabador es el único panel de la shell
+  // que tiene que nombrar sus ajustes (los tres modos con su nombre dentro, los
+  // dos sonidos en su pastilla) y a 320 de ancho esos nombres no caben sin
+  // apretar lo que de verdad se pulsa. El alto es el que hace que el cuerpo se
+  // reparta entre el círculo y las fichas sin dejar un agujero al final.
+  readonly property int defaultIslandRecordWidth: 380
+  readonly property int defaultIslandRecordHeight: 230
   // QUÉ se graba: "screen" (pantalla completa, la de serie) · "region" (el
   // overlay de arrastre) · "window" (el picker de ventanas). Se recuerda entre
   // sesiones como `timerLastMode`: lo que se grabó la última vez es lo que
@@ -252,6 +253,10 @@ Singleton {
   // Fondos de pantalla: ruta absoluta del fondo aplicado ("" = ninguno).
   readonly property string defaultWallpaper: ""
   readonly property string defaultWallpaperDir: ""
+  // Modo juego: desactiva animaciones y notificaciones para máximo rendimiento.
+  readonly property bool defaultGamingMode: false
+  // Auto-cambio de fondo: cada N minutos se elige uno al azar de la carpeta.
+
 
   // Lanzador de aplicaciones (Mod+Space): panel abajo centrado con buscador +
   // rejilla de apps. Terminal p.ej. "foot -e" para abrir apps con Terminal=true.
@@ -307,8 +312,17 @@ Singleton {
   // propósito", y en un equipo sin foot el segundo caso se perdería.
   property bool terminalPinned: false
 
-  // Brillo: mínimo para que la pantalla no se apague (0 = off).
-  readonly property int defaultMinBrightness: 10
+  // Brillo: mínimo para que la pantalla no se apague (0 = off). Por defecto 0:
+  // el usuario puede poner el brillo a 0 si quiere apagar la pantalla.
+  readonly property int defaultMinBrightness: 0
+  // Hoja de Sonido del panel expandido: su alto y con qué tarjetas se abre.
+  // Son AJUSTES y no estado de sesión: se guardan en settings.json y se
+  // editan desde el panel de control (sección «Hoja de Sonido»), y la hoja
+  // reabre como el usuario la dejó.
+  readonly property int defaultSoundHeight: 560
+  readonly property bool defaultSoundAppsExpanded: true
+  readonly property bool defaultSoundOutputExpanded: false
+  readonly property bool defaultSoundInputExpanded: false
 
   // Bluetooth: estado de encendido del adaptador PERSISTIDO. La shell lo
   // guarda en cada toggle y lo reaplica al arrancar (ver services/BtState);
@@ -342,7 +356,6 @@ Singleton {
   property int islandCollapsedHeight: settings.defaultIslandCollapsedHeight
   property int islandBottomMargin: settings.defaultIslandBottomMargin
   property int islandRadius: settings.defaultIslandRadius
-  property string islandShape: settings.defaultIslandShape
   property string islandStatusBubbles: settings.defaultIslandStatusBubbles
   property string islandMediaBubbles: settings.defaultIslandMediaBubbles
   property string islandWorkspaces: settings.defaultIslandWorkspaces
@@ -356,6 +369,11 @@ Singleton {
   property string osdIconFont: settings.defaultOsdIconFont
   property string osdIconSet: settings.defaultOsdIconSet
   property int minBrightness: settings.defaultMinBrightness
+  // Sonido: la hoja de la píldora (alto y tarjetas desplegadas al entrar)
+  property int soundHeight: settings.defaultSoundHeight
+  property bool soundAppsExpanded: settings.defaultSoundAppsExpanded
+  property bool soundOutputExpanded: settings.defaultSoundOutputExpanded
+  property bool soundInputExpanded: settings.defaultSoundInputExpanded
 
   // Notificaciones
   property int notifyDuration: settings.defaultNotifyDuration
@@ -404,10 +422,29 @@ Singleton {
   // Fondos de pantalla (selector Mod+Shift+W)
   property string wallpaper: settings.defaultWallpaper
   property string wallpaperDir: settings.defaultWallpaperDir
+  property bool gamingMode: settings.defaultGamingMode
+  onGamingModeChanged: Quickshell.execDetached(["sh", "-c", "~/.config/quickshell/shell/scripts/toggle_gaming_mode.sh " + (gamingMode ? "on" : "off")])
+
 
   // Lanzador de aplicaciones (Mod+Space)
   property int islandLauncherWidth: settings.defaultIslandLauncherWidth
   property int islandLauncherHeight: settings.defaultIslandLauncherHeight
+
+  // Mapa unificado de tamaños de superficie (para cambios futuros): se deriva
+  // de las propiedades individuales, así que no hay que mantener dos fuentes.
+  readonly property var surfaceSizes: ({
+    collapsed: { width: islandCollapsedWidth, height: islandCollapsedHeight },
+    expanded: { width: islandExpandedWidth, height: islandExpandedHeight },
+    power: { width: islandPowerWidth, height: islandPowerHeight },
+    wallpaper: { width: islandWallpaperWidth, height: islandWallpaperHeight },
+    launcher: { width: islandLauncherWidth, height: islandLauncherHeight },
+    clipboard: { width: islandClipboardWidth, height: islandClipboardHeight },
+    emoji: { width: islandEmojiWidth, height: islandEmojiHeight },
+    calc: { width: islandCalcWidth, height: islandCalcHeight },
+    timer: { width: islandTimerWidth, height: islandTimerHeight },
+    record: { width: islandRecordWidth, height: islandRecordHeight },
+    notification: { width: islandNotificationWidth, height: islandNotificationHeight }
+  })
   // Historial del portapapeles
   property int islandClipboardWidth: settings.defaultIslandClipboardWidth
   property int islandClipboardHeight: settings.defaultIslandClipboardHeight
@@ -459,7 +496,6 @@ Singleton {
       islandCollapsedHeight: settings.islandCollapsedHeight,
       islandBottomMargin: settings.islandBottomMargin,
       islandRadius: settings.islandRadius,
-      islandShape: settings.islandShape,
       islandStatusBubbles: settings.islandStatusBubbles,
       islandMediaBubbles: settings.islandMediaBubbles,
       islandWorkspaces: settings.islandWorkspaces,
@@ -472,6 +508,10 @@ Singleton {
       osdIconFont: settings.osdIconFont,
       osdIconSet: settings.osdIconSet,
       minBrightness: settings.minBrightness,
+      soundHeight: settings.soundHeight,
+      soundAppsExpanded: settings.soundAppsExpanded,
+      soundOutputExpanded: settings.soundOutputExpanded,
+      soundInputExpanded: settings.soundInputExpanded,
       notifyDuration: settings.notifyDuration,
       islandNotificationWidth: settings.islandNotificationWidth,
       islandNotificationHeight: settings.islandNotificationHeight,
@@ -505,6 +545,8 @@ Singleton {
       language: settings.language,
       wallpaper: settings.wallpaper,
       wallpaperDir: settings.wallpaperDir,
+      gamingMode: settings.gamingMode,
+
       islandLauncherWidth: settings.islandLauncherWidth,
       islandLauncherHeight: settings.islandLauncherHeight,
       // Historial del portapapeles
@@ -539,7 +581,6 @@ Singleton {
     if (obj.islandCollapsedHeight !== undefined) settings.islandCollapsedHeight = obj.islandCollapsedHeight
     if (obj.islandBottomMargin !== undefined) settings.islandBottomMargin = obj.islandBottomMargin
     if (obj.islandRadius !== undefined) settings.islandRadius = obj.islandRadius
-    if (obj.islandShape !== undefined) settings.islandShape = String(obj.islandShape)
     if (obj.islandStatusBubbles !== undefined) settings.islandStatusBubbles = String(obj.islandStatusBubbles)
     if (obj.islandMediaBubbles !== undefined) settings.islandMediaBubbles = String(obj.islandMediaBubbles)
     if (obj.islandWorkspaces !== undefined) settings.islandWorkspaces = String(obj.islandWorkspaces)
@@ -552,6 +593,10 @@ Singleton {
     if (obj.osdIconFont !== undefined) settings.osdIconFont = obj.osdIconFont
     if (obj.osdIconSet !== undefined) settings.osdIconSet = obj.osdIconSet
     if (obj.minBrightness !== undefined) settings.minBrightness = obj.minBrightness
+    if (obj.soundHeight !== undefined) settings.soundHeight = obj.soundHeight
+    if (obj.soundAppsExpanded !== undefined) settings.soundAppsExpanded = !!obj.soundAppsExpanded
+    if (obj.soundOutputExpanded !== undefined) settings.soundOutputExpanded = !!obj.soundOutputExpanded
+    if (obj.soundInputExpanded !== undefined) settings.soundInputExpanded = !!obj.soundInputExpanded
     if (obj.notifyDuration !== undefined) settings.notifyDuration = obj.notifyDuration
     if (obj.islandNotificationWidth !== undefined) settings.islandNotificationWidth = obj.islandNotificationWidth
     if (obj.islandNotificationHeight !== undefined) settings.islandNotificationHeight = obj.islandNotificationHeight
@@ -585,6 +630,8 @@ Singleton {
     if (obj.language !== undefined) settings.language = (obj.language === "en" ? "en" : "es")
     if (obj.wallpaper !== undefined) settings.wallpaper = obj.wallpaper
     if (obj.wallpaperDir !== undefined) settings.wallpaperDir = obj.wallpaperDir
+    if (obj.gamingMode !== undefined) settings.gamingMode = !!obj.gamingMode
+
     if (obj.islandLauncherWidth !== undefined) settings.islandLauncherWidth = obj.islandLauncherWidth
     if (obj.islandLauncherHeight !== undefined) settings.islandLauncherHeight = obj.islandLauncherHeight
     // Historial del portapapeles

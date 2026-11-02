@@ -22,6 +22,13 @@ import qs.components.controls
 //   action          un botón, y el aviso de lo que hizo o de por qué no pudo
 //   sheet           un botón que abre una hoja de gestión (redes, bluetooth)
 //
+//   Los tres del formulario IPv4 del panel grande —no guardan un ajuste, sino
+//   que le escriben al formulario que vive en `Devices` y se pintan debajo del
+//   perfil correspondiente en Wi‑Fi o Cableada:
+//   netmethod       segmentado DHCP / IP estática
+//   nettext         campo de texto atado a un campo del borrador
+//   netapply        el botón «Aplicar»
+//
 // La regla del deslizador está en `ConfigPanel.hasSlider` y no aquí: es una
 // decisión sobre qué ajustes la merecen, y si viviera en cada fila habría
 // setenta y cinco sitios donde tocarla.
@@ -53,12 +60,24 @@ Item {
   required property var modelData
   readonly property string defId: String(root.modelData)
 
-  property var def: null
+  // La definición se SIGUE, no se copia. Antes se asignaba una vez en
+  // `onDefIdChanged`/`Component.onCompleted`, y las filas de red se quedaban con
+  // la definición del momento en que se crearon: al abrir el formulario IPv4,
+  // `ConfigPanel` rehace su tabla de filas vivas (`_devices`) pero el delegado
+  // seguía mirando el objeto viejo, así que ni el botón pasaba a «Cerrar» ni la
+  // fila sabía que tenía que desplegarse. Como binding, el cambio de `_devices`
+  // avisa y la definición se vuelve a pedir.
+  //
+  // Los ajustes normales no pagan nada: `defById` los encuentra en su tabla
+  // (objetos estables) y ni siquiera llega a leer `_devices`.
+  readonly property var def: ConfigPanel.defById(root.defId)
 
   // Dentro de una tarjeta de grupo la fila no pinta su propia superficie: la
   // del grupo. Afuera, sí, y con el hover como realce.
   property bool grouped: false
   readonly property bool numeric: root.def && (root.def.type === "int" || root.def.type === "float")
+  readonly property bool compact: root.def && ["shell-wifi", "shell-bluetooth",
+    "shell-wired", "shell-vpn"].indexOf(root.def.section) >= 0
   // En una tarjeta con deslizador, la etiqueta y su explicación van ARRIBA y el
   // control ocupa la línea de abajo. En una fila suelta —switch, campo, enum o
   // número sin pareja— se conserva la disposición horizontal. Esto evita que
@@ -82,10 +101,25 @@ Item {
   // lado = 76. Si la etiqueta envuelve a tres líneas, la fila crece por encima
   // de eso; en una fila apilada también se suma el bloque de etiqueta, su aire y
   // los márgenes superior/inferior.
-  readonly property int minHeight: Theme.rowMinHeight
-  height: root.stacked
+  readonly property int minHeight: root.compact ? 58 : Theme.rowMinHeight
+
+  // La cabecera de la fila: la línea de etiqueta + control, con SU alto. Antes
+  // el formulario IPv4 vivía dentro de la fila y esta crecía hacia abajo; ahora
+  // los campos son filas hermanas que van detrás (ver `sub`), así que la fila
+  // solo tiene esta línea. La zona `header` se conserva porque el ancla de la
+  // etiqueta y del control es ella y no la fila: con las dos iguales es lo
+  // mismo, y deja el sitio preparado si algo vuelve a crecer.
+  readonly property int headerH: root.stacked
     ? labelBlock.implicitHeight + Theme.stackGap + Theme.sliderH + Theme.stackPadY * 2
-    : Math.max(root.minHeight, labelBlock.implicitHeight + 32)
+    : Math.max(root.minHeight, labelBlock.implicitHeight + (root.compact ? 20 : 32))
+  height: root.headerH
+
+  // Una fila «sub» es un campo del formulario IPv4 del perfil que tiene justo
+  // encima: no es un ajuste suelto, va pegada a él. Lo único que cambia es el
+  // filete de encima (`subTop`), que separa la cabecera del perfil de sus
+  // campos sin dibujar una tarjeta dentro de la tarjeta.
+  readonly property bool sub: root.def !== null && root.def.sub === true
+  readonly property bool subTop: root.sub && root.def.subTop === true
 
   // ══════════════════════════════════════════════════════════════════════════
   // EL ALTO DE LA ETIQUETA NO SE MIDE A MANO
@@ -124,6 +158,20 @@ Item {
 
   function _sync(): void {
     if (!root.def) return
+    // ── El formulario IPv4, antes de la guarda del valor ──────────────────
+    //
+    // Estos no son ajustes: no hay nada guardado que `valueOf` pueda devolver
+    // (devuelve null y el `if` de abajo los descartaría), sino campos del
+    // borrador que vive en `Devices`. Se copian del borrador y fuera; si no,
+    // al cambiarse de perfil el campo se quedaría con la IP de antes.
+    if (root.def.type === "netmethod") {
+      netSegCtl.value = Devices.borrador.manual ? "manual" : "auto"
+      return
+    }
+    if (root.def.type === "nettext") {
+      netFieldCtl.text = String(Devices.borrador[root.def.campo] || "")
+      return
+    }
     var v = ConfigPanel.valueOf(root.defId)
     if (v === null || v === undefined) return
     switch (root.def.type) {
@@ -147,14 +195,11 @@ Item {
     }
   }
 
-  onDefIdChanged: {
-    root.def = ConfigPanel.defById(root.defId)
-    Qt.callLater(root._sync)
-  }
-  Component.onCompleted: {
-    root.def = ConfigPanel.defById(root.defId)
-    root._sync()
-  }
+  // Al cambiar de fila (o de definición, en las filas vivas) se recopian los
+  // valores. `callLater` porque en mitad del cambio de `defId` los controles
+  // todavía no existen.
+  onDefChanged: Qt.callLater(root._sync)
+  Component.onCompleted: root._sync()
 
   // Refresco cuando cambia el mundo de debajo: niri recarga solo, la shell
   // confirma por IPC. Un solo par de Connections en vez de uno por fila.
@@ -169,6 +214,14 @@ Item {
   Connections {
     target: ShellConfig
     function onValuesReloaded(): void { root._sync() }
+  }
+  // El formulario IPv4 se mueve por SU camino: no hay un valor guardado que
+  // refrescar, sino el borrador de `Devices` (cada tecla, y la relectura que
+  // hace la shell al cambiar de perfil o tras aplicar). Sin esto, al abrir otra
+  // conexión los campos se quedarían con los del perfil anterior.
+  Connections {
+    target: Devices
+    function onBorradorChanged(): void { root._sync() }
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -197,11 +250,11 @@ Item {
   Rectangle {
     id: mark
     width: 3
-    height: parent.height - 28
+    height: header.height - 28
     radius: Theme.pill(width)
     anchors.left: parent.left
     anchors.leftMargin: root.grouped ? Theme.cardPadX - 10 : 8
-    anchors.verticalCenter: parent.verticalCenter
+    anchors.verticalCenter: header.verticalCenter
     color: Theme.accent
     opacity: root.modified ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Theme.motionMed } }
@@ -210,19 +263,33 @@ Item {
   readonly property bool modified: ConfigPanel.isModified(root.defId)
 
   // ══════════════════════════════════════════════════════════════════════════
+  // La cabecera
+  // ══════════════════════════════════════════════════════════════════════════
+  // La línea de siempre (etiqueta + control), con su alto fijo (`headerH`).
+  // No pinta nada: existe porque la etiqueta y el control se centran en ELLA
+  // y no en la fila entera. En una fila normal da igual; en una fila
+  // desplegable, que crece hacia abajo con los campos del formulario, centrar
+  // en la fila entera descendería la etiqueta y la metería en los campos.
+  Item {
+    id: header
+    width: parent.width
+    height: root.headerH
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
   // La etiqueta
   // ══════════════════════════════════════════════════════════════════════════
   Column {
     id: labelBlock
-    anchors.left: parent.left
+    anchors.left: header.left
     anchors.leftMargin: root.sideInset
     // `Theme.restoreW` y no un número escrito aquí: este margen y el cálculo de
     // `controlW` comparten el hueco del ↺, así que no pueden descuadrarse.
-    anchors.right: root.stacked ? parent.right : control.left
+    anchors.right: root.stacked ? header.right : control.left
     anchors.rightMargin: root.stacked ? root.sideInset : Theme.restoreW
-    anchors.top: root.stacked ? parent.top : undefined
+    anchors.top: root.stacked ? header.top : undefined
     anchors.topMargin: root.stacked ? Theme.stackPadY : 0
-    anchors.verticalCenter: root.stacked ? undefined : parent.verticalCenter
+    anchors.verticalCenter: root.stacked ? undefined : header.verticalCenter
     spacing: Theme.labelGap
     // `implicitHeight` no pone el tamaño real del `Item` en QML. Sin esta
     // asignación, el bloque mide 0 y `verticalCenter` centra el borde superior
@@ -309,10 +376,25 @@ Item {
   // Capa de hover de la FILA ENTERA, declarada antes de la columna de control.
   // El último hermano se pinta encima en QML; si este `MouseArea` se declara
   // después del control, tapa la pista del deslizador y se come sus clics.
+  //
+  // En las filas desplegables es además el gatillo: pulsar la cabecera abre o
+  // cierra el formulario, como en un desplegable normal. Se ancla a `header` y
+  // no a la fila entera a propósito: así el clic cae en el AIRE de entre campo
+  // y campo —o en el de encima del primero— y no cierra el formulario a mitad
+  // de teclear una IP. Los campos, además, van declarados después y se comen
+  // sus propios clics.
   MouseArea {
     id: rowArea
-    anchors.fill: parent
+    anchors.fill: header
     hoverEnabled: true
+    cursorShape: root.def && root.def.expandable === true
+      ? Qt.PointingHandCursor : Qt.ArrowCursor
+    onClicked: {
+      // `expandAction` y no `action`: en la fila cableada la acción principal
+      // es conectar/desconectar, y el desplegado va por la de al lado.
+      if (root.def && root.def.expandable === true)
+        ConfigPanel.runAction(root.def.expandAction)
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -324,10 +406,10 @@ Item {
     id: control
     x: root.stacked ? root.sideInset : parent.width - root.sideInset - width
     width: root.stacked ? parent.width - root.sideInset * 2 : root.controlW
-    height: Math.min(parent.height, Theme.sliderH)
+    height: Math.min(header.height, Theme.sliderH)
     y: root.stacked
       ? labelBlock.y + labelBlock.height + Theme.stackGap
-      : (parent.height - height) / 2
+      : (header.height - height) / 2
     // ── int / float con deslizador: los ACOPLADOS ───────────────────────
     // Va DENTRO de `control`, y no como hermano suyo con `anchors.fill:
     // parent`: siendo hermano, `parent` es la FILA entera, y la pista se
@@ -469,9 +551,56 @@ Item {
   // red o cada dispositivo sobra, porque cada una ya dice lo suya y repetirlo
   // quince veces es ruido.
   function _estadoVivo(): string {
+    if (!root.def) return ""
+    // ── Las filas de conexiones, con SU bandera ──
+    //
+    // No pasan por `Devices.cargado` (el de wifi/bt): quien entra a la sección
+    // de cableada sin haber abierto nunca la de redes no tendría wifi cargado y
+    // el estado del cable se quedaría vacío para siempre. Su dato es
+    // `conListo`, que se llena al pedir las conexiones al entrar.
+    if (root.def.action === "wired:estado") {
+      if (!Devices.conListo) return ""
+      if (!Devices.cableConectado) return Lang.tr("dev.noCable.short")
+      var dev = ""
+      for (var e = 0; e < Devices.conexiones.length; e++) {
+        var ce = Devices.conexiones[e]
+        if (ce.tipo === "ethernet" && ce.activo && ce.dispositivo !== "") {
+          dev = ce.dispositivo
+          break
+        }
+      }
+      return dev !== "" ? Lang.trf("dev.conOn", { d: dev })
+                        : Lang.tr("dev.conOnNoDev")
+    }
+    if (root.def.action === "vpn:estado") {
+      if (!Devices.conListo) return ""
+      if (Devices.vpnOcupada) return Lang.tr("dev.vpnBusy")
+      if (!Devices.tunelActivo) return Lang.tr("dev.tunelOff")
+      var per = ""
+      for (var v2 = 0; v2 < Devices.conexiones.length; v2++) {
+        var cv = Devices.conexiones[v2]
+        if (cv.tipo === "vpn" && cv.activo) { per = cv.nombre; break }
+      }
+      return per !== "" ? Lang.trf("dev.tunelPerfil", { n: per })
+                        : Lang.tr("dev.tunelCli")
+    }
+    if (root.def.action === "nf:estado") {
+      if (Devices.formPerfil === "") return ""
+      if (Devices.formAplicando) return Lang.tr("net.aplicando")
+      if (!Devices.formListo) return Lang.tr("net.leyendo")
+      // La dirección EN VIVO de la interfaz, que es la única que dice la verdad
+      // en DHCP: el perfil guarda vacío, y el formulario sin esto no diría qué
+      // IP tiene la máquina ahora.
+      var s = ""
+      if (Devices.formVivo !== "") s = Lang.trf("net.vivo", { d: Devices.formVivo })
+      else if (Devices.formManual) s = Lang.tr("net.sinIp")
+      else s = Lang.tr("net.dhcpAhora")
+      if (Devices.formError !== "") s = Devices.formError
+      return s
+    }
     // Sin respuesta de la shell no se dice nada: se deja la línea vacía en vez de
     // escribir un estado de mentira.
-    if (!root.def || !Devices.cargado) return ""
+    if (!Devices.cargado) return ""
     if (root.def.action === "buscar-redes") {
       var r = Devices.redes.length
       var enUso = []
@@ -525,10 +654,61 @@ Item {
     onClicked: ConfigPanel.runAction(root.def.action)
   }
 
+  // ── button2: la acción secundaria de la MISMA fila ──────────────────────
+  //
+  // Va a la izquierda del botón principal y es más discreta (variante «text»):
+  // el peso de la fila se lo lleva lo que hace, no lo que borra. Lo necesita la
+  // fila de una red guardada —«Editar IP» a la derecha, «Olvidar» al lado— y
+  // la de un cable —conectar y editar, sin duplicated filas—.
+  //
+  // Olvidar un perfil borra también la contraseña guardada y eso no se puede
+  // deshacer, así que con `confirm2` el botón se arma en dos pasos como en la
+  // hoja de la píldora: el primer clic lo pone en rojo y a secas («¿Seguro?»),
+  // el segundo —dentro de 4 s— es el que manda el borrado. Si te vas a otra
+  // cosa el temporizador lo desarma solo: queda nada pillado.
+  Timer {
+    id: confirm2Timer
+    interval: 4000
+    onTriggered: confirm2Armed = false
+  }
+  property bool confirm2Armed: false
+  TextButton {
+    id: actionBtn2
+    anchors.right: actionBtn.left
+    anchors.rightMargin: actionBtn.visible ? 8 : 0
+    anchors.verticalCenter: control.verticalCenter
+    visible: root.def && root.def.type === "action"
+             && root.def.button2 !== undefined && root.def.button2 !== ""
+             && root.def.action2 !== undefined && actionBtn.visible
+    variant: "text"
+    // Cede a la del principal lo que no le sobra: en una columna estrecha dos
+    // píldoras juntas no caben, y el que se queda es el secundario.
+    width: Math.min(implicitWidth,
+                    Math.max(0, control.width - actionBtn.width - 8))
+    color: confirm2Armed ? Theme.danger : Theme.accent
+    text: confirm2Armed ? Lang.tr("dev.forgetConfirm")
+           : (root.def && root.def.button2 !== undefined ? root.def.button2 : "")
+    enabled: !actionBtn.busy
+    onClicked: {
+      if (!(root.def && root.def.confirm2)) {
+        ConfigPanel.runAction(root.def.action2)
+        return
+      }
+      if (!root.confirm2Armed) {
+        root.confirm2Armed = true
+        confirm2Timer.restart()
+        return
+      }
+      confirm2Timer.stop()
+      root.confirm2Armed = false
+      ConfigPanel.runAction(root.def.action2)
+    }
+  }
+
   // ── string ──
   TField {
     id: fieldCtl
-    anchors.verticalCenter: parent.verticalCenter
+    anchors.verticalCenter: header.verticalCenter
     // Con botón de carpeta el campo se para ANTES de él. No se usa un margen
     // negativo, sino el propio botón como ancla: el botón es `visible: false`
     // cuando el ajuste no lleva selector, y así la columna de control no se
@@ -540,13 +720,80 @@ Item {
     onCommitted: (t) => ConfigPanel.setValue(root.defId, t)
   }
 
+  // ══════════════════════════════════════════════════════════════════════════
+  // Controles IPv4 (dentro de la sección Wi‑Fi o Cableada del perfil abierto)
+  // ══════════════════════════════════════════════════════════════════════════
+  // No escriben un ajuste guardado: le ENCIENDEN el borrador de `Devices` (una
+  // copia local de lo que la shell tiene en `NetAdmin`) y «Aplicar» se lo manda
+  // entero de una vez. El motivo es el mismo que en un formulario web: si cada
+  // tecla lanzara un `nmcli modify`, escribir una IP dejaría media docena de
+  // perfiles rotos en el camino hasta terminar de teclearla.
+  //
+  // Los tres se quedan en la COLUMNA de control como el resto, y comparten
+  // `enabled`: mientras la shell lee o aplica, no se puede tocar nada, porque
+  // lo que se teclearía se perdería con la relectura.
+
+  // ── netmethod: DHCP o IP estática ──
+  TSegmented {
+    id: netSegCtl
+    anchors.right: control.right
+    anchors.verticalCenter: control.verticalCenter
+    width: control.width
+    visible: root.def && root.def.type === "netmethod"
+    options: ["auto", "manual"]
+    labels: [Lang.tr("net.auto"), Lang.tr("net.manual")]
+    // El valor va por sync y no por binding: `TSegmented` se guarda lo que se
+    // pulsa de forma imperativa, y una binding que no se vuelve a escribir se
+    // rompe al primer clic. Es el mismo camino que el `segCtl` de los enum.
+    value: "auto"
+    enabled: Devices.formListo && !Devices.formAplicando
+    onSelected: (v) => Devices.setBorrador("manual", v === "manual")
+  }
+
+  // ── nettext: dirección, puerta de enlace y DNS ──
+  TField {
+    id: netFieldCtl
+    anchors.verticalCenter: header.verticalCenter
+    anchors.right: control.right
+    width: Math.min(control.width, 320)
+    visible: root.def && root.def.type === "nettext"
+    mono: true
+    // Los campos solo se tocan con el método en manual: con DHCP la dirección
+    // la pone el router, y un campo editable que no manda a nada es una trampa.
+    // Se pregunta al BORRADOR (lo que se acaba de pulsar), no a `formManual`
+    // (lo que hay guardado): al pasar a «Estática» el guardado sigue siendo
+    // DHCP hasta que se aplica, así que con aquel los campos se quedaban
+    // apagados y no había forma de escribir la IP.
+    enabled: Devices.formListo && !Devices.formAplicando && Devices.borrador.manual
+    opacity: enabled ? 1 : 0.5
+    // Cada tecla actualiza el borrador. Si fuera solo al salir del campo,
+    // «Aplicar» —que se clica sin que el campo pierda el foco, porque los
+    // botones de aquí no se lo quitan— mandaría a la shell las últimas letras
+    // sin teclear. `committed` sigue existiendo para los ajustes normales.
+    onEdited: (t) => Devices.setBorrador(root.def.campo, t)
+  }
+
+  // ── netapply: el botón de aplicar ──
+  TextButton {
+    id: netApplyBtn
+    anchors.right: control.right
+    anchors.verticalCenter: control.verticalCenter
+    width: Math.min(implicitWidth, control.width)
+    visible: root.def && root.def.type === "netapply"
+    variant: "tonal"
+    text: Devices.formAplicando ? Lang.tr("net.aplicando")
+                                : (root.def && root.def.button ? root.def.button : "")
+    enabled: Devices.formListo && !Devices.formAplicando
+    onClicked: ConfigPanel.runAction(root.def.action)
+  }
+
   // Botón de carpeta: abre el selector del sistema. Va AL LADO del campo, nunca
   // encima. Estaba anclado con 4 px de margen, o sea dentro del campo: el icono
   // se pintaba encima de la píldora y de su borde redondeado.
   Rectangle {
     id: pickBtn
     anchors.right: control.right
-    anchors.verticalCenter: parent.verticalCenter
+    anchors.verticalCenter: header.verticalCenter
     width: Theme.touchTarget
     height: Theme.touchTarget
     radius: Theme.pill(width)
@@ -592,7 +839,7 @@ Item {
     x: root.stacked ? control.x : control.x - Theme.restoreW + 8
     y: root.stacked
       ? control.y + (control.height - height) / 2
-      : (parent.height - height) / 2
+      : (header.height - height) / 2
     width: Theme.touchTarget
     height: Theme.touchTarget
     radius: Theme.pill(width)
@@ -616,5 +863,27 @@ Item {
       cursorShape: Qt.PointingHandCursor
       onClicked: ConfigPanel.restore(root.defId)
     }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // El filete de una fila «sub»
+  // ══════════════════════════════════════════════════════════════════════════
+  // Los campos del formulario IPv4 son filas HERMANAS de su perfil, no hijas:
+  // van justo detrás de la fila que los abre (ver `ConfigPanel._rebuildDevices`).
+  // La primera de ellas («Método IPv4») lleva `subTop` y pinta este filete en su
+  // borde de arriba para separar la cabecera del perfil de sus campos. Sin él,
+  // «Nombre de la red» y «Método IPv4» se leían como dos ajustes seguidos.
+  //
+  // El margen es el `sideInset` de la cabecera, así que el filete empieza donde
+  // empieza el texto y no toca los bordes de la tarjeta.
+  Rectangle {
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.leftMargin: root.sideInset
+    anchors.rightMargin: root.sideInset
+    height: Theme.hairline
+    visible: root.subTop
+    color: Qt.alpha(Theme.foreground, Theme.outlineVariant)
   }
 }

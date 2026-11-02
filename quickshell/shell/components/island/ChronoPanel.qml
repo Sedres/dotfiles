@@ -29,7 +29,7 @@ import "../../util/Dates.js" as Dates
 //    botón es pausa/reanudar en vez de arrancar otra vez (arrancar con otra en
 //    marcha reinicia la que había).
 //
-// Tamaño FIJO (Settings.islandTimerWidth/Height) y centrado, como el selector
+// Tamaño FIJO (Settings.surfaceSizes.timer.width/Height) y centrado, como el selector
 // de fondos: el contenido no se re-laea durante el morph, lo va revelando la
 // cápsula con su clip. Nada se recoloca mientras el pill crece.
 //
@@ -52,8 +52,8 @@ Item {
   readonly property bool opened: Chrono.configOpen
   readonly property int pad: 16
 
-  width: Settings.islandTimerWidth
-  height: Settings.islandTimerHeight
+  width: Settings.surfaceSizes.timer.width
+  height: Settings.surfaceSizes.timer.height
   anchors.centerIn: parent
 
   // El número que muestra el panel: en cuenta atrás, el total configurado (lo

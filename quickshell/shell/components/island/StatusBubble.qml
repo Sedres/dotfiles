@@ -45,13 +45,14 @@ Item {
     Panel.setView(newView)
   }
 
-  // ── Escape cierra el panel (requiere focus de teclado del island, que
-  // IslandWindow concede mientras Panel.expanded). Sin QML Shortcut: su
-  // destructor segfaulta en el teardown de Qt 6.11 (QShortcutMap al cerrar
-  // la shell); el foco + Keys es el patrón ya usado en la captura de pantalla.
+  // ── Escape cierra el panel. Sin QML Shortcut: su destructor segfaulta en el
+  // teardown de Qt 6.11, así que usamos foco + propagación por la cadena.
   focus: root.expanded
-  Keys.onEscapePressed: {
-    if (root.expanded) { e.accepted = true; root.collapse() }
+  Keys.onEscapePressed: event => {
+    if (!root.expanded)
+      return
+    event.accepted = true
+    root.collapse()
   }
 
   // ── Silueta: disco en reposo, panel al expandir (morph como el pill) ────────

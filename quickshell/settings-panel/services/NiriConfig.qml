@@ -128,6 +128,8 @@ Singleton {
     { id: "clipToGeometry", file: "window-rules.kdl", block: "window-rule", key: "clip-to-geometry", type: "bool", label: Lang.tr("nset.clipToGeometry"), desc: Lang.tr("nset.clipToGeometry.d"), section: "decor" },
 
     // input → kb
+    { id: "xcursorTheme", file: "cursor.kdl", block: "cursor", key: "xcursor-theme", type: "string", label: "Tema del cursor", section: "kb" },
+    { id: "xcursorSize", file: "cursor.kdl", block: "cursor", key: "xcursor-size", type: "int", min: 16, max: 64, step: 2, label: "Tamaño del cursor", subtitle: "px", section: "kb" },
     { id: "xkbLayout", file: "input.kdl", block: "input/keyboard/xkb", key: "layout", type: "string", label: Lang.tr("nset.xkbLayout"), subtitle: "layout", section: "kb" },
     { id: "numlock", file: "input.kdl", block: "input/keyboard", key: "numlock", type: "bool", special: "flag", label: Lang.tr("nset.numlock"), section: "kb" },
     { id: "xkbSwitchOptions", file: "input.kdl", block: "input/keyboard/xkb", key: "options", type: "string", label: Lang.tr("nset.xkbSwitchOptions"), subtitle: "options", section: "kb" },
@@ -216,6 +218,14 @@ Singleton {
     // overlay de atajos»— y porque así la ruta de capturas deja de estar sola en
     // una sección de un único ajuste.
     { id: "hotkeyOverlaySkip", file: "startup.kdl", block: "hotkey-overlay", key: "skip-at-startup", type: "bool", special: "flag", label: Lang.tr("nset.hotkeyOverlaySkip"), desc: Lang.tr("nset.hotkeyOverlaySkip.d"), section: "niri-startup" },
+    // Monitor principal (output). El nombre del output se detecta al cargar;
+    // si no existe el bloque en local.kdl, hay que descomentarlo primero.
+    { id: "outputScale", file: "local.kdl", block: "output", key: "scale", type: "float", min: 0.5, max: 4.0, step: 0.25, default: 1.0, label: "Escala del monitor", subtitle: "×", section: "niri-monitors" },
+    { id: "outputVrr", file: "local.kdl", block: "output", key: "vrr", type: "bool", special: "flag", label: "VRR (variable refresh rate)", desc: "Activa el refresco variable si el monitor lo soporta.", section: "niri-monitors" },
+    { id: "outputMode", file: "local.kdl", block: "output", key: "mode", type: "string", label: "Modo del monitor", desc: "Resolución y refresco, ej. 1920x1080@144.0", subtitle: "WxH@Hz", section: "niri-monitors" },
+    { id: "outputPosition", file: "local.kdl", block: "output", key: "position", type: "string", label: "Posición del monitor", desc: "Coordenadas en el espacio global, ej. x=0 y=0", subtitle: "x,y", section: "niri-monitors" },
+    { id: "outputTransform", file: "local.kdl", block: "output", key: "transform", type: "enum", options: ["normal", "90", "180", "270", "flipped", "flipped-90", "flipped-180", "flipped-270"],
+      labels: ["Normal", "90°", "180°", "270°", "Volteado", "Volteado 90°", "Volteado 180°", "Volteado 270°"], label: "Transformación", section: "niri-monitors" },
     { id: "screenshotPath", file: "startup.kdl", block: "_", key: "screenshot-path", type: "string", picker: "dir", label: Lang.tr("nset.screenshotPath"), desc: Lang.tr("nset.screenshotPath.d"), section: "niri-startup" }
   ]
 
@@ -294,6 +304,7 @@ Singleton {
       { id: "touchpad", title: Lang.tr("sec.touchpad.t"), icon: "hand",     desc: Lang.tr("sec.touchpad.d") },
       { id: "mouse",    title: Lang.tr("sec.mouse.t"), icon: "mouse",    desc: Lang.tr("sec.mouse.d") },
       { id: "navigation", title: Lang.tr("sec.navigation.t"), icon: "arrows-out", desc: Lang.tr("sec.navigation.d") },
+      { id: "niri-monitors", title: "Monitores", icon: "monitor", desc: "Escala y refresco del monitor principal" },
       { id: "niri-startup", title: Lang.tr("sec.startup.t"), icon: "gear", desc: Lang.tr("sec.startup.d") }
     ]}
   ]

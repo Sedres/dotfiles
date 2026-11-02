@@ -6,7 +6,7 @@
 
 layout {
     // Espacio entre ventanas (px lógicos)
-    gaps 10
+    gaps 5
 
     // Cuándo centrar la columna al cambiar de foco:
     // "never" | "always" | "on-overflow"

@@ -55,9 +55,9 @@ suavemente.
    marcha, el mismo atajo abre el **control** (la
    cuenta, la barra arrastrable y reiniciar/pausar/cancelar). Es exactamente la
    misma forma que el grabador: config, cuenta y control, todo en el pill.
-8. **Grabador de pantalla**: con `Mod+Shift+R` el pill muestra la **config**
-   (el círculo de grabar, las tres fichas de modo y al pie los fotogramas, el
-   micrófono y el audio del sistema) y al pulsarlo el panel se recoge y **el
+ 8. **Grabador de pantalla**: con `Mod+Shift+R` el pill muestra la **config**
+    (selector de modo, botón ancho para iniciar/seleccionar y ajustes de FPS/audio)
+    y al iniciar el panel se recoge y **el
    pill se pone la cuenta** (punto rojo + tiempo) en vez de la hora, y se queda ahí
    mientras la grabación siga viva; la **rueda**
    anda por las tres caras del pill —grabación, temporizador y hora, en ese
@@ -65,7 +65,8 @@ suavemente.
    no sus eventos (con el touchpad un swipe son treinta). Con una grabación ya
    en marcha, el mismo atajo
    abre el **control** (la cuenta, el fichero y pausar/parar).
-   Codifica en la GPU con `wf-recorder` (`h264_vaapi`), sin pasar por CPU.
+   Codifica en la GPU con `wf-recorder` (`h264_vaapi`), sin pasar por CPU —y una
+   **ventana** la captura niri y la sigue (ver «Grabar una ventana»).
 
 ## Estructura
 
@@ -87,6 +88,10 @@ Shell/
 │   │   │                          #   vista "toggles" + sub-vistas wifi, bt,
 │   │   │                          #   power, brillo, sonido, night, vpn, wired
 │   │   │                          #   (cable) y red (IP estática/DHCP)
+│   │   ├── SoundAppsCard.qml       # Mezclador por aplicación: una fila por app,
+│   │   │                          #   con mute y volumen para todos sus streams
+│   │   ├── SoundEndpointCard.qml   # Acordeón de salida/entrada con nivel y
+│   │   │                          #   dispositivos seleccionables
 │   │   ├── LauncherMenu.qml       # Buscador + lista de apps del lanzador
 │   │   ├── WallpaperMenu.qml      # Buscador + carrusel de previsualizaciones
 │   │   ├── WallpaperTile.qml      # Miniatura redondeada (OpacityMask)
@@ -96,9 +101,8 @@ Shell/
 │   │   ├── ChronoOptions.qml      # Control del temporizador, el OTRO contenido
 │   │   │                          #   del mismo estado del pill: cuenta, Delay
 │   │   │                          #   arrastrable, reiniciar/pausar/cancelar
-│   │   ├── RecordPanel.qml        # Config del grabador DENTRO del pill: el círculo
-│   │   │                          #   de grabar, las tres fichas de modo y al pie
-│   │   │                          #   fps, micro y audio del sistema (foco + Keys)
+│   │   ├── RecordPanel.qml        # Config del grabador: selector, acción ancha
+│   │   │                          #   y zona de ajustes (foco + Keys)
 │   │   ├── RecordOptions.qml      # Control del grabador, el OTRO contenido del
 │   │   │                          #   mismo estado del pill: cuenta, fichero en
 │   │   │                          #   escritura y pausar/parar (Phosphor)
@@ -199,16 +203,19 @@ Shell/
 │   │                              #   cuenta atrás con duración o cronómetro que
 │   │                              #   cuenta hacia un objetivo, superficies
 │   ├── Media.qml                  # Medios MPRIS con el servicio nativo + burbuja
-│   ├── Record.qml                 # Grabador: wf-recorder (h264 VAAPI, sin CPU),
-│   │                              #   ffmpeg aparte para el micrófono, señales
-│   │                              #   para parar/pausar, pegado de los trozos,
-│   │                              #   reloj y superficies
+│   ├── Record.qml                 # Grabador: wf-recorder (h264 VAAPI, sin CPU) y,
+│   │                              #   al grabar una VENTANA, niri-window-rec (niri
+│   │                              #   sigue a la ventana), ffmpeg aparte para el
+│   │                              #   micrófono, señales para parar/pausar, pegado
+│   │                              #   de los trozos, reloj y superficies
 │   └── Launcher.qml               # Lanzador: lista de apps, teclado exclusive, abrir
 ├── scripts/
-│   ├── Makefile                   # Compila bluenight (el único binario del repo)
+│   ├── Makefile                   # Compila bluenight y niri-window-rec
 │   ├── powerprofile.sh            # Perfil de energía por D-Bus (busctl), no powerprofilesctl
 │   ├── bluenight.sh               # Envoltorio que mantiene vivo el daemon de bluenight
 │   ├── bluenight.c                # El filtro nocturno en C (wlr-gamma-control)
+│   ├── niri-window-rec.c          # Grabador de UNA ventana: screencast de niri por
+│   │                              #   D-Bus + PipeWire, y ffmpeg al final
 │   ├── gamma-control-protocol.c   # Generado por wayland-scanner (versionado)
 │   ├── gamma-control-protocol.h   # Ídem
 │   ├── wlr-gamma-control-unstable-v1.xml   # El protocolo, tal cual
@@ -810,7 +817,7 @@ y se actualiza al vuelo).
 | `osdIconSet`            | Estilo de glifos del icono: `md` (Material Design, los del    |
 |                         | panel de ajustes, por defecto), `ph` (Phosphor, como Ambxst)  |
 |                         | o `fa` (Font Awesome).                                        |
-| `minBrightness`         | Brillo mínimo permitido (%) — evita apagar la pantalla con 0. |
+| `minBrightness`         | Brillo mínimo permitido (%) — 0 permite apagar la pantalla. |
 | `notifyDuration`        | Duración del banner de notificación (ms) cuando la app no     |
 |                         | indica expiración. Por defecto 5000.                          |
 | `islandNotificationWidth`  | Ancho del pill expandido en modo notificación (px).        |
@@ -825,10 +832,10 @@ y se actualiza al vuelo).
 | `islandLauncherWidth`   | Ancho del island en modo lanzador (px). 760.                  |
 | `islandLauncherHeight`  | Alto del island en modo lanzador (px). 560.                   |
 | `islandTimerWidth`      | Ancho del island con un panel del temporizador (px). 320.      |
-| `islandTimerHeight`     | Alto del island con ese panel (px). 172, el mismo que el      |
-|                         | grabador: los dos paneles (config y control) se sustituyen    |
-|                         | en el sitio, así que no pueden medir distinto. La fila del     |
-|                         | medio absorbe el sobrante, así que admite cualquier alto.     |
+| `islandTimerHeight`     | Alto del island con ese panel (px). 172. La fila del medio     |
+|                         | absorbe el sobrante, así que admite cualquier alto. Coincidía  |
+|                         | con el grabador y ya no: son dos claves distintas, y el        |
+|                         | grabador es el único que creció (ver `islandRecordWidth`).     |
 | `timerLastSec`          | Duración y modo con los que arrancó la última vez (se         |
 |                         | recuerdan entre sesiones; los usa `Mod+Ctrl+T`).             |
 | `timerLastMode`         | `countdown` o `stopwatch`.                                     |
@@ -844,14 +851,16 @@ y se actualiza al vuelo).
 |                         | propósito: alternar de modo no pisa el valor del otro.        |
 | `timerSound`            | Suena el aviso de fin del temporizador. `true` por defecto.    |
 |                         | También se alterna con el interruptor de la config.          |
-| `islandRecordWidth`     | Ancho del island con los dos paneles del grabador (px). 320.   |
-| `islandRecordHeight`    | Alto del island con esos paneles (px). 172. Config y control   |
+| `islandRecordWidth`     | Ancho del island con los dos paneles del grabador (px). 380.   |
+| `islandRecordHeight`    | Alto del island con esos paneles (px). 230. Config y control   |
 |                         | miden lo mismo a propósito: así el pill no cambia de tamaño    |
-|                         | al pasar de uno a otro. Igual que el del temporizador por      |
-|                         | casualidad, no por contrato: cada uno lee su propia clave.     |
-|                         | 172 y no 150 porque con el círculo de grabar a la izquierda    |
-|                         | y las tres fichas a su derecha el aire de sobra se nota como   |
-|                         | un agujero en medio, no como breathing.                       |
+|                         | al pasar de uno a otro. Es el panel más ancho de la shell sin  |
+|                         | ser una vista, y el único que tiene que **nombrar** sus        |
+|                         | ajustes: los tres modos llevan el nombre dentro de su ficha y  |
+|                         | los dos sonidos en su pastilla, y a 320 de ancho esos nombres  |
+|                         | no caben sin apretar lo que de verdad se pulsa. De alto, el    |
+|                         | que deja repartir el cuerpo entre el círculo y las fichas sin  |
+|                         | dejar un agujero al final.                                    |
 | `recordLastMode`        | `screen` (pantalla completa, la de serie), `region` o         |
 |                         | `window`. Es lo que se abre en `Mod+Shift+R` y lo que usa    |
 |                         | `Mod+Ctrl+R`.                                                 |
@@ -865,6 +874,9 @@ y se actualiza al vuelo).
 |                         | otro valor hace que se grabe **sin audio y sin avisar**. Aquí   |
 |                         | el nativo de PipeWire no rellena ni un buffer y el vídeo sale   |
 |                         | mudo, y como el fallo es mudo el de serie es el medido.         |
+|                         | (Grabando una **ventana** este ajuste no entra: `niri-window-rec` |
+|                         | captura el monitor del sink por Pulse, que es lo que ya hacía  |
+|                         | `-a@DEFAULT_AUDIO_SINK@.monitor`.)                              |
 | `recordMic`             | Grabar también el micrófono, además del audio del     |
 |                         | sistema. `false` por defecto: el micro va en un       |
 |                         | proceso aparte (ver «El micrófono va aparte») y es un |
@@ -919,7 +931,9 @@ sudo pacman -S --needed ttf-nerd-fonts-symbols
 install -Dm644 Phosphor-Bold.ttf ~/.local/share/fonts/Phosphor-Bold.ttf
 fc-cache -f
 
-# 3) El binario del filtro nocturno (no se versiona; se compila).
+# 3) Los binarios del repo (no se versionan; se compilan). Además de gcc/make y
+#    wayland, para niri-window-rec hacen falta libpipewire, libdrm y glib2
+#    (gio-2.0): sin ellos, grabar una VENTANA no funciona.
 make -C scripts
 
 # 4) Hook de pacman para que el lanzador se entere de apps nuevas (opcional).
@@ -976,7 +990,10 @@ se reescribe entero en cada cambio, así que compartirlo en git solo da conflict
   para `scripts/make-chime.py`, que es una tarea de una vez: con el `.wav` ya
   generado, se puede desinstalar sin que la shell se entere.
 - `ffmpeg` para el audio y el pegado de los trozos del grabador (proceso aparte,
-  va con `wf-recorder`).
+  va con `wf-recorder` y con `niri-window-rec`, que codifica con el suyo).
+- `libpipewire` + `libdrm` + `glib2` (`gio-2.0`), solo si vas a **grabar una
+  ventana**: son las que necesita `scripts/niri-window-rec` para hablar con niri y
+  consumir el nodo de PipeWire. Se compila con `make -C scripts`.
 - `niri` (`niri msg`) para el overlay de captura de región y ventana, y
   `grim` + `wl-copy` para la captura de pantalla completa.
 - `gtk-launch` (`gtk2` o `gtk3`, normalmente ya instalado) para abrir las apps
@@ -999,13 +1016,16 @@ se reescribe entero en cada cambio, así que compartirlo en git solo da conflict
   protocolo de screencopy: los fotogramas llegan como buffers de GPU y los
   codifica la propia GPU, sin bajar nunca a CPU. Ver «Grabación de pantalla».
 
-**Para recompilar el filtro nocturno** (el único binario del repo), además:
+**Para recompilar los binarios del repo** (`bluenight` y, para grabar una ventana,
+`niri-window-rec`), además:
 
 - `base-devel` → `gcc` + `make`
 - `wayland` → `wayland-scanner` y las cabeceras de `wayland-client`
+- `libpipewire` + `libdrm` → el nodo de vídeo y los dma-buf, para `niri-window-rec`
+- `glib2` → `gio-2.0`, que es el D-Bus con el que se le pide la ventana a niri
 
 ```sh
-make -C scripts                  # compila bluenight
+make -C scripts                  # compila bluenight y niri-window-rec
 make -C scripts check-scanner    # avisa si tu wayland-scanner no es el de siempre
 make -C scripts regen            # regenera el .c/.h del protocolo con el tuyo
 ```
@@ -1682,10 +1702,11 @@ pantalla.
   el mismo idioma de iconos que el reproductor; no hay signos de texto sueltos.
   Los tres bloques —cabecera, cuenta y controles— se anclan a un borde, nunca a una
   `y` suelta con su `topMargin`, así que reparten el alto sobrante solos. Y por
-  eso mide lo mismo que el panel del grabador (320×172): los dos son contenidos
-  del MISMO estado del pill y se sustituyen en el sitio, así que no pueden medir
-  distinto —el alto sale de `Settings.islandTimerWidth/Height`, no de una
-  constante compartida—.
+  eso sus dos mitades miden lo mismo (320×172): son contenidos del MISMO estado
+  del pill y se sustituyen en el sitio, así que no pueden medir distinto —el alto
+  sale de `Settings.islandTimerWidth/Height`, no de una constante compartida—.
+  Con el grabador coincidía, y ya no: el grabador creció a 380×230 cuando hubo
+  que poner nombre a sus ajustes, y cada uno lee su clave.
 
 El estado es de un solo servicio (`services/Chrono.qml`), con tres banderas: las
 dos superficies, `configOpen` (la config) y `expanded` (el control), y `active`
@@ -1991,84 +2012,31 @@ parar al instante con la última configuración, sin abrir nada.
 > superficies y **un solo estado** (`root.record` es `menuOpen || expanded`), así
 > que abrir el control no mueve el pill: se recorta la config y entra el otro
 > contenido, con las mismas medidas. El temporizador es **exactamente el mismo
-> caso** y por eso se hizo igual (`root.timer` es `configOpen || expanded`, misma
-> medida 320×172): dos servicios con la misma forma no pueden vivir de dos
-> maneras distintas. La rueda va en el `onWheel` del `MouseArea`
+> caso** y por eso se hizo igual (`root.timer` es `configOpen || expanded`): dos
+> servicios con la misma forma no pueden vivir de dos maneras distintas. Las
+> medidas sí se separaron —el grabador 380×230, el temporizador 320×172, que
+> coincidían porque coincidían—: cada estado lee su propia clave. La rueda va en `onWheel` del `MouseArea`
 > del pill, no en un `WheelHandler` aparte, porque allí no hay nada que compita
 > por el gesto; y lo que cuenta es el gesto entero, no sus eventos
 > (`WheelGesture`, ver «La rueda cuenta gestos, no eventos»).
 
-- **Config (en el pill, 320×172)**: **el mando de una cámara, no un formulario.**
-  Lo único grande es el **círculo de grabar a la izquierda**, de 90 px, con el
-  punto rojo de siempre dentro y su etiqueta debajo («Grabar», y «Parar» si hay
-  algo en marcha). Es lo que se pulsa siempre, así que es lo único grande, y su
-  punto es el mismo que después pone el pill en la cara de la grabación: si ves el
-  punto estás grabando, y lo ves en los dos sitios. Todo lo demás son tres cosas
-  **ordenadas por lo que importan, no por donde tocaba ponerlas**:
-  1. **Qué se graba**: los tres modos como **tres fichas iguales** en el centro de
-     la derecha —`ph-monitor` / `ph-crop` / `ph-app-window`—, y el nombre **dentro**
-     de la ficha, debajo de su dibujo, con `1`/`2`/`3` o con clic. Fichas y no filas
-     de menú: lo que hay que elegir es una de tres cosas del mismo tamaño, y una
-     ficha con borde se lee como «un encuadre» —la pantalla entera, un
-     rectángulo, una ventana—, que es literalmente lo que se elige. Las tres se ven
-     a la vez, con la misma medida, y la puesta se marca con el borde y el color, no
-     tapando las otras dos.
-  2. **Qué va a pasar**: una línea encima de las fichas, con lo que hace el modo
-     puesto —«toda la pantalla», o «arrastra el rectángulo» / «elige la ventana con
-     un clic», que es lo único que explica que al pulsar el círculo se abra un
-     overlay en vez de empezar a grabar ya— o el motivo si falta el codificador o
-     algo falló.
-  3. **Cómo se graba**: al pie de la derecha, debajo de una raya: los
-     **fotogramas** con los tres valores a la vista (`24 · 30 · 60`, el puesto con
-     el color y un rayito debajo, el mismo lenguaje que las pestañas de un
-     navegador) y los **dos micros** —`ph-microphone` / `ph-microphone-slash` para el
-     micrófono, `ph-speaker-high` / `ph-speaker-slash` para el audio del sistema—.
-     Son cosas que se tocan una vez y se olvidan, y por eso van en el pie y no
-     compitiendo con el círculo ni con las fichas.
+- **Config (en el pill, 380×230)**: modo, obturador y ajustes ocupan filas
+  separadas, para que elegir «Pantalla» o «Ventana» no se confunda con grabar.
+  El modo se escoge entre tres fichas pequeñas con glifo y nombre; la activa se
+  distingue con el acento. Debajo, el **obturador circular** (punto rojo para
+  iniciar, ✕ para parar) tiene su propia zona y su etiqueta cambia a «Iniciar
+  grabación», «Seleccionar región» o «Seleccionar ventana». La instrucción de
+  selección queda debajo, fuera del botón. En el pie, tras la raya, FPS se elige
+  en tres chips y los dos sonidos tienen botones con glifo y nombre. En Ajustes
+  admite 340..520 × 224..280; el contenido se centra entre cabecera y pie para
+  evitar solapes.
 
-  En la **cabecera** solo queda lo que hay que leer: el nombre y la **carpeta de
-  destino** (`ElideLeft`, porque lo que identifica un destino es la final del path).
-
-  El círculo **no cambia de nombre** con el modo: siempre es grabar, y lo que
-  cambia al pulsarlo es que en región y ventana antes hay que dibujar el
-  rectángulo o elegir la ventana, que es justo lo que dice esa línea; un botón que
-  cambia de nombre según el contexto obliga a leerlo antes de pulsarlo. Y **no hay
-  barra de acción a todo lo ancho**: con el círculo a la izquierda la acción ya no
-  necesita el ancho entero, y esa barra era justo lo que hacía que esto pareciera
-  un formulario de ajustes en vez de un grabador.
-- **Control (también en el pill, 320×172)**: **la misma retícula que la config,
-  a propósito**, porque son las dos mitades del mismo estado y saltan entre sí
-  con la misma tecla. El círculo se queda **en el mismo sitio y con la misma
-  medida** y solo cambia de dentro —el punto de grabar se vuelve el ✕ de parar,
-  y el ✓ de descartar cuando ya no hay nada en marcha—, así que abrir y cerrar el
-  panel se ve como el mismo gesto y no como dos paneles distintos. A su derecha
-  la columna de lectura: la **cuenta en grande y a la izquierda de su columna**
-  (34 px, en rojo mientras graba) con un **cursor pegado a los dígitos** que late
-  mientras corre, el **nombre del fichero** con `ElideLeft` (lo que identifica el
-  vídeo es la fecha del FINAL) y debajo, en pequeño y en neutro,
-  **pausar/reanudar** —con etiqueta, porque a esa distancia hay que leer cuál de
-  los dos botones es cuál—. Con el error, el nombre se esconde: los dos
-  comparten el hueco, y un fichero que no se pudo grabar todavía no tiene nombre.
-  En la esquina de enfrente, **el micrófono**: el mismo glifo del panel de
-  configuración (`ph-microphone` / `ph-microphone-slash`, puesto y apagado como
-  allí), sin etiqueta porque es el interruptor que ya se conoce de ahí y ahí no
-  cabe otra. Y está **aquí** y no solo en la config a propósito: el panel de
-  configuración no se ve mientras se graba, así que con el interruptor solo allí
-  quitar la voz en mitad de una grabación no se podía hacer sin tirar del IPC.
-  Es además la excepción a «el fichero que se está escribiendo no cambia a
-  mitad»: el micro va en un ffmpeg aparte (ver «El micrófono va aparte»), así que
-  apagarlo lo para en el acto sin tocar el fichero. Los fotogramas y el audio del
-  sistema no pueden hacer eso —los mete el wf-recorder que ya está escribiendo el
-  vídeo—, y por eso en la config se apagan mientras graba y aquí no hace falta.
-  Los dos paneles comparten la retícula hasta donde pueden: cabecera 14–33,
-  círculo **41–131** y su etiqueta **137–150**, y en los dos la columna de la
-  derecha arrancando a 41. Es lo que hace que saltar de la config al control con
-  la misma tecla se vea como el mismo panel y no como dos: el círculo no se mueve
-  de sitio, solo cambia de dentro. Lo que cada uno reparte distinto es el resto de
-  su columna —en la config, fichas 58–118, raya 127 y pie 131–150; en el control,
-  el reparto es de la cuenta, el fichero y la línea de abajo, con **pausar** a la
-  izquierda y el **micrófono** a la derecha, los dos de 26 px y con
-  `bottomMargin: 22` para que compartan línea sin tocarse—.
+  El control durante la grabación mantiene el tiempo grande y centrado, con el
+  nombre del archivo debajo. En la fila inferior están micrófono, pausa/reanudar
+  y parar como controles separados; el de parar tiene el acento de grabación.
+  Al terminar, aparece «Descartar». El micrófono sigue siendo modificable en
+  marcha; audio del sistema y FPS quedan bloqueados porque pertenecen al proceso
+  que ya escribe el vídeo.
 
 El estado es de un solo servicio (`services/Record.qml`) con las mismas tres
 banderas que `Chrono`: `menuOpen` (la config), `expanded` (el control) y `active`
@@ -2138,7 +2106,15 @@ wf-recorder -f <fichero> -c h264_vaapi -b 0 -r <fps> -o <output> \
             [-g "<x>,<y> <W>x<H>"]
 ```
 
-Y de esos flags, cinco no son lo que parecen:
+…y en modo **ventana** no se lanza esa, sino esta otra (el porqué, en «Grabar una
+ventana»):
+
+```
+niri-window-rec --window <id> --output <fichero> --fps <fps> \
+                [--audio @DEFAULT_AUDIO_SINK@.monitor | --no-audio]
+```
+
+De la primera, cinco flags no son lo que parecen:
 
 - **`-b 0` NO es el bitrate.** En wf-recorder 0.6.0 la opción corta `-b` es
   `--bframes` (el bitrate de toda la vida fue `-B`, y aquí `-B` es
@@ -2199,7 +2175,9 @@ esperar, y un `.mp4` al que le matan el proceso a bruto no tiene cabecera: es
 inservible. Así que parar es `recProc.signal(2)` (SIGINT), que wf-recorder trata
 como parada **graciosa** y remata el fichero (`GRACEFUL_TERMINATION_SIGNALS` =
 SIGTERM/SIGINT/SIGHUP, `main.cpp:39`). El `running = false` queda como red, en
-un `Timer` de 3 s por si el proceso se negara a morir.
+un `Timer` de 3 s por si el proceso se negara a morir. `niri-window-rec` recoge las
+dos señales igual de bien —con un **self-pipe** en el bucle de PipeWire, ver «Grabar
+una ventana»— y remata su `.mp4` cerrando el `stdin` de ffmpeg y esperándolo.
 
 **Pausar es cerrar el trozo y abrir otro**, y se sustituyó a un SIGSTOP/SIGCONT
 que ya no está en el código. La razón está medida. Al congelar el proceso con
@@ -2443,20 +2421,34 @@ al menú de captura.
 > `965,58 945x1012`: `-g 965,58 944x1012` (el 945 se queda en 944 por el
 > redondeo a pares) y un `.mp4` de **944×1012** con audio.
 
-### El grabador no sigue a la ventana: graba el área donde estaba
+### Grabar una ventana: la captura la hace niri, y la sigue
 
-No es una decisión del shell, es que no hay otra cosa: `wf-recorder` solo conoce
-`-o` (la pantalla entera) y `-g "x,y WxH"` (un rectángulo) —comprobado en su
-`--help`— y **un rectángulo se queda quieto mientras graba**. Lo que sale en el
-vídeo es lo que haya en esos píxeles en cada instante, así que si mueves el foco
-a otra ventana, si la vista se desplaza, si redimensionas la elegida o si te vas
-a otro escritorio, lo que hay dentro del área cambia y la ventana se va de ahí.
+Por la vía de `wf-recorder` no hay nada que hacer: solo conoce `-o` (la pantalla
+entera) y `-g "x,y WxH"` (un rectángulo) —comprobado en su `--help`— y **un
+rectángulo se queda quieto mientras graba**. Lo que sale en el vídeo es lo que haya
+en esos píxeles en cada instante, así que si mueves el foco a otra ventana, si la
+vista se desplaza, si redimensionas la elegida o si te vas a otro escritorio, lo
+que hay dentro del área cambia y la ventana se va de ahí.
 
 Es justo lo que distingue este modo del de capturas: allí sí se puede ir «por
 ventana» porque el trabajo lo hace niri entero, con `screenshot-window --id` y su
 propio compositor. Pero eso es **una foto**, y `wf-recorder` solo sabe hacer
-rectángulos. Del vídeo continuo de una ventana hay que hablar aparte, porque es un
-sitio donde la respuesta fácil es falsa:
+rectángulos. Para el vídeo continuo hay otra puerta —la de niri—, y el modo ventana
+la usa: **niri captura la ventana y la sigue**, así que moverla, cambiar de
+escritorio o redimensionarla ya no rompe nada. El reparto queda así:
+
+| modo        | quién captura                              | sigue a la ventana |
+| ----------- | ------------------------------------------ | ------------------ |
+| pantalla    | `wf-recorder -o`                           | —                  |
+| región      | `wf-recorder -g`                           | no                 |
+| **ventana** | **niri, por screencast** (`niri-window-rec`) | **sí**           |
+
+Y como la captura ya no es un rectángulo congelado, los dos avisos que este modo
+tenía —«la ventana no está donde se eligió» y «no cabe en la pantalla»— **dejan de
+tener sentido** en él: están explicados más abajo, con lo que les pasa ahora.
+
+Del vídeo continuo de una ventana hay que hablar aparte, porque es un sitio donde
+la respuesta fácil es falsa:
 
 > **Ojo con lo que sigue.** Se escribe a menudo que niri no puede emitir vídeo de una
 > ventana porque «solo publica `CreateSession`». Es **falso**, y el error es de
@@ -2484,11 +2476,27 @@ sitio donde la respuesta fácil es falsa:
 > `niri msg action set-dynamic-cast-window`, que además cambia el objetivo en
 > caliente).
 >
-> **No se usa, y no es porque niri no pueda.** Se llegó a medir hasta el final: un
-> cliente nativo de PipeWire escrito para la ocasión (unos 800 líneas de C) enlaza
-> el nodo, importa los dmabuf de la ventana, la sigue cuando se mueve, cambia de
-> escritorio o se redimensiona, y entrega los fotogramas a `ffmpeg`. Las tres
-> piezas que había que resolver están medidas y son estas:
+> **Dos detalles de la señal que cuestan una tarde cada uno.** (1)
+> `PipeWireStreamAdded` es una señal del **objeto de STREAM**, no de la sesión, así
+> que hay que suscribirse con el `object-path` del stream que devolvió
+> `RecordWindow`; escuchando la sesión no llega nunca y el fallo se ve como un
+> timeout sin mensaje. (2) El `GMainLoop` de la espera tiene que existir **antes** de
+> suscribirse y del `Start`: la señal puede entregarse durante el propio `Start`, y
+> con el bucle creado después esa entrega se pierde y se esperan 10 s por algo que ya
+> había llegado.
+>
+> **Con una ventana que ya no está, niri no falla: cierra la sesión.** Un
+> `RecordWindow` con un id inventado contesta un stream igual de contento, y el error
+> de verdad llega como la señal `Closed()` de la sesión, que se emite en el acto. Se
+> escucha, y así el panel dice *«esa ventana ya no está abierta»* al instante en vez
+> de esperar al timeout. Importa porque entre el clic del selector y el arranque la
+> ventana se puede cerrar, y ese es un caso real.
+>
+> **Se usa, y el cliente es `scripts/niri-window-rec`** (C, en el repo, compilado con
+> `make -C scripts`). Enlaza el nodo, importa los dmabuf de la ventana, la sigue
+> cuando se mueve, cambia de escritorio o se redimensiona, y entrega los fotogramas
+> a `ffmpeg`, que codifica con `h264_vaapi` en la misma GPU que dibuja. Las piezas
+> que había que resolver están todas medidas, y son estas:
 >
 > - **GStreamer no lo puede abrir** (sigue siendo cierto, y es lo que motivó
 >   escribir el cliente): `pipewiresrc` acaba siempre en `stream error:
@@ -2516,11 +2524,57 @@ sitio donde la respuesta fácil es falsa:
 >   `Format` fixado el enlace falla con `no more input formats` y se muere en el
 >   primer resize. El tamaño va como rango completo (`0..0x7fffffff`) porque un
 >   tamaño fixado nunca casaría con el nuevo.
+> - **El id del nodo va en el `target_id` del enlace, no en una propiedad.** Este fue
+>   el fallo más caro: ponerlo en `PW_KEY_TARGET_OBJECT` deja el enlace **sin
+>   formato** —el stream se queda «paused», sin puertos—, porque esa clave la compara
+>   WirePlumber contra `object.serial`, que **no** es el id local del nodo (lo prueba
+>   `/usr/share/wireplumber/scripts/linking/find-defined-target.lua`: `target.object`
+>   ↔ `object.serial`, `node.target` ↔ `node.id`). El id va como argumento
+>   `target_id` de `pw_stream_connect`. El síntoma era un enlace vacío con «no more
+>   input formats», que apunta a otro sitio por completo.
+> - **El canal es B,G,R,X.** Lo que niri entrega es `BGRx` (spa_fmt 8), que en
+>   `ffmpeg` es **`-pix_fmt bgr0`**: ni `bgra` (que intercambia el rojo y el azul) ni
+>   `rgb0` (que los deja al revés). Comparado el fotograma grabado con un
+>   `niri msg action screenshot-window` de la misma ventana: **0 píxeles distintos**
+>   con `bgr0`, y de por medio con los otros dos.
+> - **Los fotogramas de niri van por daño, no por reloj.** Un nodo de screencast solo
+>   entrega fotograma cuando la ventana cambia: con la ventana quieta se midió **1
+>   fotograma en 12 s**, y un `.mp4` así no es un vídeo de 60 fps, es un puñado de
+>   imágenes. Por eso el binario tiene un **temporizador en el bucle de PipeWire** que
+>   reemite el último fotograma al ritmo pedido. Medido: ventana animada → 270
+>   fotogramas en 9 s (30 fps exactos), ventana quieta → 239 en 8 s.
+> - **Y el apagado, que costó lo suyo.** `pw_loop_add_signal` dejaba el proceso
+>   colgado una de cada tres veces al parar. El SIGINT/SIGTERM se recoge ahora con un
+>   **self-pipe** (`pw_loop_add_io`): el manejador escribe un byte y el bucle lo lee y
+>   termina. Medido: 3 de 3 arranques/redimensionados/SIGINT limpios. También se
+>   ignora `SIGPIPE`, para que un `ffmpeg` muerto devuelva `EPIPE` en el `write` —y el
+>   binario termine avisando— en vez de matarlo por la señal.
 >
-> El resultado era correcto: la salida coincidía **píxel a píxel** con un
+> El resultado es correcto: la salida coincide **píxel a píxel** con un
 > `niri msg action screenshot-window` de la misma ventana (0 píxeles distintos con
-> `magick compare -metric AE`). Se dejó todo fuera del paquete: el grabador sigue
-> siendo `wf-recorder` grabando un rectángulo, que es lo que se pidió.
+> `magick compare -metric AE`). Y comprobado de punta a punta desde la shell: ventana
+> animada a 60 fps, `.mp4` con vídeo **y** audio, dos trozos pegados tras una pausa y
+> el error de una ventana cerrada dicho al instante.
+>
+> **Lo que cuesta: el lienzo se fija al primer tamaño.** Cuando la ventana se
+> redimensiona a mitad de grabación, niri cambia el tamaño del stream y hay que
+> decidir qué hacer con los fotogramas de otro tamaño. Aquí se **fija el lienzo al
+> tamaño del primer fotograma** y a partir de ahí se recorta (si la ventana crece) o
+> se rellena de negro (si encoge). Es gratis y el `.mp4` siempre es válido, al revés
+> que reescalar, que obligaría a recodificar. Medido: 945×1014 → 700×1014 → 700×500
+> conserva el lienzo y no rompe nada. Si redimensionas **durante una pausa**, el trozo
+> siguiente nace con su propio lienzo y el pegado falla (el demuxer `concat` no mezcla
+> tamaños): se avisa con lo que diga ffmpeg, igual que con el micrófono.
+>
+> **El audio del sistema lo mete el propio binario** (`-f pulse -i
+> @DEFAULT_AUDIO_SINK@.monitor` en su mismo `ffmpeg`, con `-shortest`), que es la vía
+> que ya usaba `wf-recorder -a` y así el `.mp4` del trozo sale con sus dos pistas de
+> una vez. El **micrófono no**: sigue por su ffmpeg aparte y se pega al final, sin
+> cambiar ni una línea (ver «El micrófono va aparte»). Y el binario **calla salvo que
+> algo vaya mal**: por stderr solo sale el error, con un `grabador: ` delante que la
+> shell le quita al enseñarlo (el panel ya dice que es la grabación). Con `--verbose`
+> cuenta lo que va haciendo: formato negociado, nodo, fotogramas entregados y
+> descartados.
 >
 > ### La otra puerta, la del portal, y por qué no se toma
 >
@@ -2534,16 +2588,18 @@ sitio donde la respuesta fácil es falsa:
 > > to use it, you need a working D-Bus session, pipewire,
 > > `xdg-desktop-portal-gnome`, and running niri as a session.
 >
-> Es la misma vía que usan OBS y los navegadores, y aquí está medida parte por
-> parte. **Falta un paquete**, y está en el árbol: `extra/xdg-desktop-portal-gnome`
-> 50.0-1. No está instalado, y por eso el portal no expone la interfaz: el demonio
-> `org.freedesktop.portal.Desktop` sí está corriendo, con el backend de gtk
-> cargado, pero al introspectar `/org/freedesktop/portal/desktop` no aparece
-> `org.freedesktop.portal.ScreenCast` entre las interfaces. Los backends
-> instalados son `cosmic`, `gnome-keyring`, `gtk` y `kwallet`; el de cosmic trae
+> Es la misma vía que usan OBS y los navegadores. **Faltaba un paquete**, y está en
+> el árbol: `extra/xdg-desktop-portal-gnome` 50.0-1. Sin él el portal no exponía la
+> interfaz: el demonio `org.freedesktop.portal.Desktop` sí estaba corriendo, con el
+> backend de gtk cargado, pero al introspectar `/org/freedesktop/portal/desktop` no
+> aparecía `org.freedesktop.portal.ScreenCast` entre las interfaces. Los backends
+> instalados eran `cosmic`, `gnome-keyring`, `gtk` y `kwallet`; el de cosmic trae
 > `ScreenCast` y `Screenshot`, pero declara `UseIn=COSMIC`, así que con
-> `XDG_CURRENT_DESKTOP=niri` no se carga. El de gtk de este paquete no declara
-> ninguna de las dos.
+> `XDG_CURRENT_DESKTOP=niri` no se carga, y el de gtk no declara ninguna de las dos.
+> **Instalado**, el portal expone `ScreenCast` (`AvailableSourceTypes = 7`: pantalla y
+> ventana, `version = 5`). Eso fue lo que arregló **compartir pantalla en Discord**,
+> que es por donde entró este hilo, y no tiene nada que ver con el grabador de la
+> shell.
 >
 > **La configuración también está hecha**, y la trajo el propio niri
 > (`pacman -Ql niri`): `/usr/share/xdg-desktop-portal/niri-portals.conf`
@@ -2561,23 +2617,23 @@ sitio donde la respuesta fácil es falsa:
 > `org.freedesktop.impl.portal.*`, y el ejemplo del propio manual de
 > `portals.conf` es justo `org.freedesktop.impl.portal.ScreenCast=gnome`.
 >
-> **Por qué esa puerta tampoco se toma** (la de D-Bus ya está resuelta con el
-> cliente nativo): el portal no devuelve el nodo, devuelve un **descriptor de
-> fichero de PipeWire**, y `pipewiresrc` ese sí lo acepta (propiedad `fd=`), así
-> que además de instalarlo habría que pasarle ese descriptor desde otro proceso,
-> que no está comprobado. La tubería se montaría con `gst-plugins-good` 1.28.7-2
-> (también en el árbol, con `x264enc` y `mp4mux`); `pipewiresrc` ya está instalado.
+> **Por qué esa puerta no se toma para el grabador** (para el vídeo de una ventana ya
+> está resuelta con el cliente nativo, y así se conserva el selector de aquí): el
+> portal no devuelve el nodo, devuelve un **descriptor de fichero de PipeWire**, y
+> `pipewiresrc` ese sí lo acepta (propiedad `fd=`), así que además de instalarlo
+> habría que pasarle ese descriptor desde otro proceso, que no está comprobado. La
+> tubería se montaría con `gst-plugins-good` 1.28.7-2 (también en el árbol, con
+> `x264enc` y `mp4mux`); `pipewiresrc` ya está instalado.
 >
-> **Lo que costaría, sin adornos:** (1) la ventana se elige en el diálogo del
-> portal, no en el selector de esta shell; (2) el punto anterior; (3) el audio se
-> rehace, porque el de ahora lo saca `wf-recorder`. Lo que **no** cambiaría: el
-> pill, el panel, los estados, los trozos y los errores. Y los dos avisos de más
-> (el de movimiento y el de «no cabe») sobrarían, porque cuando manda la ventana
-> no aplican.
+> **Lo que costaría, sin adornos:** (1) la ventana se elige en el diálogo del portal,
+> no en el selector de esta shell —y con ese diálogo se pierden el encuadre en vivo y
+> el resaltado de la ventana bajo el cursor—; (2) el punto anterior; (3) el audio se
+> rehace, porque el de ahora lo saca `wf-recorder`.
 >
-> **Decisión: no se toma ninguna de las dos.** Se sigue grabando el área con sus
-> dos avisos —que es lo pedido— y esto queda escrito como la lista de lo que
-> haría falta y de lo que falta por medir.
+> **Decisión: para el grabador no se toma.** El vídeo continuo de una ventana lo da
+> el cliente nativo de la puerta de D-Bus, que es la que deja elegir en el selector
+> de aquí, y el portal se queda para lo que sí lo necesita: Discord y las demás
+> aplicaciones.
 >
 > ### Los dotfiles de iNiR: se miraron y no resuelven esto
 >
@@ -2601,24 +2657,26 @@ sitio donde la respuesta fácil es falsa:
 > porque `screenshot-window-id.sh` copia el PNG al portapapeles a propósito justo
 > después, para el aviso con la vista previa.)
 
-> **Lo que sí se hace es decirlo.** Mientras se graba una ventana se vigila su
-> rectángulo con el mismo polledor que usa el picker (`watchWindow()` /
-> `checkWatched()`, en `Screenshot.qml`), y en cuanto deja de estar donde se
-> eligió salta un aviso, **una vez por grabación**:
-> *«La ventana no está donde se eligió — El vídeo sigue grabando el área que
-> elegiste, no la ventana»*. Sin eso el síntoma es un vídeo que graba otra cosa sin
-> explicación, que es justo lo que no se puede leer como fallo.
+> **El aviso de «se ha movido» ya no se usa, y la vigilancia tampoco.** Con la
+> captura en manos de niri la ventana se puede mover, cambiar de escritorio o
+> redimensionar sin que el vídeo se entere, así que avisar de que «el vídeo sigue
+> grabando el área donde estaba» sería **mentira**: ese aviso describía al
+> `wf-recorder` de antes. Por eso `Screenshot.pickLaunch()` no arma la vigilancia
+> cuando `Record` ha cogido el camino nativo (`Record._native`), y `noteWindowMoved()`
+> se planta si se le llama con una grabación nativa en marcha: ni se consulta la
+> posición ni salta nada. El polledor (`watchWindow()` / `checkWatched()`) sigue ahí
+> para el único caso en que una «ventana» acaba siendo un rectángulo: cuando el
+> selector no trae id y `Record` cae a `wf-recorder -g`.
 >
-> La comparación va con 4 px de margen y solo se hace si la lista de ventanas
-> viene poblada: con la lista vacía no se distingue si la ventana se fue o si el
-> poll no pudo leer nada de niri, y un aviso falso es peor que ninguno. Medido:
-> con el layout quieto el rectángulo no se movió **ni un píxel en 83 pasadas** del
-> poll (10 s), y al desplazar la vista saltó a la primera.
->
-> El aviso va por el servidor de notificaciones de la propia shell y no por el
-> panel, porque durante la grabación el panel está cerrado: es la misma superficie
-> que ya usa «Grabación guardada», que es donde el usuario mira cuando algo
-> pasa. Se rearma en `_begin()`, así que una grabación nueva vuelve a avisar.
+> (El aviso se manda **una vez por grabación** y por el servidor de notificaciones de
+> la propia shell y no por el panel, porque durante la grabación el panel está
+> cerrado: es la misma superficie que ya usa «Grabación guardada», que es donde el
+> usuario mira cuando algo pasa. La comparación va con 4 px de margen y solo se hace
+> si la lista de ventanas viene poblada: con la lista vacía no se distingue si la
+> ventana se fue o si el poll no pudo leer nada de niri, y un aviso falso es peor que
+> ninguno. Medido, cuando se usaba: con el layout quieto el rectángulo no se movió
+> **ni un píxel en 83 pasadas** del poll (10 s), y al desplazar la vista saltó a la
+> primera. Se rearma en `_begin()`, así que una grabación nueva vuelve a avisar.)
 
 > Trampa de recursión, escrita aquí porque no es evidente: `Record.openMenu()` y
 > `Record.openOptions()` llaman a `Screenshot.resetRec()`, **nunca** a
@@ -2626,6 +2684,12 @@ sitio donde la respuesta fácil es falsa:
 > llamarla desde el grabador se llamaría a sí mismo sin fin.
 
 ### Si la ventana no cabe en la pantalla: se graba la parte que se ve
+
+> Esto es cosa del camino de `wf-recorder`, o sea **la región** y el caso raro en que
+> una «ventana» acaba siendo un rectángulo (el selector sin id, ver arriba). Grabar
+> una **ventana** con niri no lo necesita: niri captura la ventana entera, quepa o
+> no, porque no hay ningún `-g` que acotar. Se deja escrito porque el acotado sigue
+> vivo en los otros dos caminos.
 
 Eligiendo una ventana más grande que la pantalla —Chrome ocupa 1900 px de ancho en
 un eDP-1 de 1920— el rectángulo congelado se salía por la derecha, y lo que salía
@@ -2735,12 +2799,29 @@ no está, el panel **no finge**: el botón sale apagado y a su izquierda está e
 comando exacto (`sudo pacman -S wf-recorder`). Un botón que no hace nada y
 ningún sitio donde decir por qué es la peor forma de fallar.
 
+> Ojo con leer eso como «hace falta `wf-recorder` para todo»: el modo **ventana** no
+> lo usa (lo hace `scripts/niri-window-rec`), pero el sondeo se deja como está —un
+> solo `command -v`— porque el pegado de los trozos y el micrófono sí son `ffmpeg` y
+> porque un `wf-recorder` que falta es un problema de la máquina, no solo del modo.
+> Lo que **sí** hay que tener compilado para grabar una ventana es el binario del
+> repo: si falta, el proceso ni arranca y el panel lo dice con el error del sistema
+> (`make -C scripts` lo construye; sus dependencias están en «La lista completa»).
+
 Cuando algo falla de verdad, el mensaje son **dos cosas**: lo que cuenta el
-**código de salida** y, si la hubo, la **última línea de stderr** de wf-recorder
-(`_shortError`; al arrancar escribe varias de diagnóstico —qué código, qué
-filtro, si activó el dmabuf— y la que importa es la última). Y se reabre el panel
-de configuración, que es donde está el botón y el texto del error, en vez de
-dejar el fallo solo en una notificación que ya se habrá perdido.
+**código de salida** y, si la hubo, la **última línea de stderr** del programa que
+falló (`_shortError`; wf-recorder al arrancar escribe varias de diagnóstico —qué
+código, qué filtro, si activó el dmabuf— y la que importa es la última). Y se
+reabre el panel de configuración, que es donde está el botón y el texto del error,
+en vez de dejar el fallo solo en una notificación que ya se habrá perdido.
+
+> **En el modo ventana el mensaje es el del binario, tal cual.** `niri-window-rec`
+> ya escribe su motivo en castellano y con sentido —*«esa ventana ya no está
+> abierta»*, *«el video de la ventana se cortó»*—, así que `_failMsg()` lo enseña él
+> solo, sin el *«niri-window-rec terminó con el código 1»* delante, que no aportaría
+> nada. Solo cuando **no** hay stderr (una muerte por señal, por ejemplo) se cae a la
+> frase del código. Y el nombre del programa que sale en esas frases es
+> **paramétrico** (`{p}`, de `Record._recorderName`): decir «wf-recorder se estrelló»
+> con una grabación de ventana sería nombrar a un programa que no ha corrido.
 
 Lo del código de salida tiene un detalle que no es evidente: **Quickshell no
 devuelve 128+señal como hace un shell, sino el número de la señal tal cual**
@@ -2785,13 +2866,14 @@ cara se queda mientras la grabación siga viva.
 
 `PanelCatcher` replica una sola silueta para el grabador, `recordX`, porque los
 dos paneles comparten estado y medidas. `recordX` lee
-`Settings.islandRecordWidth` y no `islandTimerWidth` aunque hoy los dos valgan
-320×172: son dos claves distintas para dos paneles que hoy coinciden, y si uno se
-redimensionase la silueta del otro no debe moverse con él. Por eso
+`Settings.islandRecordWidth` y no `islandTimerWidth` —hoy no valen lo mismo,
+380×230 contra 320×172, que es justo el caso que se quería dejar abierto cuando
+sí coincidían—: son dos claves distintas para dos paneles que coincidían, y si uno
+se redimensiona la silueta del otro no debe moverse con él. Por eso
 `recCfgOpen` y `recOpen` se funden en un `recOpen` a secas: eran dos siluetas
 distintas para la misma forma. Y por el mismo motivo el temporizador usa
 `timerOpen` (`configOpen || expanded`) y `timerX`, y no comparte silueta con el
-grabador aunque midan igual.
+grabador aunque midieran igual.
 
 > El panel de control del grabador **no** va en la ranura exterior de las
 > burbujas, y no por capricho: esa ranura la ocupan los medios por fuera (el

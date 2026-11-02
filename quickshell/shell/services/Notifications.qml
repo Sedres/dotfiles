@@ -36,6 +36,9 @@ Singleton {
     onNotification: notification => root.onArrived(notification)
   }
 
+  // Contador de no leídas (para el badge del pill).
+  property int unreadCount: 0
+
   // ── Estado del banner ──────────────────────────────────────────────────────
   property bool osdActive: false
   property QtObject current: null
@@ -119,6 +122,9 @@ Singleton {
       return;
     }
 
+    // Contador de no leídas (badge del pill).
+    root.unreadCount++
+
     // Silencio activado: sin banner ni morph, no se molesta a lo que esté
     // abierto (OSD, vista "hoy", etc.); solo queda en el historial.
     if (root.muted) {
@@ -195,6 +201,7 @@ Singleton {
   // Vacía el historial de la vista "hoy".
   function clearHistory(): void {
     root.history.clear();
+    root.unreadCount = 0;
   }
 
   // ── Historial agrupado (vista "hoy") ───────────────────────────────────────
