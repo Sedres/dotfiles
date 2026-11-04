@@ -5,9 +5,13 @@
 // ============================================================================
 
 debug {
-    // Fuerza el uso de un render-DRM concreto (útil con NVIDIA / multimonitor)
-    render-drm-device "/dev/dri/renderD129"
-
-    // Ignora un render-DRM específico
-    ignore-drm-device "/dev/dri/renderD128"
+    // NOTA (2026-11-04): en el equipo original esto forzaba
+    //   render-drm-device "/dev/dri/renderD129"   (NVIDIA propietaria)
+    //   ignore-drm-device  "/dev/dri/renderD128"  (Intel)
+    // Tras reinstalar, la NVIDIA usa `nouveau` y esa combinación impedía
+    // arrancar niri. Sin forzar, niri elige el render-DRM disponible.
+    // Si vuelves a instalar el driver NVIDIA propietario y quieres forzarlo,
+    // comprueba antes: ls -l /dev/dri/by-path/
+    // render-drm-device "/dev/dri/renderD129"
+    // ignore-drm-device "/dev/dri/renderD128"
 }

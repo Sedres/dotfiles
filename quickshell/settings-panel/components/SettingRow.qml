@@ -77,7 +77,7 @@ Item {
   property bool grouped: false
   readonly property bool numeric: root.def && (root.def.type === "int" || root.def.type === "float")
   readonly property bool compact: root.def && ["shell-wifi", "shell-bluetooth",
-    "shell-wired", "shell-vpn"].indexOf(root.def.section) >= 0
+    "shell-wired"].indexOf(root.def.section) >= 0
   // En una tarjeta con deslizador, la etiqueta y su explicación van ARRIBA y el
   // control ocupa la línea de abajo. En una fila suelta —switch, campo, enum o
   // número sin pareja— se conserva la disposición horizontal. Esto evita que
@@ -571,18 +571,6 @@ Item {
       }
       return dev !== "" ? Lang.trf("dev.conOn", { d: dev })
                         : Lang.tr("dev.conOnNoDev")
-    }
-    if (root.def.action === "vpn:estado") {
-      if (!Devices.conListo) return ""
-      if (Devices.vpnOcupada) return Lang.tr("dev.vpnBusy")
-      if (!Devices.tunelActivo) return Lang.tr("dev.tunelOff")
-      var per = ""
-      for (var v2 = 0; v2 < Devices.conexiones.length; v2++) {
-        var cv = Devices.conexiones[v2]
-        if (cv.tipo === "vpn" && cv.activo) { per = cv.nombre; break }
-      }
-      return per !== "" ? Lang.trf("dev.tunelPerfil", { n: per })
-                        : Lang.tr("dev.tunelCli")
     }
     if (root.def.action === "nf:estado") {
       if (Devices.formPerfil === "") return ""

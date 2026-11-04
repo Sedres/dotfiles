@@ -131,10 +131,6 @@ var STRINGS = {
   "snd.appPlaying": { es: "Reproduciendo", en: "Playing" },
   "snd.appMixed":   { es: "Mute parcial", en: "Partially muted" },
   "snd.appStreamsCount": { es: "{n} flujos de audio", en: "{n} audio streams" },
-  "vpn.profiles":   { es: "Perfiles", en: "Profiles" },
-  "vpn.killswitch": { es: "Cambiar deja un instante sin túnel (killswitch de pago)", en: "Switching leaves a moment without tunnel (paid killswitch)" },
-  "vpn.noProfiles": { es: "Sin perfiles guardados", en: "No saved profiles" },
-  "vpn.freePlan":   { es: "El plan gratis no deja elegir servidor, y el cliente conecta siempre al mismo. Para elegir de verdad: descarga los .conf WireGuard de los servidores Free desde tu cuenta de Proton (proton.me/account → VPN) e impórtalos:", en: "The free plan does not let you pick a server, and the client always connects to the same one. To really choose: download the Free servers WireGuard .conf from your Proton account (proton.me/account → VPN) and import them:" },
   // ── Medios ───────────────────────────────────────────────────────────────
   "media.none":  { es: "Sin reproductor activo", en: "No active player" },
   "media.close": { es: "Cerrar", en: "Close" },
@@ -182,8 +178,6 @@ var STRINGS = {
   "lock.err.maxTries": { es: "Demasiados intentos", en: "Too many attempts" },
   "lock.err.failed":  { es: "Contraseña incorrecta", en: "Wrong password" },
   "lock.err.verify":  { es: "No se pudo verificar la contraseña", en: "Could not verify password" },
-  // ── VPN ──────────────────────────────────────────────────────────────────
-  "vpn.err.action": { es: "No se pudo completar la acción", en: "Could not complete the action" },
   // ── Fichas del panel rápido ──────────────────────────────────────────────
   "tile.wifi":  { es: "Wi‑Fi", en: "Wi‑Fi" },
   "tile.bt":    { es: "Bluetooth", en: "Bluetooth" },
@@ -239,21 +233,5 @@ var STRINGS = {
   "bt.noAdapter":   { es: "Sin adaptador", en: "No adapter" },
   "bt.connected":   { es: "Conectado", en: "Connected" },
   "bt.devicesN":    { es: "{n} disp.", en: "{n} dev." },
-  "bt.on":          { es: "Activado", en: "On" },
-  "vpn.row.profile":  { es: "Perfil",     en: "Profile" },
-  "vpn.row.type":     { es: "Tipo",       en: "Type" },
-  "vpn.row.iface":    { es: "Interfaz",   en: "Interface" },
-  "vpn.row.server":   { es: "Servidor",   en: "Server" },
-  "vpn.row.location": { es: "Ubicación",  en: "Location" },
-  "vpn.row.proto":    { es: "Protocolo",  en: "Protocol" },
-  "vpn.row.load":     { es: "Carga",      en: "Load" },
-  "vpn.short.off": { es: "Apagado",   en: "Off" },
-  "vpn.short.on":  { es: "Conectado", en: "Connected" },
-  "vpn.busy.connecting": { es: "Conectando…", en: "Connecting…" },
-  "vpn.busy.stopping":   { es: "Cortando…",   en: "Disconnecting…" },
-  "vpn.note.profile":   { es: "La salida va por el perfil «{p}» hasta que lo desconectes. Puedes cambiar de perfil en la lista de arriba.", en: "Traffic goes through the «{p}» profile until you disconnect it. You can switch profiles in the list above." },
-  "vpn.note.nocli":     { es: "Falta el cliente de Proton VPN. Instálalo y entra en la cuenta con:", en: "The Proton VPN client is missing. Install it and sign in with:" },
-  "vpn.note.nosession": { es: "No hay sesión iniciada. Entra con tu cuenta de Proton desde la terminal:", en: "No session started. Sign in with your Proton account from the terminal:" },
-  "vpn.note.connected": { es: "Todo el tráfico sale por el túnel hasta que pulses Desconectar.", en: "All traffic goes through the tunnel until you press Disconnect." },
-  "vpn.note.free":      { es: "El plan gratis de Proton VPN conecta al servidor libre más rápido disponible. No deja elegir país: esa opción es de pago.", en: "Proton VPN free plan connects to the fastest free server available. It does not let you pick a country: that option is paid." }
+  "bt.on":          { es: "Activado", en: "On" }
 }

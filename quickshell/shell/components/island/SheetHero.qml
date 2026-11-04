@@ -5,7 +5,7 @@ import qs.services
 
 // Cabecera de una hoja: un chip con el icono, el título y un subtítulo de
 // estado, y un interruptor opcional a la derecha. Es la misma pieza en todas
-// las hojas, para que el primer vistazo sea igual en Wi‑Fi, cable, VPN…
+// las hojas, para que el primer vistazo sea igual en Wi‑Fi, cable, sonido…
 Item {
   id: root
 

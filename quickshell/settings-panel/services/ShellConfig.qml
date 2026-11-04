@@ -309,7 +309,7 @@ Singleton {
       desc: Lang.tr("set.hojaBt.d"),
       section: "shell-bluetooth" },
 
-    // ── Cableada y VPN ──
+    // ── Cableada ──
     //
     // Igual que wifi/bt: aquí solo hay filas FIJAS, y casi todas INFORMATIVAS.
     // El estado de estas se reescribe al vuelo desde `Devices` (`_estadoVivo`),
@@ -321,11 +321,7 @@ Singleton {
     { id: "wiredStatus", type: "action", action: "wired:estado", button: "",
       label: Lang.tr("set.wiredStatus"),
       desc: Lang.tr("set.wiredStatus.d"),
-      section: "shell-wired" },
-    { id: "vpnStatus", type: "action", action: "vpn:estado", button: "",
-      label: Lang.tr("set.vpnStatus"),
-      desc: Lang.tr("set.vpnStatus.d"),
-      section: "shell-vpn" }
+      section: "shell-wired" }
   ]
 
   // Secciones de la shell, en el orden en que se definen sus ajustes arriba.
@@ -380,8 +376,6 @@ Singleton {
       desc: Lang.tr("sec.bluetooth.d") },
     { id: "shell-wired", title: Lang.tr("sec.wired.t"), icon: "plugs-connected",
       desc: Lang.tr("sec.wired.d") },
-    { id: "shell-vpn", title: Lang.tr("sec.vpn.t"), icon: "shield",
-      desc: Lang.tr("sec.vpn.d") },
 
     // Los atajos de niri.
     //

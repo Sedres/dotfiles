@@ -25,49 +25,9 @@ Singleton {
   property bool ethernet: false      // hay ethernet conectado
   property bool radioOn: false       // radio wifi habilitado
 
-  // VPN sin servicio propio: se lee del `nmcli` que ya se pide (ver Vpn.qml,
-  // que documenta la regla completa).
-  //  - `vpnActive`: hay un túnel levantado AHORA (lo que enciende el tile).
-  //  - `vpnDevice`/`vpnType`: el nombre del dispositivo y su clase, para el texto
-  //    de la hoja cuando el túnel no lo levanta el cliente de Proton y no hay
-  //    nombre de servidor que enseñar.
-  // El tipo `dummy` del killswitch de Proton queda fuera a propósito: es una
-  // interfaz de font que sale activada junto al túnel pero NO es el túnel, y
-  // contarla encendería el tile estando apagado. `tun` tampoco se cuenta: la usan
-  // cosas que no son VPN y sin nombre de perfil no hay forma de saberlo aquí.
-  property bool vpnActive: false
-  property string vpnDevice: ""
-  property string vpnType: ""
-
-  // Perfiles VPN GUARDADOS en NetworkManager —los que se importan a mano con
-  // `nmcli con import type wireguard file X.conf`, que es la única forma de
-  // elegir servidor con un plan gratis—. La diferencia con el de arriba: estos
-  // PERSISTEN (el cliente de Proton crea la conexión al conectar y la borra al
-  // cortar, así que nunca están en la lista).
-  //
-  // A diferencia también del resto, NO sale de la consulta de entorno: se lee A
-  // DEMANDA, al abrir la hoja de la VPN (`refreshVpnProfiles`). Son datos que no
-  // cambian solos y que solo se miran cuando hay una lista que pintar, así que
-  // meterlos en el camino caliente sería un `nmcli con show` (que lista todo el
-  // wifi incluido) cada 15 s para nada.
-  ListModel {
-    id: vpnProfilesModel
-  }
-  readonly property var vpnProfiles: vpnProfilesModel
-
-  // Nombre del perfil que está levantado ahora, o "" si el túnel actual no viene
-  // de un perfil guardado (es el cliente de Proton, o lo que sea).
-  property string activeVpnProfile: ""
-
-  // Tipos que cuentan como VPN. Es la MISMA lista que usa el `awk` de
-  // `envProcess`, escrita aquí para que añadir un tipo sea un cambio en un sitio:
-  // `dummy` (la interfaz del killswitch) y `tun` quedan fuera por lo que dice el
-  // aviso de `vpnActive`.
-  readonly property var vpnTypes: ["wireguard", "openvpn", "vpn", "ipsec"]
-
   // Tipo de la conexión PRIMARIA de NetworkManager: "wifi" o "ethernet", o ""
   // si no hay ninguna ruta por defecto física (sin internet, o el default va
-  // por un túnel VPN — ahí interesa el soporte físico, no el túnel). Es lo que
+  // por otra interfaz — ahí interesa el soporte físico). Es lo que
   // dirime qué icono manda cuando wifi y cable están activos a la vez: al
   // compartir internet por cable, el wifi sigue conectado (es el que da
   // internet) y sin esto el icono se quedaba en wifi y no reflejaba el cable.
@@ -139,10 +99,7 @@ Singleton {
       "case \"$t\" in ethernet|wifi) echo \"$t\"; break;; esac; done); " +
       "ct=$(LC_ALL=C nmcli -t -f NAME,TYPE connection show 2>/dev/null); " +
       "c=$(printf '%s\\n' \"$ct\" | sed -n 's/:802-11-wireless$//p' | tr '\\n' ';'); " +
-      "v=$(printf '%s\\n' \"$st\" | awk -F: '$3==\"connected\" && " +
-      "($2==\"wireguard\" || $2==\"vpn\" || $2==\"openvpn\" || $2==\"ipsec\") " +
-      "{print $1\"|\"$2; exit}'); " +
-      "echo \"${r:-disabled}|${e:-n}|${w:-n}|${c}|${p}|${v:-n}\""]
+      "echo \"${r:-disabled}|${e:-n}|${w:-n}|${c}|${p}\""]
     onFinished: (out, code) => {
       network.onEnvData(String(out).trim())
       if (!network._envRefreshPending) return
@@ -156,41 +113,6 @@ Singleton {
   // no como variable dentro de la función para que se pueda leer desde el
   // `onExited` del proceso.
   property bool _envRefreshPending: false
-
-  // ── Perfiles VPN guardados (lectura A DEMANDA, ver `refreshVpnProfiles`) ────
-  //
-  // Dos `nmcli con show` en UN proceso, marcados con `#a` (todos) y `#x` (los
-  // activos) para saber qué sección es cuál. Las dos piden los MISMOS campos —
-  // NAME,TYPE,DEVICE — a propósito: con la misma forma de fila, el reparto de
-  // campos es un caso y no dos, y DEVICE viene vacío en los inactivos
-  // ("NOMBRE:TIPO:"), que es justo lo que hace falta para saber que no hay.
-  //
-  // Se guardan las líneas CRUDAS y se comparan crudo con crudo, sin desescapar
-  // antes: nmcli escapa ':' y '\' en modo `-t`, y un nombre de conexión puede
-  // llevar los dos. Partirlo por ':' en shell parte de más.
-  StdioProcess {
-    id: vpnListProcess
-    command: ["sh", "-c",
-      "echo '#a'; LC_ALL=C nmcli -t -f NAME,TYPE,DEVICE con show 2>/dev/null; " +
-      "echo '#x'; LC_ALL=C nmcli -t -f NAME,TYPE,DEVICE con show --active 2>/dev/null"]
-    onFinished: (out, code) => {
-      var lines = String(out).split("\n")
-      for (var i = 0; i < lines.length; i++) network.onVpnProfileLine(lines[i])
-      network.commitVpnProfiles()
-    }
-  }
-
-  property var _vpnProfileAll: []
-  property var _vpnProfileActive: []
-  property string _vpnProfileSection: ""
-
-  function refreshVpnProfiles(): void {
-    if (vpnListProcess.running) return
-    network._vpnProfileAll = []
-    network._vpnProfileActive = []
-    vpnListProcess.command = vpnListProcess.command
-    vpnListProcess.start()
-  }
 
   // Reparte una fila `NOMBRE:TIPO:DEVICE` desde la DERECHA. Ni el tipo ni el
   // dispositivo llevan ':' (son palabras cortas de NetworkManager), así que los
@@ -216,78 +138,12 @@ Singleton {
       .replace(/\u0001/g, ":")
   }
 
-  function onVpnProfileLine(raw: string): void {
-    var line = raw.trim()
-    if (line === "") return
-    if (line === "#a") { network._vpnProfileSection = "a"; return }
-    if (line === "#x") { network._vpnProfileSection = "x"; return }
-    if (network._vpnProfileSection === "a")
-      network._vpnProfileAll = network._vpnProfileAll.concat([line])
-    else if (network._vpnProfileSection === "x")
-      network._vpnProfileActive = network._vpnProfileActive.concat([line])
-  }
-
-  // Se llama al terminar el proceso: las dos secciones ya están.
-  function commitVpnProfiles(): void {
-    var out = []
-    var activos = []
-    for (var i = 0; i < network._vpnProfileActive.length; i++) {
-      var r = network.splitNmRow(network._vpnProfileActive[i])
-      if (r === null || network.vpnTypes.indexOf(r.type) < 0) continue
-      activos.push({ name: network.unescapeNm(r.name), device: r.device })
-    }
-    for (var j = 0; j < network._vpnProfileAll.length; j++) {
-      var fila = network.splitNmRow(network._vpnProfileAll[j])
-      if (fila === null) continue
-      if (network.vpnTypes.indexOf(fila.type) < 0) continue
-      var arriba = false
-      for (var k = 0; k < activos.length; k++)
-        if (activos[k].name === network.unescapeNm(fila.name)) arriba = true
-      out.push({
-        // Nombre DESESCAPADO ya en el modelo, para poder pasarlo tal cual a
-        // `nmcli con up`: si se desescapara al pintar y no al actuar, el clic
-        // fallaría con un nombre que NetworkManager no reconoce.
-        name: network.unescapeNm(fila.name),
-        type: fila.type,
-        up: arriba
-      })
-    }
-    network._vpnActiveRows = activos
-    network._pickActiveProfile()
-    vpnProfilesModel.clear()
-    for (var m = 0; m < out.length; m++) vpnProfilesModel.append(out[m])
-  }
-
-  property var _vpnActiveRows: []
-
-  // CUÁL de los perfiles activos es "el" túnel. No es trivial y tiene que decidirse
-  // aquí: NetworkManager DEJA tener más de una conexión VPN activa a la vez (se
-  // comprobó activating dos perfiles), así que con dos levantados el último de la
-  // lista no es necesariamente el dueño del dispositivo que enciende el tile.
-  // La respuesta es el que tiene el MISMO dispositivo que `vpnDevice`, que es el
-  // que se sabe por `dev status`. Sin coincidencia (un túnel levantado por otro
-  // cliente, o un perfil sin dispositivo) se cae al primero activo, que es lo
-  // menos malo que se puede decir sin inventar.
-  function _pickActiveProfile(): void {
-    var primero = ""
-    var elegido = ""
-    var rows = network._vpnActiveRows
-    for (var i = 0; i < rows.length; i++) {
-      if (primero === "") primero = rows[i].name
-      if (network.vpnDevice !== "" && rows[i].device === network.vpnDevice) {
-        elegido = rows[i].name
-        break
-      }
-    }
-    network.activeVpnProfile = elegido !== "" ? elegido : primero
-  }
-
   // ── Detalles de red (IPv4) de la conexión ACTIVA — lectura A DEMANDA ─────────
   //
   // Qué conexión se edita lo decide la conexión FÍSICA en uso: la primaria de
   // NetworkManager (la Wi‑Fi si vas por Wi‑Fi, la cableada si vas por cable),
   // que es la misma que decide el icono de la isla (`primary`). Se lee A DEMANDA,
-  // al abrir la hoja de ajustes IPv4, por el mismo motivo que los perfiles VPN:
+  // al abrir la hoja de ajustes IPv4:
   // es un dato que no cambia solo y que solo se mira cuando hay algo que pintar,
   // así que meterlo en el refresco de 15 s sería otro `nmcli` para nada.
   //
@@ -735,21 +591,20 @@ Singleton {
       listProcess.command = listProcess.command
       listProcess.start()
     }
-    // La lectura de entorno (radio/ethernet/wifi/túnel) no tiene buffer, así que
+    // La lectura de entorno (radio/ethernet/wifi) no tiene buffer, así que
     // una petición que llega mientras corre no se pierde: se APUNTA y se sirve
     // en cuanto termina. Sin esto, el refresco se descartaba en silencio y el
     // estado se quedaba viejo hasta el siguiente evento del monitor — hasta
-    // 15 s, que es lo que tardaba en encenderse la VPN que se acababa de
-    // levantar.
+    // 15 s.
     if (!envProcess.running) { envProcess.command = envProcess.command; envProcess.start() }
     else network._envRefreshPending = true
   }
 
   function onEnvData(data: string): void {
     var f = data.trim().split("|")
-    // 6 campos: radio, ethernet, wifi, nombres de conexión, tipo primario y
-    // túnel. Con 5 se descartaba la línea entera y se perdían wifi y ethernet.
-    if (f.length < 6) return
+    // 5 campos: radio, ethernet, wifi, nombres de conexión y tipo primario.
+    // Con menos se descarta la línea entera y se pierden wifi y ethernet.
+    if (f.length < 5) return
     network.radioOn = f[0] === "enabled"
     network.ethernet = f[1] === "y"
     network.connected = f[2] === "y"
@@ -770,31 +625,6 @@ Singleton {
       }
     }
     network.savedWifiProfiles = names
-
-    // Túnel: es el ÚLTIMO campo, y por eso se vuelve a juntar todo lo que quede
-    // detrás (`f.slice(5).join("|")`) en vez de leer `f[5]`. El dato trae SU
-    // PROPIO separador —"proton0|wireguard", dispositivo y tipo— y al partir la
-    // línea entera por "|" ese separador salía como un campo más: `f[5]` quedaba
-    // solo con el dispositivo y `vpnActive` se quedaba en false con el túnel
-    // levantado, que es justo el fallo que no se ve (el tile en gris sin razón)
-    // y por eso se comprueba aquí y no a ojo. Juntando la cola da igual cuántas
-    // pipes traiga dentro.
-    var tail = f.slice(5).join("|")
-    var tunnel = tail === "n" ? [] : tail.split("|")
-    if (tunnel.length === 2) {
-      network.vpnActive = true
-      network.vpnDevice = tunnel[0]
-      network.vpnType = tunnel[1]
-    } else {
-      network.vpnActive = false
-      network.vpnDevice = ""
-      network.vpnType = ""
-    }
-    // `vpnDevice` acaba de cambiar y es lo que decide cuál de los perfiles
-    // activos es "el" túnel (ver `_pickActiveProfile`), así que se vuelve a
-    // decidir aquí. Sin esto, el dispositivo nuevo y el perfil se
-    // desincronizarían hasta la siguiente lectura de perfiles.
-    network._pickActiveProfile()
   }
 
   function commitList(): void {

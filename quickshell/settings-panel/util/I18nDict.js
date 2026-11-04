@@ -176,7 +176,6 @@ var STRINGS = {
   "sec.wifi.t":       { es: "Wi‑Fi", en: "Wi‑Fi" },
   "sec.bluetooth.t":  { es: "Bluetooth", en: "Bluetooth" },
   "sec.wired.t":      { es: "Red cableada", en: "Wired network" },
-  "sec.vpn.t":        { es: "VPN", en: "VPN" },
   "sec.binds.t":      { es: "Atajos de teclado", en: "Keyboard shortcuts" },
   "sec.layout.t":     { es: "Distribución", en: "Layout" },
   "sec.decor.t":      { es: "Bordes de ventana", en: "Window borders" },
@@ -202,7 +201,6 @@ var STRINGS = {
   "sec.wifi.d":       { es: "Las redes a la vista, las conectadas y las guardadas", en: "Visible, connected and saved networks" },
   "sec.bluetooth.d":  { es: "El adaptador y los dispositivos emparejados", en: "Adapter and paired devices" },
   "sec.wired.d":      { es: "Las conexiones cableadas y su estado, y cuál está en uso", en: "Wired connections, their state and which one is in use" },
-  "sec.vpn.d":        { es: "Los perfiles VPN guardados, el que está levantado y cómo se corta", en: "Saved VPN profiles, the one that is up and how to drop it" },
   "sec.binds.d":      { es: "Los atajos de niri: combinación, acción y opciones", en: "niri shortcuts: combination, action and options" },
   "sec.layout.d":     { es: "Columnas, separación y centrado de las ventanas", en: "Window columns, gaps and centering" },
   "sec.decor.d":      { es: "Borde, sombra, anillo, esquinas y desenfoque", en: "Border, shadow, ring, corners and blur" },
@@ -369,8 +367,6 @@ var STRINGS = {
   "set.hojaBt.b": { es: "Buscar", en: "Search" },
   "set.wiredStatus": { es: "Estado del cable", en: "Cable state" },
   "set.wiredStatus.d": { es: "Estado del enlace y dispositivo en uso", en: "Link state and active device" },
-  "set.vpnStatus": { es: "Estado del túnel", en: "Tunnel state" },
-  "set.vpnStatus.d": { es: "Estado del túnel y perfil activo", en: "Tunnel state and active profile" },
   // ── Filas de dispositivos (Wi‑Fi y Bluetooth) ──────────────────────────
   // Las pinta `ConfigPanel._rebuildDevices` (rótulo y botón) y
   // `SettingRow._estadoVivo` (el recuento de debajo del botón de buscar). Los
@@ -403,7 +399,7 @@ var STRINGS = {
   "dev.devN":         { es: "{n} dispositivos emparejados", en: "{n} paired devices" },
   // La shell no contestó al pedir la lista (ni Wi‑Fi ni Bluetooth).
   "dev.noReply":      { es: "La shell no ha contestado", en: "The shell did not answer" },
-  // ── Conexiones: cableada, VPN y tipos ──────────────────────────────────
+  // ── Conexiones: cableada y tipos ───────────────────────────────────────
   // Las mismas tres palabras para la descripción de una fila del avanzado.
   // El estado común de una conexión guardada.
   "dev.conActive":    { es: "En uso", en: "In use" },
@@ -414,7 +410,6 @@ var STRINGS = {
   "dev.group.wifiSaved": { es: "Perfiles Wi‑Fi guardados", en: "Saved Wi‑Fi profiles" },
   "dev.group.bluetooth": { es: "Dispositivos emparejados", en: "Paired devices" },
   "dev.group.wired":  { es: "Perfiles cableados", en: "Wired profiles" },
-  "dev.group.vpn":    { es: "Perfiles VPN", en: "VPN profiles" },
   "dev.noSavedWifi.t": { es: "Sin perfiles guardados", en: "No saved profiles" },
   "dev.noSavedWifi.d": { es: "Las redes a las que te conectes se guardarán aquí", en: "Networks you connect to will be saved here" },
   // Red cableada.
@@ -425,15 +420,6 @@ var STRINGS = {
   "dev.conOnNoDev":   { es: "Cable conectado", en: "Cable connected" },
   "dev.noWiredCon.t": { es: "Sin conexiones cableadas", en: "No wired connections" },
   "dev.noWiredCon.d": { es: "NetworkManager no tiene ninguna conexión ethernet guardada", en: "NetworkManager has no saved ethernet connection" },
-  // VPN.
-  "dev.noVpn.t":      { es: "Sin perfiles VPN", en: "No VPN profiles" },
-  "dev.noVpn.d":      { es: "Importa uno con «nmcli connection import archivo.ovpn»", en: "Import one with “nmcli connection import file.ovpn”" },
-  "dev.tunelCli.t":   { es: "Túnel activo", en: "Active tunnel" },
-  "dev.tunelCli.d":   { es: "Lo levantó el cliente de Proton; para ver los servidores está su hoja en la píldora", en: "Started by the Proton client; see the servers in its pill sheet" },
-  "dev.tunelPerfil":  { es: "Túnel activo · {n}", en: "Active tunnel · {n}" },
-  "dev.tunelCli":     { es: "Túnel activo · cliente de Proton", en: "Active tunnel · Proton client" },
-  "dev.tunelOff":     { es: "Sin túnel", en: "No tunnel" },
-  "dev.vpnBusy":      { es: "Gestionando el túnel…", en: "Working on the tunnel…" },
   // ── Formulario IPv4 del avanzado ───────────────────────────────────────
   "net.auto":         { es: "DHCP", en: "DHCP" },
   "net.manual":       { es: "Estática", en: "Static" },

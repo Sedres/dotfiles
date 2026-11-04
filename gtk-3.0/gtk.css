@@ -1,11 +1,11 @@
 /* >>> MATUGEN (bloque generado por gtk-accent.sh; NO editar a mano) >>> */
-@define-color accent       #ffb1c4;
-@define-color accent-tint  #473438;
-@define-color accent-fg    #ffdce4;
-@define-color accent-ring  rgba(255, 177, 196, 0.35);
-@define-color accent-dim   #9e6e7a;
-@define-color fg           #f6dce1;
-@define-color fg-dim       #a18b8f;
+@define-color accent       #ffffff;
+@define-color accent-tint  #474747;
+@define-color accent-fg    #ffffff;
+@define-color accent-ring  rgba(255, 255, 255, 0.35);
+@define-color accent-dim   #9e9e9e;
+@define-color fg           #e2e2e2;
+@define-color fg-dim       #919191;
 /* <<< MATUGEN <<< */
 
 /* ============================================================================
@@ -38,10 +38,11 @@
    @accent-dim, @fg y @fg-dim. */
 
 /* ── Base oscura: todas las ventanas GTK3 (Thunar, diálogos, zathura...) ──── */
-window, dialog, .background {
+window, dialog {
     background-color: @base;
     color: @fg;
 }
+
 window:backdrop, dialog:backdrop, .background:backdrop {
     background-color: rgba(6, 6, 6, 0.85);
 }
@@ -122,13 +123,25 @@ menu menuitem:hover, .menu menuitem:hover {
 }
 
 /* ── Tooltips ─────────────────────────────────────────────────────────────── */
-tooltip {
-    background-color: rgba(30, 30, 30, 0.95);
+/* GTK3 pinta el fondo del tooltip en la ventana (tooltip) y, según la versión,
+   en un hijo con clase .background. El selector universal deja ese hijo
+   transparente y el texto acaba flotando sobre el wallpaper. Se cubren ambos
+   nodos y se usa un color OPACO para que no se transparente nada. */
+tooltip, window.tooltip, .tooltip {
+    background-color: #1E1E1E;
+    background-image: none;
     color: @fg;
     border: 1px solid @border;
     border-radius: 8px;
+}
+tooltip.background, tooltip > box, tooltip.background > box {
+    background-color: #1E1E1E;
+    background-image: none;
+    border: none;
+    border-radius: 8px;
     padding: 4px 8px;
 }
+tooltip label, tooltip.background label { color: @fg; }
 
 /* ── Barras de desplazamiento: finas y discretas ──────────────────────────── */
 scrollbar slider {
@@ -199,31 +212,43 @@ toolbar button:checked {
     color: @accent;
 }
 
-/* Barra de ruta: si el tema trae el nodo ThunarLocationBar lo vestimos de
-   isla; si no, los botones quedan transparentes sobre el base (igual de
-   limpio). */
+/* Barra de ruta: el nodo real de Thunar es "path-bar" (ThunarPathBar).
+   OJO: #ThunarLocationBar / .ThunarLocationBar son nombres de GType, NO
+   nombres CSS, así que esos selectores nunca enlazaron. Se conservan por si
+   alguna versión futura los expone, pero el que pinta es "path-bar". */
 #ThunarLocationBar, .ThunarLocationBar,
-#ThunarLocationButtons, .ThunarLocationButtons {
+#ThunarLocationButtons, .ThunarLocationButtons,
+path-bar, path-bar.path-bar {
     background-color: rgba(255, 255, 255, 0.05);
     border: 1px solid @border-soft;
     border-radius: 10px;
     margin: 0 10px 6px 10px;
     padding: 3px;
 }
-#ThunarLocationBar button, .ThunarLocationBar button {
+#ThunarLocationBar button, .ThunarLocationBar button,
+path-bar button, path-bar.path-bar button {
     background: transparent;
     border: none;
     border-radius: 7px;
     padding: 3px 9px;
     color: @fg-dim;
 }
-#ThunarLocationBar button:active, .ThunarLocationBar button:active {
-    background-color: @accent-tint;
-    color: @accent;
+#ThunarLocationBar button:hover, .ThunarLocationBar button:hover,
+path-bar button:hover, path-bar.path-bar button:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: @fg;
 }
-#ThunarLocationBar entry, .ThunarLocationBar entry {
+#ThunarLocationBar button:active, .ThunarLocationBar button:active,
+#ThunarLocationBar button:checked, .ThunarLocationBar button:checked,
+path-bar button:active, path-bar button:checked,
+path-bar.path-bar button:active, path-bar.path-bar button:checked {
+    background-color: @accent-tint;
+    color: @accent-fg;
+}
+#ThunarLocationBar entry, .ThunarLocationBar entry,
+path-bar entry, path-bar.path-bar entry {
     background: rgba(20, 20, 20, 0.90);
-    border: none;
+    border: 1px solid @border-soft;
     border-radius: 7px;
 }
 
@@ -231,48 +256,51 @@ toolbar button:checked {
 scrolledwindow { background: transparent; }
 
 /* ── Fondo del núcleo: vista principal + lateral ─────────────────────────────
-   Tipos pelados (treeview/iconview/view) que son los que de verdad enlazan en
-   este Thunar. */
-treeview, iconview, treeview.view, .view {
+   En GTK3 los nodos reales son "treeview"/"iconview"/"sidebar"/"standard-view"
+   (este último es el contenedor de ThunarStandardView). No existen nodos
+   "row"/"item": el estado :selected/:hover se pinta sobre la propia vista. */
+treeview, iconview, treeview.view, .view, standard-view {
     background-color: transparent;   /* el vidrio lo pone la ventana (una capa) */
     color: @fg;
 }
 
 /* Panel lateral: toque más sutil + marcadores redondeados */
-.sidebar, treeview.sidebar {
+sidebar, .sidebar, sidebar.view, .sidebar.view {
     background-color: rgba(255, 255, 255, 0.03);
     color: @fg;
 }
-.sidebar row, treeview.sidebar row {
+sidebar row, .sidebar row, .sidebar list row {
     background: transparent;
     border-radius: 8px;
     border: none;
     padding: 5px 9px;
     min-height: 26px;
 }
-.sidebar row:hover, treeview.sidebar row:hover { background-color: @surface-hover; }
-.sidebar row:selected, treeview.sidebar row:selected {
+sidebar row:hover, .sidebar row:hover, .sidebar list row:hover {
+    background-color: @surface-hover;
+}
+sidebar row:selected, .sidebar row:selected, .sidebar list row:selected,
+sidebar:selected, sidebar.view:selected {
     background-color: @accent-tint;
     color: @accent-fg;
     box-shadow: inset 2px 0 0 @accent;   /* marca lateral de acento */
 }
 
-/* Filas de la vista principal: limpias, selección con subrayado */
-treeview row, iconview item {
-    background: transparent;
-    border: none;
-    border-radius: 8px;
-    padding: 4px 8px;
-    min-height: 30px;
+/* Filas de la vista principal: limpias, selección con subrayado.
+   GTK3 no tiene nodos row/item; se usa :hover/:selected sobre la vista. */
+treeview.view:hover, iconview:hover, .view:hover {
+    background-color: @surface-hover;
 }
-treeview row:nth-child(even) {
-    background-color: rgba(255, 255, 255, 0.02); /* zebra sutil */
-}
-treeview row:hover { background-color: @surface-hover; }
-treeview row:selected {
+treeview.view:selected, treeview.view:selected:focus,
+iconview:selected, iconview:selected:focus,
+.view:selected, .view:selected:focus,
+standard-view:selected {
     background-color: @accent-tint;
     color: @accent-fg;
     box-shadow: inset 0 -2px 0 @accent;  /* subrayado de acento, como la isla */
+}
+iconview:selected, iconview:selected:focus, iconview:hover {
+    border-radius: 8px;
 }
 /* Cabeceras de columna en vista detallada */
 treeview column-header button {
@@ -416,3 +444,277 @@ filechooser searchbar {
     border-bottom: 1px solid @border;
 }
 filechooser .dialog-action-box { border-top: 1px solid @border; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   PULIDO (2026-11-04) — controles, menús y estados que quedaban sin vestir
+   --------------------------------------------------------------------------
+   El selector universal de más arriba deja transparentes los nodos que no
+   tienen regla propia. Eso está bien para contenedores, pero rompía los
+   controles que SÍ necesitan fondo (check, radio, switch, spin, combo,
+   scale...). Aquí se les devuelve su caja con la misma paleta. Todo va
+   DESPUÉS del universal para ganar por orden a igual especificidad.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Separadores visibles (el universal los dejaba invisibles) ─────────────── */
+separator {
+    background-color: @border;
+    min-width: 1px;
+    min-height: 1px;
+}
+toolbar separator { margin: 4px 6px; }
+
+/* ── Foco y enlaces ───────────────────────────────────────────────────────── */
+*:focus { outline-color: @accent-ring; }
+*:link { color: @accent; }
+*:visited { color: @accent-dim; }
+*:disabled { color: @fg-dim; }
+
+/* ── Check, radio y switch ────────────────────────────────────────────────── */
+check, radio {
+    background-color: @surface;
+    background-image: none;
+    border: 1px solid @border;
+    border-radius: 4px;
+    min-width: 16px;
+    min-height: 16px;
+    margin: 0 4px;
+    padding: 0;
+    color: @fg;
+}
+radio { border-radius: 100%; }
+check:checked, check:indeterminate, radio:checked {
+    background-color: @accent-tint;
+    border-color: @accent;
+    color: @accent;
+}
+check:disabled, radio:disabled { border-color: @border-soft; }
+
+switch {
+    background-color: @surface-hover;
+    background-image: none;
+    border: 1px solid @border;
+    border-radius: 999px;
+    min-width: 44px;
+    min-height: 24px;
+    padding: 0;
+}
+switch:checked {
+    background-color: @accent-tint;
+    border-color: @accent;
+}
+switch slider {
+    background-color: @fg-dim;
+    background-image: none;
+    border: 1px solid @border;
+    border-radius: 999px;
+    min-width: 20px;
+    min-height: 20px;
+    margin: 1px;
+}
+switch:checked slider {
+    background-color: @accent;
+    border-color: @accent;
+}
+
+/* ── Spinbutton, combobox y scale ─────────────────────────────────────────── */
+spinbutton {
+    background-color: @surface;
+    background-image: none;
+    border: 1px solid @border;
+    border-radius: 8px;
+    padding: 0;
+}
+spinbutton button {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    min-width: 22px;
+    padding: 0 6px;
+}
+spinbutton button:hover { background-color: rgba(255, 255, 255, 0.08); }
+spinbutton button:first-child { border-radius: 8px 0 0 8px; }
+spinbutton button:last-child { border-radius: 0 8px 8px 0; }
+
+combobox button {
+    background-color: @surface;
+    background-image: none;
+    border: 1px solid @border;
+    border-radius: 8px;
+    padding: 4px 8px;
+    min-height: 26px;
+}
+combobox button:hover { background-color: @surface-hover; }
+combobox button:checked {
+    background-color: @accent-tint;
+    color: @accent-fg;
+}
+combobox arrow { color: @fg-dim; min-width: 12px; min-height: 12px; }
+
+scale trough {
+    background-color: @surface-hover;
+    background-image: none;
+    border: 1px solid @border;
+    border-radius: 999px;
+    min-height: 6px;
+    min-width: 6px;
+}
+scale highlight {
+    background-color: @accent;
+    background-image: none;
+    border-radius: 999px;
+}
+scale slider {
+    background-color: @fg;
+    background-image: none;
+    border: 1px solid @border;
+    border-radius: 100%;
+    min-width: 14px;
+    min-height: 14px;
+    margin: -5px;
+}
+scale slider:hover { background-color: @accent; }
+
+/* ── Scrollbars: trough y botones (el slider ya estaba) ───────────────────── */
+scrollbar {
+    background-color: transparent;
+    border: none;
+}
+scrollbar trough {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-radius: 999px;
+    margin: 2px;
+}
+scrollbar button {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+}
+overshoot, undershoot { background: none; }
+
+/* ── Paned (divisoria del panel lateral) ──────────────────────────────────── */
+paned > separator {
+    background-color: @border-soft;
+    min-width: 1px;
+    min-height: 1px;
+}
+paned > separator:hover { background-color: @accent-tint; }
+
+/* ── Pestañas: botón de cerrar ────────────────────────────────────────────── */
+notebook > header > tabs > tab button {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    min-width: 18px;
+    min-height: 18px;
+    padding: 0;
+    border-radius: 100%;
+}
+notebook > header > tabs > tab button:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* ── Barra de menús y menús ───────────────────────────────────────────────── */
+menubar {
+    background-color: @surface;
+    color: @fg;
+    border-bottom: 1px solid @border;
+    padding: 2px 4px;
+}
+menubar > menuitem {
+    background: transparent;
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+menubar > menuitem:hover {
+    background-color: @accent-tint;
+    color: @accent-fg;
+}
+
+menu { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+menu separator {
+    background-color: @border;
+    min-height: 1px;
+    margin: 4px 6px;
+}
+menu menuitem accelerator { color: @fg-dim; }
+menu menuitem:hover accelerator { color: @accent-fg; }
+menu menuitem:disabled { color: @fg-dim; }
+menu menuitem arrow { color: @fg-dim; }
+
+/* ── Cabeceras: botones planos ────────────────────────────────────────────── */
+headerbar button, .titlebar button {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    min-width: 26px;
+    min-height: 26px;
+    padding: 4px;
+    border-radius: 8px;
+}
+headerbar button:hover, .titlebar button:hover {
+    background-color: rgba(255, 255, 255, 0.10);
+}
+headerbar button:checked, .titlebar button:checked {
+    background-color: @accent-tint;
+    color: @accent-fg;
+}
+headerbar .title, .titlebar .title { font-weight: 600; }
+
+/* ── Infobar, searchbar, frame y expander ─────────────────────────────────── */
+infobar {
+    background-color: @surface;
+    color: @fg;
+    border-bottom: 1px solid @border;
+}
+infobar.info, infobar.question { border-left: 3px solid @accent; }
+infobar.warning { border-left: 3px solid @accent-dim; }
+infobar.error { border-left: 3px solid #da4453; }
+
+searchbar {
+    background-color: @surface;
+    border-bottom: 1px solid @border;
+    padding: 4px;
+}
+
+frame > border {
+    border: 1px solid @border;
+    border-radius: 8px;
+}
+frame > label { color: @fg-dim; }
+
+expander > title {
+    padding: 4px;
+    border-radius: 6px;
+}
+expander > title:hover { background-color: rgba(255, 255, 255, 0.06); }
+expander arrow { color: @fg-dim; }
+
+/* ── Diálogos: botones de acción ──────────────────────────────────────────── */
+dialog .dialog-action-area button,
+messagedialog .dialog-action-area button {
+    min-width: 80px;
+    padding: 6px 14px;
+}
+dialog .dialog-action-area button.default,
+dialog .dialog-action-area button.suggested-action,
+messagedialog .dialog-action-area button.default,
+messagedialog .dialog-action-area button.suggested-action {
+    background-color: @accent-tint;
+    color: @accent-fg;
+    border: 1px solid @accent;
+}
+
+/* ── Goma de selección (rubberband) y drop ────────────────────────────────── */
+rubberband, .rubberband {
+    background-color: rgba(255, 255, 255, 0.10);
+    border: 1px solid @accent-ring;
+    border-radius: 4px;
+}
+:drop(active) {
+    border-color: @accent;
+    box-shadow: inset 0 0 0 1px @accent;
+}

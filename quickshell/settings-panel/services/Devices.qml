@@ -235,7 +235,7 @@ Singleton {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // CONEXIONES: perfiles cableados/VPN y formularios IPv4 de Wi‑Fi/cable
+  // CONEXIONES: perfiles cableados y formularios IPv4 de Wi‑Fi/cable
   // ══════════════════════════════════════════════════════════════════════════
   //
   // La misma regla que las listas de arriba: aquí no hay ni un `nmcli`, solo
@@ -255,9 +255,7 @@ Singleton {
   property bool conActuando: false      // subir/bajar conexión en curso
   property bool conOlvidando: false     // borrar un perfil guardado en curso
   property bool cableConectado: false
-  property bool tunelActivo: false
-  property bool vpnOcupada: false
-  // { nombre, tipo: "wifi"|"ethernet"|"vpn", activo, dispositivo }
+  // { nombre, tipo: "wifi"|"ethernet", activo, dispositivo }
   property var conexiones: []
 
   // ── Formulario IPv4 del perfil abierto ──────────────────────────────────────
@@ -283,7 +281,7 @@ Singleton {
   property string _conEspera: ""
   property var _conEsperaArgs: []
 
-  // Se pide al entrar en Wi‑Fi, cableada o VPN: perfiles guardados y edición IPv4.
+  // Se pide al entrar en Wi‑Fi o cableada: perfiles guardados y edición IPv4.
   function pedirConexiones(): void {
     root._conPendiente = true
     root._conIntentos = 0
@@ -428,8 +426,6 @@ Singleton {
     root.conActuando = root._bandera(cabeza, "act") === "1"
     root.conOlvidando = root._bandera(cabeza, "olvidando") === "1"
     root.cableConectado = root._bandera(cabeza, "cable") === "1"
-    root.tunelActivo = root._bandera(cabeza, "tunel") === "1"
-    root.vpnOcupada = root._bandera(cabeza, "vpnOcup") === "1"
 
     // La lista se asigna SOLO si ha cambiado: `conexiones` nueva array en cada
     // sondeo rehacería las filas 25 veces mientras suena la cola de intentos.
@@ -490,10 +486,10 @@ Singleton {
     }
 
     // ¿Sigue algo en marcha? Mientras sí, el sondeo no para: una aplicación
-    // reactiva la conexión (segundos) y un túnel VPN tarda lo suyo.
+    // reactiva la conexión y puede tardar segundos.
     var ocupado = root.conCargando || root.conActuando || root.conOlvidando
       || root.formAplicando
-      || root.vpnOcupada || (root.formPerfil !== "" && !root.formListo)
+      || (root.formPerfil !== "" && !root.formListo)
     root._conPendiente = ocupado
   }
 

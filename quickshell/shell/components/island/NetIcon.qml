@@ -30,16 +30,6 @@ Item {
   readonly property bool useWifi: Network.primary === "wifi"
   readonly property bool none: !Network.networkActive
 
-  // Hay túnel VPN levantado (lo dice `Network`, no un proceso aparte: una VPN de
-  // NetworkManager sale en el mismo `nmcli dev status` que el wifi y el cable).
-  // El aviso del túnel es PURO COLOR: el icono de red entero se tiñe de
-  // `Theme.ok` (el verde de la VPN) SIN cambiar ni su forma ni su trazado fue
-  // el ganador de las iteraciones anteriores (escudo/candado encima del icono,
-  // glifos con candado integrado — siempre chocaban con el anillo o rompían el
-  // estilo de las rallas). Vale igual para wifi y para cable; sin red, el icono
-  // queda atenuado como siempre.
-  readonly property bool vpn: Network.vpnActive
-
   property string wifiLowGlyph: String.fromCodePoint(0xE4EC)   // ph-wifi-low (1 arco)
   property string wifiMediumGlyph: String.fromCodePoint(0xE4EE) // ph-wifi-medium (2 arcos)
   property string wifiHighGlyph: Glyphs.wifiHigh               // ph-wifi-high (3 arcos)
@@ -90,8 +80,6 @@ Item {
   }
 
   // Icono de red (wifi/ethernet) — se desvanece y encoge al entrar el enchufe.
-  // La forma NO cambia nunca: la señal del túnel VPN se comunica SOLO por color
-  // (el icono se tiñe de `Theme.ok`), igual tanto para wifi como para cable.
   // Sin red, atenuado.
   Text {
     id: netText
@@ -104,7 +92,7 @@ Item {
     font.pixelSize: 16
     color: root.none
       ? Qt.alpha(Settings.muted, 0.8)
-      : (root.vpn ? Theme.ok : Settings.foreground)
+      : Settings.foreground
     opacity: root.chargingFlash ? 0 : (root.none ? 0.5 : 1.0)
     scale: root.chargingFlash ? 0.8 : 1
     visible: root.useEthernet || (root.useWifi || root.none)

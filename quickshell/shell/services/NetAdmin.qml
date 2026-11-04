@@ -6,7 +6,7 @@ import QtQuick
 import qs.services
 
 // Las conexiones de NetworkManager para el panel GRANDE de ajustes: la lista
-// (cable, VPN y todo lo guardado), la lectura y la escritura del IPv4 y las
+// (cable, wifi y todo lo guardado), la lectura y la escritura del IPv4 y las
 // subidas/bajadas de perfil.
 //
 // ══════════════════════════════════════════════════════════════════════════
@@ -26,24 +26,15 @@ import qs.services
 // ACTIVE salga siempre "yes"/"no". Duplicar aquí la forma de pedirlo es barato;
 // que las dos piezas escriban perfiles de maneras distintas no lo es.
 //
-// ══════════════════════════════════════════════════════════════════════════
-// QUÉ NO ESTÁ AQUÍ
-// ══════════════════════════════════════════════════════════════════════════
-//
-// El estado del túnel (¿está arriba?) es de `Network.vpnActive`, y subir o
-// bajar un perfil VPN pasa por `Vpn.profileAction`, que sabe encadenar el
-// corte del túnel viejo antes de levantar el nuevo y cortar con el cliente de
-// Proton cuando el túnel es suyo. Aquí solo se DESVÍA hacia él.
 Singleton {
   id: root
 
   // ── Lista de conexiones ─────────────────────────────────────────────────────
-  // Solo los tipos que se pueden gestionar desde el panel: wifi, cable y familia
-  // VPN. El resto (`lo`, puentes, `tun` de cosas que no son VPN) se descartan:
-  // una fila que no se puede tocar es ruido, y `nmcli con up` sobre `lo` no
-  // tiene sentido para nadie.
-  readonly property var tiposOk: ["802-11-wireless", "802-3-ethernet",
-                                  "vpn", "wireguard", "openvpn", "ipsec"]
+  // Solo los tipos que se pueden gestionar desde el panel: wifi y cable. El
+  // resto (`lo`, puentes, `tun` de otras cosas) se descartan: una fila que no
+  // se puede tocar es ruido, y `nmcli con up` sobre `lo` no tiene sentido para
+  // nadie.
+  readonly property var tiposOk: ["802-11-wireless", "802-3-ethernet"]
 
   property bool cargando: false
   property bool listo: false
@@ -82,18 +73,6 @@ Singleton {
     listaProc.running = true
   }
 
-  // Una acción de VPN terminada cambia "en uso" de los perfiles sin que este
-  // servicio la haya pedido (fue `Vpn.profileAction`), y el panel que acaba de
-  // pulsar «Conectar» está mirando ESTA lista: si nadie la relee, la fila se
-  // queda en «Guardada» con el túnel ya arriba. `Network` también se entera,
-  // pero con su refresco de eventos; este es el que alimenta al panel.
-  Connections {
-    target: Vpn
-    function onBusyChanged(): void {
-      if (!Vpn.busy) root.refresh()
-    }
-  }
-
   property var _rows: []
 
   Process {
@@ -117,7 +96,6 @@ Singleton {
       if (r === null) continue
       if (root.tiposOk.indexOf(r.type) < 0) continue
       var tipo = Network.mapConType(r.type)
-      if (tipo === "") tipo = "vpn"
       out.push({
         nombre: Network.unescapeNm(r.name),
         tipo: tipo,
@@ -289,23 +267,9 @@ Singleton {
 
   // ── Subir / bajar una conexión ─────────────────────────────────────────────
   //
-  // Las VPN se DESVÍAN a `Vpn.profileAction`: es quien sabe que NetworkManager
-  // no encadena dos túneles (baja el viejo antes de subir el nuevo) y que un
-  // túnel levantado por el cliente de Proton se corta con SU cliente. Si aquí se
-  // hiciera un `nmcli con up` a secas, un perfil VPN fallaría con "already
-  // active" dejando al usuario con un error que no explica nada.
-  //
-  // El resto (cable, wifi guardado) es un `con up`/`con down` directo.
+  // Cable y wifi guardado se suben/bajan con un `con up`/`con down` directo.
   function act(name: string, up: bool): void {
     if (name === "" || root.actuando) return
-    var con = null
-    for (var i = 0; i < root.conexiones.length; i++)
-      if (root.conexiones[i].nombre === name) { con = root.conexiones[i]; break }
-    var tipo = con !== null ? con.tipo : ""
-    if (tipo === "vpn") {
-      Vpn.profileAction(name, up)
-      return
-    }
     root.actError = ""
     root.actuando = true
     var safe = Network.shellQuote(name)
@@ -331,7 +295,7 @@ Singleton {
   function commitAct(code: int): void {
     root.actuando = false
     // La salida va por stderr en nmcli (o por stdout, según el caso): se mira
-    // la de atrás si la delantera viene vacía, igual que en `Vpn.finishAction`.
+    // la de atrás si la delantera viene vacía.
     var out = String(actErr.text || "").trim()
     if (out === "") out = String(actOut.text || "").trim()
     if (code !== 0 && out !== "") {
@@ -347,10 +311,10 @@ Singleton {
 
   // ── Olvidar un perfil guardado ─────────────────────────────────────────────
   //
-  // Mismo comando que `Network.forget` (`nmcli connection delete`, que además
-  // tira el túnel si el perfil es VPN y está arriba), pero con el estado propio:
-  // el panel tiene que saber que hay un borrado EN CURSO para no leer la lista
-  // a medias y para no reabrir el formulario de un perfil que ya no existe.
+  // Mismo comando que `Network.forget` (`nmcli connection delete`), pero con el
+  // estado propio: el panel tiene que saber que hay un borrado EN CURSO para no
+  // leer la lista a medias y para no reabrir el formulario de un perfil que ya
+  // no existe.
   //
   // Si el perfil borrado es el que estaba abierto en el formulario, se cierra
   // aquí mismo: leer o escribir un perfil recién borrado daría un error que no

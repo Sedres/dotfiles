@@ -9,11 +9,11 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 # ── Datos de aplicaciones: no son config (y pesan) ───────────────────────────
+/mozilla/
 /google-chrome/
 /discord/
 /vesktop/
 /YouTube Music/
-/Proton/
 /configstore/
 /go/
 /session/

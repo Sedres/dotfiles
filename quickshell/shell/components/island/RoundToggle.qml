@@ -28,10 +28,6 @@ import qs.services
 //  - kind "power": el perfil es permanente; `tint` refleja el perfil activo
 //    (verde ahorro / accent normal / ámbar turbo) y `active` va en on.
 //  - kind "night": luna (moon-stars.svg) tintada con ColorOverlay.
-//  - kind "vpn": escudo con check si hay túnel, escudo tachado si no lo hay
-//    (la misma pareja on/off que usa Android). El color lo pone quien lo usa:
-//    verde con el túnel arriba, no el acento, porque el acento no dice nada
-//    sobre si el tráfico sale o no.
 //  - Clic izquierdo = acción principal (toggled); clic derecho = hoja de
 //    ajustes (settingsRequested), como recuerda el badge › de la esquina.
 Item {
@@ -40,18 +36,18 @@ Item {
   implicitWidth: 165
   implicitHeight: 74
 
-  property string kind: "wifi"            // "wifi" | "ethernet" | "bluetooth" | "power" | "night" | "vpn"
+  property string kind: "wifi"            // "wifi" | "ethernet" | "bluetooth" | "power" | "night"
   property bool active: false
   property bool available: true
   property bool connected: false
-  property color tint: Settings.accent    // color del tile (power/vpn: el del estado)
+  property color tint: Settings.accent    // color del tile (power: el del estado)
   property string label: ""
   property string status: ""
 
   // Margen derecho del rótulo. El badge › de la esquina ocupa 22 px a 10 del
-  // borde, así que un tile de ancho COMPLETO (el de la VPN) deja el texto a 12
-  // y lo pasa por debajo del chevron; ahí se le da 34 y se aparta. En los
-  // tiles de media anchura el 12 de serie basta: las etiquetas son cortas.
+  // borde, así que un tile de ancho COMPLETO deja el texto a 12 y lo pasa por
+  // debajo del chevron; ahí se le da 34 y se aparta. En los tiles de media
+  // anchura el 12 de serie basta: las etiquetas son cortas.
   property int textRightMargin: 12
 
   readonly property bool on: root.active
@@ -64,8 +60,6 @@ Item {
       return root.connected ? Glyphs.bluetoothConnected : Glyphs.bluetooth
     if (root.kind === "ethernet") return Glyphs.ethernet
     if (root.kind === "power") return Glyphs.lightning
-    if (root.kind === "vpn")
-      return root.on ? Glyphs.shieldCheck : Glyphs.shieldSlash
     return Glyphs.wifiHigh
   }
 
@@ -101,8 +95,8 @@ Item {
     Behavior on color { ColorAnimation { duration: 180 } }
   }
 
-  // Sin hardware (adaptador de BT, cliente de VPN) → se atenúa y el clic no hace
-  // nada. `available` lo pone quien usa el tile, no se deduce aquí.
+  // Sin hardware (adaptador de BT) → se atenúa y el clic no hace nada.
+  // `available` lo pone quien usa el tile, no se deduce aquí.
   opacity: root.available ? 1 : 0.5
   Behavior on opacity { NumberAnimation { duration: 150 } }
 

@@ -57,14 +57,6 @@ Singleton {
   readonly property string music: String.fromCodePoint(0xE340)            // ph-music-notes
   readonly property string pause: String.fromCodePoint(0xE39E)            // ph-pause
   readonly property string play: String.fromCodePoint(0xE3D0)             // ph-play
-  // Los tres del escudo de la VPN. También COMPROBADOS DENTRO DE LA APP (la
-  // familia entera va en 0xE40A…0xE412 y está riddled de huecos: 0xE414 no
-  // tiene glifo y Qt lo pinta como un garabato). La pareja on/off es la que
-  // usa Android para el VPN de los ajustes rápidos: escudo con check = hay
-  // túnel, escudo tachado = no lo hay.
-  readonly property string shield: String.fromCodePoint(0xE40A)           // ph-shield
-  readonly property string shieldCheck: String.fromCodePoint(0xE40C)      // ph-shield-check
-  readonly property string shieldSlash: String.fromCodePoint(0xE410)      // ph-shield-slash
   readonly property string speakerHigh: String.fromCodePoint(0xE44A)      // ph-speaker-high
   readonly property string speakerOff: String.fromCodePoint(0xE45A)       // ph-speaker-slash
   readonly property string wifiHigh: String.fromCodePoint(0xE4EA)         // ph-wifi-high

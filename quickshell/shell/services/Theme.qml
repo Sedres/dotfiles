@@ -41,15 +41,13 @@ Singleton {
 
   // Ficha seleccionada: fondo y borde con la tinta del estado. La pareja
   // 0.18/0.45 es el idioma de "esto está activo" en el panel rápido (wifi,
-  // bluetooth, escalas, perfiles de energía, vpn…): tokenizada para que
-  // "activo" signifique siempre la misma intensidad, sea cual sea el matiz.
+  // bluetooth, escalas, perfiles de energía…): tokenizada para que "activo"
+  // signifique siempre la misma intensidad, sea cual sea el matiz.
   readonly property real selectBg: 0.18
   readonly property real selectBorder: 0.45
 
-  // El verde de "va bien / está protegido": el perfil de ahorro y el túnel de la
-  // VPN en el panel de ajustes, y el escudo de la VPN sobre el icono de red en la
-  // burbuja de estado. Estaba solo en el panel; sube aquí porque ahora lo lee
-  // también el NetIcon y dos copias del mismo verde se desincronizan solas.
+  // El verde de "va bien": el perfil de ahorro en el panel de ajustes. Estaba
+  // solo en el panel; sube aquí para que "va bien" tenga un único verde.
   readonly property color ok: "#6fd98f"
 
   // ---------------------------------------------------------------------------

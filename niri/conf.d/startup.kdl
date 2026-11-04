@@ -22,6 +22,11 @@ spawn-at-startup "qs" "-c" "shell"
 // para que gnome-keyring / portales puedan mostrar diálogos (requerido en WMs ligeros).
 spawn-sh-at-startup "dbus-update-activation-environment --all"
 
+// Agente de polkit: sin él, las apps gráficas (montar discos, instalar paquetes,
+// abrir un servicio…) fallan sin mostrar el diálogo de contraseña. niri no lee
+// /etc/xdg/autostart, así que hay que lanzarlo aquí.
+spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
+
 // Bluetooth lo pone la propia shell al arrancar, sin esperar a ningún script:
 // services/BtState aplica el estado guardado (power + pairable + discoverable
 // permanente) y services/BtWatch escanea y mantiene el Poly Voyager.

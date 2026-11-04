@@ -542,8 +542,8 @@ WlSessionLockSurface {
 
           // Estado: red y batería en el MISMO chip circular de la burbuja de
           // estado del island. El anillo `BatteryArc` (nivel) rodea al icono de
-          // red `NetIcon` (señal real / cable / sin red, con el color del túnel
-          // VPN) y, si hay corriente, el rayo asoma en el hueco inferior del
+          // red `NetIcon` (señal real / cable / sin red) y, si hay corriente, el
+          // rayo asoma en el hueco inferior del
           // anillo. A la derecha va el porcentaje, en el color del nivel.
           //
           // Sustituye a la fila vieja (glifo Phosphor de tres barras + "NN %"):

@@ -26,13 +26,6 @@ ShellRoot {
   // arranquen. Su work() de arranque no depende de que se abra ningún panel.
   readonly property var _btWatchSeed: BtWatch
 
-  // La VPN también: un Singleton QML solo existe si algo lo referencia, y al
-  // arrancar la shell su lectura inicial (qué servidor, con qué protocolo) se
-  // queda sin hacer si nadie lo pide. Que el `connected` del tile ya venga de
-  // Network desde el principio no es motivo para esto: eso lo dice Network, y Vpn
-  // es quien tiene el nombre del servidor.
-  readonly property var _vpnSeed: Vpn
-
   // ── Island: una por pantalla ──────────────────────────────────────────────
   IslandWindow {}
 
@@ -175,46 +168,6 @@ ShellRoot {
     function powerprofile(action: string): string {
       if (action === "prev") PowerProfile.cycle(-1)
       else PowerProfile.cycle(1)
-      return "ok"
-    }
-
-    // VPN: conectar/cortar desde la terminal, con el mismo camino que el panel.
-    //   qs -c shell ipc call shell vpn toggle | on | off | state
-    //   qs -c shell ipc call shell vpn list
-    //   qs -c shell ipc call shell vpn use  <perfil>    # levanta un perfil guardado
-    //   qs -c shell ipc call shell vpn drop <perfil>    # lo baja
-    // "on"/"off" NO son un "si quiero" sobre un interruptor: conectan y cortan de
-    // verdad, que es lo que quiere quien lo escribe. "state" y "list" no tocan nada
-    // de la red; "list" solo relee la lista de perfiles (un proceso) y por eso
-    // devuelve "pending": el resultado se ve en el panel o en la siguiente llamada.
-    function vpn(action: string, name: string): string {
-      if (action === "on") Vpn.connect()
-      else if (action === "off") Vpn.disconnect()
-      else if (action === "use") Vpn.profileAction(name, true)
-      else if (action === "drop") Vpn.profileAction(name, false)
-      else if (action === "list") {
-        Network.refreshVpnProfiles()
-        return "pending"
-      } else if (action === "state" || action === "") {
-        // Los perfiles van dentro del mismo volcado, con `*` en el que está
-        // levantado: `state` es para diagnosing, y un túnel sin decir de quién es
-        // deja la mitad de la pregunta sin respuesta.
-        var perfiles = []
-        for (var i = 0; i < Network.vpnProfiles.count; i++) {
-          perfiles.push((Network.vpnProfiles.get(i).up ? "*" : " ")
-            + Network.vpnProfiles.get(i).name)
-        }
-        return "cli=" + (Vpn.cliAvailable ? "yes" : "no")
-          + " signed=" + (Vpn.signedIn ? "yes" : "no")
-          + " connected=" + (Vpn.connected ? "yes" : "no")
-          + " via=" + (Vpn.viaProfile ? "profile" : (Vpn.connected ? "cli" : "-"))
-          + " server=" + (Vpn.server !== "" ? Vpn.server : "-")
-          + " load=" + Vpn.load
-          + " device=" + (Network.vpnDevice !== "" ? Network.vpnDevice : "-")
-          + " perfiles=" + (perfiles.length > 0 ? perfiles.join(" | ") : "-")
-          + (Vpn.busy ? " busy=" + Vpn.busyLabel : "")
-          + (Vpn.lastError !== "" ? " err=" + Vpn.lastError : "")
-      } else Vpn.toggle()
       return "ok"
     }
 
@@ -657,13 +610,6 @@ ShellRoot {
         + " players=" + Media.players.length
         + (NightLight.enabled ? " night=" + Math.round(NightLight.intensity) : "")
         + " profile=" + (PowerProfile.active !== "" ? PowerProfile.active : "?")
-        // VPN: `on/off` con lo que sepa el cliente. Va siempre (aunque sea
-        // "off") porque un túnel levantado por otra cosa que no sea el cliente de
-        // Proton es justo el caso que hay que ver en un volcado de estado.
-        + " vpn=" + (Vpn.connected ? "on" : "off")
-        + (Vpn.connected && Vpn.server !== "" ? " (" + Vpn.server + ")" : "")
-        + (Vpn.busy ? " busy=" + Vpn.busyLabel : "")
-        + (Vpn.lastError !== "" ? " err=" + Vpn.lastError : "")
         + (Today.active ? " notifs=" + Notifications.history.count : "")
         + (Notifications.muted ? " muted=1" : "")
         + " lock=" + (Lock.locked ? "si" : "no") + (Lock.secure ? " segura" : "")
@@ -847,7 +793,7 @@ IpcHandler {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // Conexiones para el panel GRANDE: red cableada, VPN e IPv4 avanzado
+  // Conexiones para el panel GRANDE: red cableada e IPv4 avanzado
   // ══════════════════════════════════════════════════════════════════════════
   //
   // El estado vive en `NetAdmin` (allí está documentado por qué no se reutiliza
@@ -863,24 +809,20 @@ IpcHandler {
   //
   // `conState` es para POLLING y no lanza nada: devuelve el estado del servicio
   // tal cual está y el panel lo repite mientras haya algo en curso (lectura,
-  // aplicación, túnel). Es el mismo patrón de "pregunta y pregunta" de todo el
+  // aplicación). Es el mismo patrón de "pregunta y pregunta" de todo el
   // panel —el IPC solo devuelve cadenas y no puede esperar a que nmcli termine—
   // y evita que dos verbos de lectura se cuelen cuando el proceso anterior aún
   // corre.
   //
-  // La cabecera trae además lo que NO es de `NetAdmin`: `cable` (¿hay ethernet?)
-  // y `tunel` (¿hay túnel ahora mismo?, que puede ser del cliente de Proton y no
-  // verse en ninguna fila). El resto (`act` subir/bajar, `olvidando` borrar un
-  // perfil, `vpnOcup` acción de `Vpn`) sí es de estos servicios y está aquí
-  // porque el panel no tiene otra forma de saber si algo sigue en marcha antes
-  // de dejar de preguntar.
+  // La cabecera trae además lo que NO es de `NetAdmin`: `cable` (¿hay ethernet?).
+  // El resto (`act` subir/bajar, `olvidando` borrar un perfil) sí es de estos
+  // servicios y está aquí porque el panel no tiene otra forma de saber si algo
+  // sigue en marcha antes de dejar de preguntar.
   function _conCabecera(): string {
     return "cargando=" + (NetAdmin.cargando ? 1 : 0)
       + " act=" + (NetAdmin.actuando ? 1 : 0)
       + " olvidando=" + (NetAdmin.borrando ? 1 : 0)
       + " cable=" + (Network.ethernet ? 1 : 0)
-      + " tunel=" + (Network.vpnActive ? 1 : 0)
-      + " vpnOcup=" + (Vpn.busy ? 1 : 0)
   }
 
   function _conFilas(): string {

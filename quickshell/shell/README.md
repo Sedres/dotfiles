@@ -86,7 +86,7 @@ Shell/
 │   │   │  # ── Superficies de un estado (el contenido que entra en el pill) ──
 │   │   ├── QuickSettingsPanel.qml  # El panel de ajustes (el fichero más grande):
 │   │   │                          #   vista "toggles" + sub-vistas wifi, bt,
-│   │   │                          #   power, brillo, sonido, night, vpn, wired
+│   │   │                          #   power, brillo, sonido, night, wired
 │   │   │                          #   (cable) y red (IP estática/DHCP)
 │   │   ├── SoundAppsCard.qml       # Mezclador por aplicación: una fila por app,
 │   │   │                          #   con mute y volumen para todos sus streams
@@ -169,12 +169,7 @@ Shell/
 │   │                              #   El anti-duplicado de pulsaciones es StepGuard
 │   ├── Battery.qml                # Batería + carga (udev, red de seguridad 5 min)
 │   ├── Network.qml                # Wi‑fi/red vía nmcli: estado, bandas, clave WPA
-│   │                              #   + el túnel VPN (misma salida `dev status`)
-│   │                              #   + los perfiles VPN guardados (a demanda)
 │   │                              #   + la conexión ACTIVA y su IPv4 (IP estática/DHCP)
-│   ├── Vpn.qml                    # VPN: servidor/protocolo/carga y las acciones
-│   │                              #   (protonvpn-cli y `nmcli con up` de perfiles).
-│   │                              #   El «hay túnel» es de Network
 │   ├── BtState.qml                # Estado y encendido del Bluetooth (persistente)
 │   ├── BtWatch.qml                # Cuidador del Poly Voyager (escaneo y vinculación)
 │   ├── PowerProfile.qml           # Perfil de energía (power-profiles-daemon)
@@ -392,13 +387,9 @@ qs -c shell ipc call shell powerprofile prev | next         # perfil de energía
 qs -c shell ipc call shell powerprofileSet power-saver | balanced | performance   # fijo, por nombre
 qs -c shell ipc call shell btpower on | off | toggle         # encendido del BT, con el estado GUARDADO (Settings.btPower)
 qs -c shell ipc call shell btstatus                         # depuración: adaptador, enabled, discovering y dispositivos
-qs -c shell ipc call shell vpn on | off | toggle | state      # VPN: conectar/cortar (ver «VPN»); "state" no toca nada
-qs -c shell ipc call shell vpn list                                       # relee los perfiles VPN guardados
-qs -c shell ipc call shell vpn use  <perfil>                              # levanta un perfil VPN
-qs -c shell ipc call shell vpn drop <perfil>                              # lo baja
 qs -c shell ipc call shell launcher toggle | open | close | refresh   # lanzador de apps
 qs -c shell ipc call shell panel toggle | open | close   # panel de ajustes (burbuja expandida)
-qs -c shell ipc call shell panelview toggles | wifi | bluetooth | power | brillo | sonido | night | vpn | wired | red   # abrir el panel YA en esa vista
+qs -c shell ipc call shell panelview toggles | wifi | bluetooth | power | brillo | sonido | night | wired | red   # abrir el panel YA en esa vista
 qs -c shell ipc call shell media toggle | open | close     # burbuja de medios (MPRIS)
 qs -c shell ipc call shell media playPause | next | previous | stop  # controles del reproductor
 qs -c shell ipc call shell screenshot toggle | menu | open | close   # captura de pantalla con menú
@@ -679,7 +670,7 @@ Mod+Shift+W hotkey-overlay-title="Wallpapers: selector de fondos" { spawn "qs" "
 Mod+Space hotkey-overlay-title="Launcher: aplicaciones" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "launcher" "toggle"; }
 
 # Panel de ajustes rápidos (la burbuja de estado expandida: wi‑fi, bt, brillo,
-# volumen, VPN). También se abre con un clic en la burbuja; no tiene auto-cierre:
+# volumen). También se abre con un clic en la burbuja; no tiene auto-cierre:
 # se cierra con clic fuera, Escape, el ✕ o pulsando de nuevo Mod+P.
 Mod+P hotkey-overlay-title="Ajustes rápidos: panel de la shell" { spawn "qs" "-c" "shell" "ipc" "call" "shell" "panel" "toggle"; }
 
@@ -998,14 +989,8 @@ se reescribe entero en cada cambio, así que compartirlo en git solo da conflict
   `grim` + `wl-copy` para la captura de pantalla completa.
 - `gtk-launch` (`gtk2` o `gtk3`, normalmente ya instalado) para abrir las apps
   `.desktop` del lanzador.
-- `nmcli` (NetworkManager) para la red, el wi‑fi **y el túnel de la VPN**; `powerprofilesctl`
+- `nmcli` (NetworkManager) para la red y el wi‑fi; `powerprofilesctl`
   (`power-profiles-daemon`) para los perfiles de energía.
-- `protonvpn-cli` para el botón de VPN. Es opcional: sin él la fila se atenúa y
-  la hoja dice el comando, y todo lo demás de la shell funciona igual.
-  ```sh
-  sudo pacman -S protonvpn-cli && protonvpn signin
-  ```
-  Ver «VPN» para por qué el botón solo conecta al servidor libre más rápido.
 - `wf-recorder` para el grabador de pantalla (la shell degrada: si no está, el
   panel lo dice y da el comando). Necesita `libva` para el codificador por
   hardware; en Intel (la GPU que dibuja en niri) ya viene:
@@ -1389,125 +1374,6 @@ nmcli -t -f ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns con show "$CONN"
 qs -c shell ipc call shell panelview wired   # abrir la hoja cableada
 qs -c shell ipc call shell panelview red     # abrir la hoja IPv4
 ```
-
-## VPN
-
-El panel de ajustes trae una fila de VPN con su hoja. **Clic izquierdo** en la
-fila conecta y corta; **clic derecho** abre la hoja con los datos del servidor.
-
-```sh
-# Conectar / cortar / alternar, o solo preguntar el estado
-qs -c shell ipc call shell vpn on
-qs -c shell ipc call shell vpn off
-qs -c shell ipc call shell vpn toggle
-qs -c shell ipc call shell vpn state
-
-# Perfiles VPN guardados en NetworkManager (la forma de ELEGIR servidor)
-qs -c shell ipc call shell vpn list            # relee la lista (un proceso)
-qs -c shell ipc call shell vpn use  NL-FREE    # levanta un perfil
-qs -c shell ipc call shell vpn drop NL-FREE    # lo baja
-```
-
-### Elegir servidor de verdad: los perfiles, no el cliente
-
-El cliente de Proton **conecta siempre al mismo servidor**. Su "más rápido" lo
-decide una sonda de latencia suya, así que es determinista: comprobado, tres
-`protonvpn connect` seguidos y un `disconnect` + `connect` a mano devolvieron
-**US-FREE#40 las cuatro veces**. Por eso la hoja **no tiene botón de "cambiar de
-servidor"**: el 90 % de las veces no cambiaría nada, y el resto parecería un fallo
-del panel. El plan gratis además rechaza toda selección (las seis vías):
-
-| `protonvpn connect …` | Respuesta |
-| --- | --- |
-| `--country NL` | *Location selection is not available on the free plan* |
-| `--city "Amsterdam"` | *Location selection is not available* |
-| `NL-FREE#82` | *Server selection by ID is not available* |
-| `--random` | *Random selection is not available* |
-| `--p2p` | *P2P servers are not available* |
-| `--securecore` | *Secure Core servers are not available* |
-
-**La salida son los perfiles de NetworkManager.** Se descargan los `.conf`
-WireGuard de los servidores Free desde la cuenta de Proton
-(`proton.me/account` → VPN), se importan con `nmcli con import type wireguard file
-X.conf` y a partir de ahí la hoja los **lista y levanta uno a uno**:
-
-- **Persisten.** Los del cliente se crean al conectar y se borran al cortar;
-  estos se quedan, y por eso son los únicos que se pueden elegir.
-- La lista se lee **al abrir la hoja** (`refreshVpnProfiles`), no en el camino
-  caliente: `nmcli con show` lista también todo el wifi, y eso cada 15 s para una
-  lista que no cambia sola.
-- Sin perfiles, la hoja **no esconde el bloque**: enseña el comando de importación.
-  Una lista vacía sin explicación parece un fallo del panel, y esta es la única
-  función que no se puede usar sin ella.
-
-**Cambiar de perfil deja un instante sin túnel**, porque el *killswitch* de Proton
-es de pago (`kill-switch off — Upgrade to enable`). El panel lo dice en la propia
-cabecera de la lista, antes de elegir y no en letra pequeña al final.
-
-### Dos rarezas del cliente, y por qué el código las esquiva
-
-- **Si hay túnel, la respuesta es de `Network`, no de `Vpn`.** Una VPN de
-  NetworkManager —el WireGuard que levanta `protonvpn-cli`, un OpenVPN, un
-  IPsec— sale por el mismo `nmcli dev status` que el wifi y el ethernet, así que
-  `Network.qml` la filtra en la consulta que ya hacía para el resto y expone
-  `vpnActive` / `vpnDevice` / `vpnType`. **Cero procesos y cero temporizadores
-  nuevos**: si la levanta otro cliente que no sea el de Proton, el tile se enciende
-  igual.
-  - `dummy` y `tun` quedan fuera a propósito. `dummy` es la interfaz del
-    *killswitch* de Proton, que sale activada junto al túnel pero **no es** el
-    túnel, y contarla encendería el tile estando apagado.
-  - El túnel viaja como **último** campo de la línea porque trae su propio
-    separador (`proton0|wireguard`) y hay que recombinar la cola: ver el aviso en
-    `Network.onEnvData`.
-- **`Vpn.qml` solo aporta lo que `nmcli` no cuenta**: qué servidor es, en qué
-  ciudad, con qué protocolo y con cuánta carga; y las acciones, por
-  `protonvpn`. Se lee al arrancar (por el *seed* de `shell.qml`) y al abrir la
-  hoja, no en bucle.
-- **`NetworkManager deja más de una VPN activa a la vez** (se comprobó activando
-  dos perfiles), así que "cuál es *el* túnel" no es "la última de la lista": es la
-  que tiene el **mismo dispositivo** que `dev status`. Lo decide
-  `_pickActiveProfile`, y se vuelve a decidir cuando cambia `vpnDevice` para que
-  dispositivo y perfil no se desincronicen.
-- Las dos fuentes de túnel (cliente y perfiles) pasan por el **mismo**
-  `actionProc`, con un `busy` común: con dos procesos se podría solapar un
-  `protonvpn connect` con un `nmcli con up` y quedar dos interfaces WireGuard
-  arriba sin que nadie lo hubiera pedido. Cambiar de perfil es **encadenado** —
-  primero baja el que hay (con el cliente que lo levantó: `protonvpn disconnect`
-  si es suyo, `nmcli con down` si es un perfil) y luego sube el nuevo.
-
-### El cliente de Proton y el plan gratis
-
-Las acciones del botón grande van por **`protonvpn-cli`**:
-
-```sh
-sudo pacman -S protonvpn-cli
-protonvpn signin          # una vez, con la cuenta
-```
-
-**El plan gratis no deja elegir ubicación.** `protonvpn connect --country …`
-responde *"Location selection is not available on the free plan"*, y eso es una
-limitación del plan, no del panel. Por eso la hoja **no muestra una lista de
-países**: sería prometer algo que el servidor no puede cumplir. En su lugar
-conecta al servidor libre más rápido y lo dice en una línea.
-
-Sin cliente instalado el tile **se atenúa y el clic no hace nada**, y la hoja
-explica el comando exacto. `cliAvailable` nace verdadera y solo la lectura
-inicial puede tumbarla, para que no parpadee atenuado al arrancar.
-
-Los **perfiles** de NetworkManager funcionan sin `protonvpn-cli`: si no hay
-cliente pero hay un perfil, el botón grande sigue siendo "Conectar"… pero no
-puede hacer nada, porque los perfiles se levantan desde su fila. Por eso su
-`canAct` es "hay túnel → apagar; no hay túnel → solo con cliente".
-
-### Dos rarezas del cliente, y por qué el código las esquiva
-
-1. **El código de salida no sirve.** `protonvpn disconnect` termina con **1** y
-   escribe `Disconnected.` por **stderr** aunque todo haya ido bien
-   (comprobado en terminal). Fiarse de `code != 0` llenaba el panel de errores
-   fantasma; lo que sí es fiable es el texto, porque los fallos reales salen
-   siempre como `Error: <motivo>`. El código solo se usa para el caso mudo.
-2. **`disconnect` funcionando también es ruidoso.** Si no había túnel, dice
-   `Disconnected.` igual. No es un error y por eso no se enseña.
 
 ---
 
@@ -3040,7 +2906,6 @@ D-Bus sin subprocesos.
 | Brillo      | `udevadm monitor --kernel --subsystem=backlight` | al llegar `change` de cualquier device; ante `add`/`remove` vuelve a sondear la lista |
 | Batería     | `udevadm monitor --kernel --subsystem=power_supply` | al cambiar algo el kernel (+ red de seguridad de 5 min) |
 | Red         | `nmcli monitor` (NetworkManager)                 | ante cualquier evento de estado        |
-| VPN         | el MISMO `nmcli monitor` (comparte watcher)      | con la red: el túnel sale de `dev status` |
 | Medios      | `Quickshell.Services.Mpris` (D-Bus, en proceso)  | NameOwnerChanged / PropertiesChanged de reproductores |
 | Pantalla completa | `EventStream` de niri (en proceso)          | al llegar evento de ventana; + vigía de 5 s |
 | Espacios de trabajo | `niri msg --json event-stream` (igual que Fullscreen) | al llegar evento de espacios o ventanas; + vigía de 5 s |
@@ -3051,12 +2916,6 @@ arrancar y lo escribe entero en cada cambio, así que no hay nada que esperar y
 nada que vigilar. Antes sí estaba, con `scripts/events.py` lanzado por evento;
 quedó así cuando el proceso detrás era el que tenía que enterarse de los
 cambios. Ahora el que se entera es el propio fichero.
-
-**La VPN tampoco, y por la misma razón pero al revés.** No está porque no
-necesita watcher propio: el túnel aparece en la misma salida de `nmcli dev status`
-que el wifi, y `Network.qml` ya la filtraba, así que `vpnActive` se actualiza con
-los mismos eventos que la red. Un `Vpn.qml` con su propio temporizador habría
-sido un proceso extra para releer lo que ya estaba leído; ver «VPN».
 
 Lo que **sí** son timers no es sondeo del sistema, sino tres cosas distintas, y
 conviene no confundirlas:

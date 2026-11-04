@@ -87,7 +87,7 @@ input {
     }
 
     mouse {
-        // natural-scroll
+        natural-scroll 
         accel-profile "flat"
         // Configuración por defecto (vacío)
     }

@@ -62,7 +62,7 @@ ShellRoot {
   // así haya sección.
   property string currentSection: ""
   readonly property bool compactConnectivity:
-    ["shell-wifi", "shell-bluetooth", "shell-wired", "shell-vpn"]
+    ["shell-wifi", "shell-bluetooth", "shell-wired"]
       .indexOf(root.currentSection) >= 0
 
   Component.onCompleted: {
@@ -1095,8 +1095,7 @@ ShellRoot {
           Devices.pedirConexiones()
         } else if (root.currentSection === "shell-bluetooth") {
           Devices.pedir("bt")
-        } else if (root.currentSection === "shell-wired"
-                   || root.currentSection === "shell-vpn") {
+        } else if (root.currentSection === "shell-wired") {
           Devices.pedirConexiones()
         }
       }
@@ -1166,13 +1165,13 @@ ShellRoot {
     // es el verbo que permite comprobar el botón sin ratón.
     function action(id: string): string {
       // Las de la tabla, y también las VIVAS («wifi:…», «bt:…», «cable:…»,
-      // «vpn:…», «net:…», «forget:…», «nf:…»): el id de una fila lleva el nombre, así
+      // «net:…», «forget:…», «nf:…»): el id de una fila lleva el nombre, así
       // que no cabe en la tabla fija. Sin esta segunda rama, el verbo que
       // existe para comprobar los botones sin ratón se negaba justo con los
       // botones que más lo necesitan —una red, una conexión—, que solo se
       // pueden pulsar con el ratón en una lista que cambia sola.
       var vivo = id.indexOf(":") > 0
-        && ["wifi", "bt", "cable", "vpn", "net", "forget", "nf"]
+        && ["wifi", "bt", "cable", "net", "forget", "nf"]
              .indexOf(id.slice(0, id.indexOf(":"))) >= 0
       if (!(id in ConfigPanel.actions) && !vivo) return "no existe la acción " + id
       ConfigPanel.runAction(id)

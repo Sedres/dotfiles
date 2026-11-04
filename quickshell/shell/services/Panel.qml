@@ -17,7 +17,7 @@ Singleton {
 
   property bool expanded: false
   readonly property bool isOpen: expanded
-  property string view: "toggles"     // "toggles" | "wifi" | "bluetooth" | "power" | "brillo" | "sonido" | "night" | "vpn"
+  property string view: "toggles"     // "toggles" | "wifi" | "bluetooth" | "power" | "brillo" | "sonido" | "night"
 
   // Dimensiones del panel expandido (las vistas de ajustes son más altas).
   // Fuente única de verdad: las usa StatusBubble para el morph y PanelCatcher
@@ -31,7 +31,7 @@ Singleton {
   // encoge para que nada sobresalga de su redondeo. El valor inicial solo
   // cubre el primer instante antes de ese primer empuje.
   // Estimación inicial; QuickSettingsPanel envía enseguida la altura exacta,
-  // que ahora incluye cabecera, mosaico estable, cable opcional, VPN y batería.
+  // que ahora incluye cabecera, mosaico estable, cable opcional y batería.
   // El valor no fija la composición: solo evita un frame de altura cero al abrir.
   property int togglesHeight: 338
   readonly property int settingsHeight: 500

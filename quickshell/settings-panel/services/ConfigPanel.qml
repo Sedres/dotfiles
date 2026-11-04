@@ -143,7 +143,7 @@ Singleton {
       id: "conectividad",
       title: Lang.tr("nav.conectividad"),
       icon: "broadcast",
-      secciones: ["shell-wifi", "shell-bluetooth", "shell-wired", "shell-vpn"]
+      secciones: ["shell-wifi", "shell-bluetooth", "shell-wired"]
     },
     {
       id: "apariencia",
@@ -1116,37 +1116,6 @@ Singleton {
                Lang.tr("dev.noWiredCon.d"))
     }
 
-    // ── VPN ─────────────────────────────────────────────────────────────────
-    // Un túnel que no está en ninguna fila es el del cliente de Proton (o el que
-    // sea): `Network` dice que hay túnel pero ningún perfil guardado está activo.
-    // Sin este aviso, la sección diría «sin túnel» con el túnel levantado, que es
-    // justo lo contrario de lo que pasa.
-    if (root.currentSection === "shell-vpn" || Devices.conListo) {
-      var hayVpn = false
-      var hayVpnActiva = false
-      for (i = 0; i < Devices.conexiones.length; i++) {
-        if (Devices.conexiones[i].tipo !== "vpn") continue
-        hayVpn = true
-        if (Devices.conexiones[i].activo) hayVpnActiva = true
-      }
-      if (Devices.conListo && Devices.tunelActivo && !hayVpnActiva)
-        _aviso(t, "vpn:tunel-cli", "shell-vpn", Lang.tr("dev.tunelCli.t"),
-               Lang.tr("dev.tunelCli.d"))
-      if (Devices.conListo && !hayVpn)
-        _aviso(t, "vpn:ninguna", "shell-vpn", Lang.tr("dev.noVpn.t"),
-               Lang.tr("dev.noVpn.d"))
-      for (i = 0; i < Devices.conexiones.length; i++) {
-        var cv = Devices.conexiones[i]
-        if (cv.tipo !== "vpn") continue
-        var idCv = "vpn:" + cv.nombre
-        t[idCv] = {
-          id: idCv, type: "action", action: idCv, section: "shell-vpn",
-          label: cv.nombre,
-          desc: cv.activo ? Lang.tr("dev.conActive") : Lang.tr("dev.conSaved"),
-          button: cv.activo ? Lang.tr("dev.disconnect") : Lang.tr("dev.connect")
-        }
-      }
-    }
 
     // Los perfiles guardados aparecen en su tecnología, no en una lista
     // avanzada aparte, y cada uno es UNA fila —antes wifi salía dos veces, una
@@ -1229,7 +1198,6 @@ Singleton {
     var wifiSavedMembers = []
     var bluetoothMembers = ["btPower", "hojaBt"]
     var wiredMembers = ["wiredStatus"]
-    var vpnMembers = ["vpnStatus"]
     for (i = 0; i < Devices.redes.length; i++) wifiMembers.push("wifi:" + Devices.redes[i].ssid)
     for (i = 0; i < Devices.dispositivos.length; i++)
       bluetoothMembers.push("bt:" + Devices.dispositivos[i].direccion)
@@ -1252,8 +1220,6 @@ Singleton {
       } else if (conexion.tipo === "ethernet") {
         wiredMembers.push("cable:" + conexion.nombre)
         wiredMembers = wiredMembers.concat(miembros)
-      } else if (conexion.tipo === "vpn") {
-        vpnMembers.push("vpn:" + conexion.nombre)
       }
     }
     if (Devices.conListo && wifiSavedMembers.length === 0) {
@@ -1262,8 +1228,6 @@ Singleton {
     }
     if (t["wifi:sin-perfiles"] !== undefined) wifiSavedMembers.push("wifi:sin-perfiles")
     if (t["wired:ninguna"] !== undefined) wiredMembers.push("wired:ninguna")
-    if (t["vpn:tunel-cli"] !== undefined) vpnMembers.push("vpn:tunel-cli")
-    if (t["vpn:ninguna"] !== undefined) vpnMembers.push("vpn:ninguna")
 
     groups.push({
       id: "connections-wifi", title: Lang.tr("dev.group.wifiAvailable"),
@@ -1280,10 +1244,6 @@ Singleton {
     groups.push({
       id: "connections-wired", title: Lang.tr("dev.group.wired"),
       icon: "plugs-connected", desc: "", compact: true, members: wiredMembers
-    })
-    groups.push({
-      id: "connections-vpn", title: Lang.tr("dev.group.vpn"),
-      icon: "shield", desc: "", compact: true, members: vpnMembers
     })
     // Sin tarjeta de editor: el formulario IPv4 se despliega dentro de la
     // fila de su perfil (`formIds`), así que aquí no hay grupo que montar
@@ -1316,7 +1276,6 @@ Singleton {
     function onConexionesChanged() { root._rebuildDevices() }
     function onConListoChanged() { root._rebuildDevices() }
     function onCableConectadoChanged() { root._rebuildDevices() }
-    function onTunelActivoChanged() { root._rebuildDevices() }
     function onFormPerfilChanged() { root._rebuildDevices() }
   }
 
@@ -1347,8 +1306,8 @@ Singleton {
     }
     // ── Las filas VIVAS: el id LLEVA el nombre ─────────────────────────────
     //
-    // «wifi:<ssid>», «bt:<dir>», «cable:<conexión>», «vpn:<conexión>»,
-    // «net:<conexión>», «forget:<conexión>» y «nf:<campo>». No caben en la tabla
+    // «wifi:<ssid>», «bt:<dir>», «cable:<conexión>», «net:<conexión>»,
+    // «forget:<conexión>» y «nf:<campo>». No caben en la tabla
     // de arriba, que es un objeto fijo, porque la lista de redes cambia en cada
     // escaneo y la de conexiones cada vez que se toca un perfil.
     //
@@ -1378,13 +1337,12 @@ Singleton {
     }
 
     // Sin rama «profile»: la fila de un Wi‑Fi guardado YA es su editor (su
-    // botón principal apunta a «net:<nombre>»), y cable/vpn siguen mandando
+    // botón principal apunta a «net:<nombre>»), y cable sigue mandando
     // subir/bajar.
-    if (pref === "cable" || pref === "vpn") {
+    if (pref === "cable") {
       for (var j = 0; j < Devices.conexiones.length; j++) {
         if (Devices.conexiones[j].nombre !== arg) continue
-        // Subir/bajar. La shell decide el camino: una VPN pasa por
-        // `Vpn.profileAction`, que sabe encadenar el corte del túnel viejo.
+        // Subir/bajar.
         Devices.actConexion(arg, !Devices.conexiones[j].activo)
         return
       }

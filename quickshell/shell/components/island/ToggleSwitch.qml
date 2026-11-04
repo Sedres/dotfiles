@@ -5,10 +5,9 @@ import qs.services
 // activo y círculo deslizante. El knob usa el background para "recortar"
 // visualmente sobre la pista activa.
 //
-// `tint` por defecto es el accent, que es lo que usan el wifi y el Bluetooth. La
-// VPN lo cambia a su verde porque su fila va teñida de ese color: un interruptor
-// en accent dentro de una hoja donde todo lo demás es verde lee como un estado
-// distinto del que dice el título.
+// `tint` por defecto es el accent, que es lo que usan el wifi y el Bluetooth.
+// Quien lo use puede teñirlo para que el interruptor hable el mismo idioma de
+// color que el resto de su hoja.
 Item {
   id: root
 

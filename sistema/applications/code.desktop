@@ -2,8 +2,8 @@
 Name=Visual Studio Code
 Comment=Code Editing. Redefined.
 GenericName=Text Editor
-Exec=/usr/share/code/code --password-store=gnome-libsecret %F
-Icon=vscode
+Exec=code --password-store=gnome-libsecret %F
+Icon=code-oss
 Type=Application
 StartupNotify=false
 StartupWMClass=Code
@@ -11,14 +11,14 @@ Categories=TextEditor;Development;IDE;
 MimeType=text/plain;inode/directory;application/x-code-workspace;
 Actions=new-empty-window;new-window;
 
-Desktop Action new-empty-window
+[Desktop Action new-empty-window]
 Name=New Empty Window
 Name[de]=Neues leeres Fenster
-Exec=/usr/share/code/code --password-store=gnome-libsecret --new-window %F
-Icon=vscode
+Exec=code --password-store=gnome-libsecret --new-window %F
+Icon=code-oss
 
-Desktop Action new-window
+[Desktop Action new-window]
 Name=New Window
 Name[de]=Neues Fenster
-Exec=/usr/share/code/code --password-store=gnome-libsecret --new-window
-Icon=vscode
+Exec=code --password-store=gnome-libsecret --new-window
+Icon=code-oss

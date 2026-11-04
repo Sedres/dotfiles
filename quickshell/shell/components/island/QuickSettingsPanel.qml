@@ -12,14 +12,14 @@ import qs.services
 //    `panel.surface` / `panel.surfaceHover`).
 //  - Vista principal ("toggles"): cabecera + cuadrícula 2×2 estable de
 //    RoundToggle (Wi‑Fi, Bluetooth, Rendimiento y Luz nocturna); el cable solo
-//    aparece como fila completa cuando está conectado, seguido de VPN y de los
+//    aparece como fila completa cuando está conectado, seguido de los
 //    sliders de brillo y volumen como DOS FILAS INDEPENDIENTES
 //    (cada una con su píldora propia y su ›; brillo abre la hoja de Pantalla
 //    y volumen la de Sonido). La fila de brillo se oculta si no hay backlight.
 //    Barra compartida con el OSD.
 //  - RoundToggle compacto y vertical (burbuja + etiqueta + estado); clic
 //    izquierdo alterna y el clic derecho abre la hoja de gestión.
-//  - Vistas "wifi"/"bluetooth"/"power"/"brillo"/"sonido"/"night"/"vpn": hoja
+//  - Vistas "wifi"/"bluetooth"/"power"/"brillo"/"sonido"/"night": hoja
 //    con PanelHeader + héroe (icono, estado e interruptor) + el contenido
 //    directamente sobre la burbuja (cada fila con su propia superficie, sin
 //    marco que las agrupe). Wi‑Fi y Bluetooth conservan listas y lógica
@@ -32,7 +32,7 @@ Item {
   id: panel
 
   property var host: null
-  property string view: "toggles"    // "toggles" | "wifi" | "wired" | "red" | "bluetooth" | "power" | "brillo" | "sonido" | "vpn" | "sistema"
+  property string view: "toggles"    // "toggles" | "wifi" | "wired" | "red" | "bluetooth" | "power" | "brillo" | "sonido" | "sistema"
 
   // De dónde se abrió la hoja de ajustes IPv4 ("red"), para que su ‹ vuelva al
   // sitio correcto: la lista de Wi‑Fi o la hoja de la red cableada.
@@ -67,24 +67,12 @@ Item {
     // Las hojas de red (Wi‑Fi, cableada e IPv4) leen al abrirse la conexión que
     // les toca —Wi‑Fi, cable, o la del origen del editor— y su IPv4, no al
     // arrancar: es un dato que no cambia solo y que solo se mira cuando hay algo
-    // que pintar (igual que los perfiles de la VPN).
+    // que pintar.
     if (panel.view === "wifi") Network.refreshNetDetails("wifi", "")
     else if (panel.view === "wired") Network.refreshNetDetails("ethernet", "")
     else if (panel.view === "red")
       Network.refreshNetDetails(panel.redOrigin === "wired" ? "ethernet" : "wifi",
         panel.redProfile)
-    // La VPN relee su estado (servidor, protocolo, carga) al abrir la hoja, no al
-    // arrancar: son dos procesos de red que no pintan nada hasta que hay algo que
-    // enseñar. El `connected`, en cambio, NO se lee aquí —lo trae Network con
-    // cada evento de nmcli— así que el tile nunca va retrasado.
-    if (panel.view === "vpn") {
-      Vpn.refresh()
-      // Los perfiles son otra cosa: cambian cuando los importas o borras a mano,
-      // no solos. Se piden aquí y no en un reloj, y si ya hay un tunnel de perfil
-      // levantado se repiten los nombres aunque el panel abra y cierre sin tocar
-      // nada.
-      Network.refreshVpnProfiles()
-    }
     if (panel.view !== "bluetooth") btScan.stop()
   }
 
@@ -236,34 +224,6 @@ Item {
         status: Lang.tr("net.wired.on")
         onToggled: panel.host.setView("wired")
         onSettingsRequested: panel.host.setView("wired")
-      }
-
-      // ── VPN · fila COMPLETA ───────────────────────────────────────────────
-      // Va suelta debajo de las conexiones y no como una quinta ficha: con dos
-      // columnas dejaría medio renglón huérfano, y el ancho entero ayuda a leer
-      // su estado cuando hay túnel ("NL-FREE#82").
-      // El alto es el de una fila de píldora (62), no el de una ficha de la
-      // cuadrícula (74): así los tres bloques de abajo —VPN, brillo, volumen— se
-      // leen como tres filas del mismo peso y la rejilla de arriba sigue siendo
-      // lo único que es "cuadrícula".
-      // `textRightMargin: 34` aparta el rótulo del badge › de la esquina: a ancho
-      // completo el texto, a 12 de margen, se iría por debajo del chevron.
-      RoundToggle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 64
-        kind: "vpn"
-        available: Vpn.cliAvailable
-        active: Vpn.connected
-        tint: panel.vpnTint
-        textRightMargin: 34
-        label: "VPN"
-        // El rótulo sale de `Vpn.shortLabel` (no de aquí) para que el tile y la
-        // hoja no puedan decir cosas distintas: sin cliente, con túnel, o
-        // conectando, cada estado tiene su texto en el servicio.
-        status: !Vpn.cliAvailable ? "Sin cliente" : (Vpn.busy ? Vpn.busyLabel : Vpn.shortLabel)
-        onToggled: Vpn.toggle()
-        onSettingsRequested: panel.host.setView("vpn")
       }
 
       // ── Sliders (brillo y volumen) como DOS filas independientes ──────────
@@ -2263,227 +2223,6 @@ Item {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  //  VISTA: VPN (hoja del clic derecho en su fila)
-  //  - Cabecera: escudo + estado + interruptor (SheetHero).
-  //  - Botón grande: dice en palabras qué va a pasar.
-  //  - Grupo «Servidor» (solo con túnel) y grupo «Perfiles», cada perfil con su
-  //    acción en la misma fila. Sin perfiles, la explicación de cómo importar.
-  // ═══════════════════════════════════════════════════════════════════════════
-  Item {
-    anchors.fill: parent
-    visible: panel.view === "vpn"
-
-    PanelHeader {
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.top: parent.top
-      title: "VPN"
-      showClose: true
-      onBack: () => panel.host.setView("toggles")
-      onClose: panel.host.collapse()
-    }
-
-    Flickable {
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.top: parent.top
-      anchors.bottom: parent.bottom
-      anchors.topMargin: 56
-      anchors.leftMargin: 16
-      anchors.rightMargin: 16
-      anchors.bottomMargin: 14
-      clip: true
-      contentHeight: vpnCol.implicitHeight
-      boundsBehavior: Flickable.StopAtBounds
-
-      Column {
-        id: vpnCol
-        width: parent.width
-        spacing: 14
-
-        SheetHero {
-          glyph: Vpn.connected ? Glyphs.shieldCheck : Glyphs.shieldSlash
-          glyphFont: Theme.fontPhosphor
-          on: Vpn.connected
-          tint: panel.ok
-          title: "VPN"
-          subtitle: {
-            if (Vpn.viaProfile) return "Perfil " + Network.activeVpnProfile
-            if (!Vpn.cliAvailable) return "Sin cliente de VPN"
-            if (Vpn.busy) return Vpn.busyLabel
-            if (Vpn.connected) return Vpn.server !== "" ? "Túnel por " + Vpn.server : "Conectado"
-            return "Tráfico sin cifrar"
-          }
-          showSwitch: true
-          switchChecked: Vpn.connected
-          switchTint: panel.ok
-          // Apagar vale con cualquier túnel; encender con el cliente de Proton.
-          switchEnabled: Vpn.connected ? !Vpn.busy : (Vpn.cliAvailable && !Vpn.busy)
-          onToggled: Vpn.toggle()
-        }
-
-        // Acción en palabras, para quien no lee el interruptor. Con túnel se
-        // queda neutra (es la acción que se quiere menos).
-        Item {
-          id: vpnAction
-          width: parent.width
-          height: 46
-          readonly property bool canAct: Vpn.connected
-            ? !Vpn.busy
-            : (Vpn.cliAvailable && !Vpn.busy)
-          enabled: vpnAction.canAct
-          opacity: enabled ? 1 : 0.5
-          Behavior on opacity { NumberAnimation { duration: 150 } }
-          readonly property bool disconnecting: Vpn.connected
-
-          Rectangle {
-            anchors.fill: parent
-            radius: 23
-            color: vpnAction.disconnecting
-              ? Qt.alpha(Settings.foreground, vpnActionArea.containsMouse ? 0.13 : 0.08)
-              : Qt.alpha(panel.ok, vpnActionArea.containsMouse ? 0.28 : Theme.selectBg)
-            Behavior on color { ColorAnimation { duration: 140 } }
-          }
-
-          Text {
-            anchors.centerIn: parent
-            text: Vpn.busy
-              ? Vpn.busyLabel
-              : (vpnAction.disconnecting ? "Desconectar" : "Conectar")
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
-            color: vpnAction.disconnecting ? Settings.foreground : panel.ok
-            textFormat: Text.PlainText
-          }
-
-          MouseArea {
-            id: vpnActionArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: Vpn.toggle()
-          }
-        }
-
-        // ── Servidor (solo con túnel) ──────────────────────────────────────
-        SheetGroup {
-          visible: Vpn.connected
-          label: Vpn.viaProfile ? "Perfil" : "Servidor"
-          Repeater {
-            model: panel.vpnInfoRows
-            delegate: SheetRow {
-              required property var modelData
-              required property int index
-              label: modelData.label
-              value: modelData.value
-              divider: index < panel.vpnInfoRows.length - 1
-            }
-          }
-        }
-
-        // ── Perfiles guardados (los importados con `nmcli con import`) ─────
-        SheetGroup {
-          visible: Network.vpnProfiles.count > 0
-          label: Lang.tr("vpn.profiles")
-          Repeater {
-            model: Network.vpnProfiles
-            delegate: SheetRow {
-              id: vpnProfileRow
-              required property string name
-              required property string type
-              required property bool up
-              required property int index
-              label: vpnProfileRow.name
-              value: vpnProfileRow.up ? "Desconectar" : "Conectar"
-              clickable: !Vpn.busy
-              divider: index < Network.vpnProfiles.count - 1
-              onActivated: Vpn.profileAction(vpnProfileRow.name, !vpnProfileRow.up)
-            }
-          }
-        }
-
-        Text {
-          width: parent.width
-          visible: Network.vpnProfiles.count > 0
-          text: Lang.tr("vpn.killswitch")
-          font.pixelSize: 11
-          color: Settings.muted
-          wrapMode: Text.WordWrap
-          textFormat: Text.PlainText
-        }
-
-        // ── Cómo tener perfiles, si no hay ninguno ─────────────────────────
-        // Necesario aunque la lista esté vacía: explica cómo se consigue la única
-        // forma de elegir servidor con un plan gratis.
-        SheetGroup {
-          visible: Network.vpnProfiles.count === 0
-          Item {
-            width: parent.width
-            height: hintCol.implicitHeight + 28
-
-            Column {
-              id: hintCol
-              anchors.left: parent.left
-              anchors.right: parent.right
-              anchors.top: parent.top
-              anchors.margins: 16
-              spacing: 8
-
-              Text {
-                width: parent.width
-                text: Lang.tr("vpn.noProfiles")
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-                color: Settings.foreground
-                textFormat: Text.PlainText
-              }
-
-              Text {
-                width: parent.width
-                text: Lang.tr("vpn.freePlan")
-                font.pixelSize: 11
-                color: Settings.muted
-                wrapMode: Text.WordWrap
-                textFormat: Text.PlainText
-              }
-
-              Text {
-                width: parent.width
-                text: "nmcli con import type wireguard file NL-FREE.conf"
-                font.pixelSize: 11
-                font.family: "monospace"
-                color: Qt.alpha(Settings.foreground, 0.85)
-                wrapMode: Text.WrapAnywhere
-                textFormat: Text.PlainText
-              }
-            }
-          }
-        }
-
-        // Por qué no hay lista de países: el plan gratis no la deja elegir.
-        Text {
-          width: parent.width
-          text: panel.vpnNote
-          font.pixelSize: 11
-          color: Settings.muted
-          wrapMode: Text.WordWrap
-          textFormat: Text.PlainText
-        }
-
-        // Error de la última acción: es un aviso, no un dato.
-        Text {
-          width: parent.width
-          visible: Vpn.lastError !== ""
-          text: Vpn.lastError
-          font.pixelSize: 11
-          color: Theme.danger
-          wrapMode: Text.WordWrap
-          textFormat: Text.PlainText
-        }
-      }
-    }
-  }
 
   // ═══════════════════════════════════════════════════════════════════════════
   //  Lógica
@@ -2546,9 +2285,9 @@ Item {
   }
 
   // ── Colores por perfil de rendimiento (compartidos por tile y hoja) ────────
-  // El verde de "va bien" está en `Theme.ok`, no aquí dentro: lo usan el perfil de
-  // ahorro Y el túnel de la VPN arriba, y un color que significa lo mismo en dos
-  // sitios es justo el que se desincroniza sin que nadie se entere.
+  // El verde de "va bien" está en `Theme.ok`, no aquí dentro: un color que
+  // significa lo mismo en dos sitios es justo el que se desincroniza sin que
+  // nadie se entere.
   readonly property color ok: Theme.ok
 
   function profileColor(id: string): color {
@@ -2559,62 +2298,6 @@ Item {
 
   readonly property color powerTint:
     PowerProfile.active !== "" ? panel.profileColor(PowerProfile.active) : Settings.muted
-
-  // El verde del túnel, no el acento. El acento dice "el color de tu tema", y en
-  // la fila de la VPN eso no dice NADA: la pregunta es si el tráfico sale o no, y
-  // el verde responde a eso igual que en el resto de la shell. Apagado se queda
-  // en `muted` para que el gris siga significando lo mismo en todo el panel.
-  readonly property color vpnTint: Vpn.connected ? panel.ok : Settings.muted
-
-  // ── La tabla de lo que hay conectado. Cambia ENTERA según quién lo levantó: los
-  //    datos de un servidor de Proton (nombre, ciudad, carga) no existen si el
-  //    túnel viene de un perfil importado, y enseñar la tabla del cliente con el
-  //    nombre vacío parecería que el panel no sabe lo que tiene delante.
-  //    Cada dato se incluye solo si su dueño lo ha dicho: una fila de
-  //    "Ubicación —" en un servidor que no la publica es ruido que parece un
-  //    fallo.
-  readonly property var vpnInfoRows: {
-    if (!Vpn.connected) return []
-    // Perfil importado: lo que hay es un nombre y un tipo, y nada más que
-    // inventar, así que la tabla lo dice y se calla.
-    if (Vpn.viaProfile) {
-      var delPerfil = [{ label: Lang.tr("vpn.row.profile"), value: Network.activeVpnProfile }]
-      if (Network.vpnType !== "") delPerfil.push({ label: Lang.tr("vpn.row.type"), value: Network.vpnType })
-      if (Network.vpnDevice !== "") delPerfil.push({ label: Lang.tr("vpn.row.iface"), value: Network.vpnDevice })
-      return delPerfil
-    }
-    // Cliente de Proton. El nombre del servidor cae al dispositivo si no ha
-    // llegado todavía (los primeros segundos tras conectar), y es un "o" en el
-    // MISMO valor y no una fila aparte: si la tabla cambiara de alto en esos
-    // segundos, las filas saltarían bajo el dedo mientras se espera.
-    var out = [{
-      label: Lang.tr("vpn.row.server"),
-      value: Vpn.server !== "" ? Vpn.server
-        : (Network.vpnDevice !== "" ? Network.vpnDevice : "—")
-    }]
-    if (Vpn.location !== "") out.push({ label: Lang.tr("vpn.row.location"), value: Vpn.location })
-    if (Vpn.protocol !== "") out.push({ label: Lang.tr("vpn.row.proto"), value: Vpn.protocol })
-    if (Vpn.load >= 0) out.push({ label: Lang.tr("vpn.row.load"), value: Vpn.load + " %" })
-    return out
-  }
-
-  // ── El texto que explica por qué no hay lista de países. El orden importa:
-  // primero lo que IMPIDE usar el botón (no hay cliente, no hay sesión) y solo
-  // después lo que limita lo que hace. Un aviso que empieza por "el plan gratis"
-  // cuando el problema es que falta el binario manda al sitio equivocado.
-  readonly property string vpnNote: {
-    // El túnel actual manda sobre todo lo demás: si está levantado, el aviso
-    // habla de lo que hay conectado, no de lo que habría que instalar.
-    if (Vpn.viaProfile)
-      return Lang.trf("vpn.note.profile", { p: Network.activeVpnProfile })
-    if (!Vpn.cliAvailable)
-      return Lang.tr("vpn.note.nocli") + "\nsudo pacman -S protonvpn-cli   ·   protonvpn signin"
-    if (!Vpn.signedIn)
-      return Lang.tr("vpn.note.nosession") + "\nprotonvpn signin"
-    if (Vpn.connected)
-      return Lang.tr("vpn.note.connected")
-    return Lang.tr("vpn.note.free")
-  }
 
   // ── Toggle "brillo mínimo" (clic en el icono del slider de brillo) ─────────
   // Un clic lleva la pantalla al mínimo guardando el nivel previo; otro clic
