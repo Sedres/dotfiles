@@ -212,6 +212,25 @@ toolbar button:checked {
     color: @accent;
 }
 
+/* Iconos simbólicos de la barra (2026-11-04)
+   Thunar pide «go-previous-symbolic», «open-menu-symbolic»… y GTK los pinta
+   con el `color` del widget, no con el color incrustado en el SVG. Los botones
+   de la barra son GtkToolButton, que NO pasan por la regla genérica `button`,
+   así que heredaban el gris oscuro del tema (#444444) y quedaban invisibles
+   sobre el fondo. Aquí se les da el mismo texto claro del resto de la ventana;
+   los simbólicos de menús/popovers ya lo heredan de sus propias reglas.
+   OJO con la especificidad: el tema trae su propio `toolbar button { color }`
+   (0,0,2), que gana a `button` (0,0,1) y a la herencia de `toolbar`; por eso
+   el selector tiene que llegar también al botón y a su imagen. */
+toolbar button, toolbar button image,
+toolbar toolbutton, toolbar toolbutton image,
+toolbar image, toolbutton, .toolbutton {
+    color: @fg;
+}
+toolbar button:disabled, toolbar toolbutton:disabled {
+    color: @fg-dim;
+}
+
 /* Barra de ruta: el nodo real de Thunar es "path-bar" (ThunarPathBar).
    OJO: #ThunarLocationBar / .ThunarLocationBar son nombres de GType, NO
    nombres CSS, así que esos selectores nunca enlazaron. Se conservan por si
