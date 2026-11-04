@@ -951,8 +951,33 @@ cp config/settings.example.json config/settings.json
 `config/settings.json` **no se versiona** (ver `.gitignore`): es de cada máquina y
 se reescribe entero en cada cambio, así que compartirlo en git solo da conflictos.
 
+### Agente de polkit (contraseña de administración)
+
+La shell registra su propio agente (`Quickshell.Services.Polkit`, ver
+`services/Polkit.qml`) y pide la contraseña en `components/PolkitDialog.qml`, con
+la misma estética que el resto. Polkit **solo admite un agente por sesión**, así
+que:
+
+- al arrancar, la shell retira el agente de GNOME si estuviera vivo y se queda
+  con el registro; si falla, lo reintenta cada 3 s;
+- `scripts/polkit-fallback.sh` (lanzado por niri en `conf.d/startup.kdl`) mantiene
+  `polkit-gnome` **solo cuando `qs -c shell` no está corriendo**. Así, si la shell
+  se cae o aún no ha arrancado, sigue habiendo diálogo de contraseña.
+
+Para que el respaldo funcione, `polkit-gnome` tiene que estar instalado:
+
+```sh
+sudo pacman -S --needed polkit polkit-gnome
+```
+
+El diálogo pinta el mensaje de polkit, la identidad, el prompt (contraseña o
+respuesta visible) y los avisos de PAM (error de contraseña, cuenta bloqueada por
+`pam_faillock`, etc.). Se cancela con Esc o con el botón «Cancelar».
+
 ### La lista completa
 
+- `polkit` + `polkit-gnome` para el agente de privilegios (ver arriba), y `pkill`
+  (paquete `procps-ng`) para retirar el de GNOME cuando la shell toma el relevo.
 - `wpctl` (paquete `wireplumber`) y `pactl` (paquete `pipewire-pulse`) para el
   volumen —se usan en lugar de `Quickshell.Services.Pipewire` (esta distro no
   expone los volúmenes del sink).

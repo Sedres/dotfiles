@@ -5,6 +5,7 @@ import Quickshell.Bluetooth
 import Quickshell.Wayland
 
 import qs.components.island
+import qs.components
 import qs.services
 
 // =============================================================================
@@ -26,6 +27,11 @@ ShellRoot {
   // arranquen. Su work() de arranque no depende de que se abra ningún panel.
   readonly property var _btWatchSeed: BtWatch
 
+  // Agente de polkit: se instancia desde el arranque para que registre el
+  // listener ANTES de que ninguna app pida privilegios (si esperase a que
+  // alguien lo referencie, la primera petición se perdería).
+  readonly property var _polkitSeed: Polkit
+
   // ── Island: una por pantalla ──────────────────────────────────────────────
   IslandWindow {}
 
@@ -36,6 +42,10 @@ ShellRoot {
   // ── Capturador de clics del panel de ajustes (una por pantalla) ───────────
   // Cierra el panel (burbuja expandida) con un clic fuera mientras está abierto.
   PanelCatcher {}
+
+  // ── Diálogo de contraseña de polkit (capa Overlay, una por pantalla) ──────
+  // Aparece cuando una app pide privilegios y la shell es el agente activo.
+  PolkitDialog {}
 
   // ── Pantalla de bloqueo (ext-session-lock-v1) ──────────────────────────────
   // Un `WlSessionLock` por shell: el componedor crea una `LockSurface` por
@@ -638,6 +648,38 @@ ShellRoot {
     function getValue(key: string): string {
       var v = Settings[key]
       return v === undefined ? "<no existe>" : String(v)
+    }
+  }
+
+  // ── IPC: agente polkit (diagnóstico) ───────────────────────────────────────
+  //   qs -c shell ipc call polkit status
+  //   qs -c shell ipc call polkit cancel
+  IpcHandler {
+    target: "polkit"
+
+    function status(): string {
+      var flow = Polkit.flow
+      var s = "registrado=" + (Polkit.registered ? "si" : "no")
+        + " activo=" + (Polkit.isActive ? "si" : "no")
+        + " salida=" + (Polkit.focusedOutput !== "" ? Polkit.focusedOutput : "?")
+      if (flow !== null) {
+        s += " usuario=" + (flow.selectedIdentity ? String(flow.selectedIdentity.string) : "?")
+          + " campo=" + (flow.isResponseRequired ? "si" : "no")
+          + " error=" + (flow.supplementaryIsError ? "si" : "no")
+          + " fin=" + (flow.isCompleted ? "si" : "no")
+          + " exito=" + (flow.isSuccessful ? "si" : "no")
+          + " cancelado=" + (flow.isCancelled ? "si" : "no")
+          + " fallo=" + (flow.failed ? "si" : "no")
+          // El texto va al final: puede llevar espacios (y comillas).
+          + " aviso=" + ((flow.supplementaryMessage !== ""
+              ? String(flow.supplementaryMessage) : "-").replace(/\s+/g, " "))
+      }
+      return s
+    }
+
+    function cancel(): string {
+      if (Polkit.flow !== null) Polkit.flow.cancelAuthenticationRequest()
+      return "ok"
     }
   }
 

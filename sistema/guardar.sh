@@ -40,7 +40,7 @@ for f in "$HOME"/.local/bin/*; do
   [ -L "$f" ] && continue
   [ -d "$f" ] && continue
   case "$b" in
-    artcraft-launcher|matugen|starship) continue ;;
+    artcraft-launcher|gh|matugen|starship) continue ;;
   esac
   cp -a "$f" "$SISTEMA/local-bin/$b"
 done

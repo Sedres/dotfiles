@@ -1,1 +1,1 @@
-root=PARTUUID=7ac525df-0564-440f-b748-a4ac569fa180 zswap.enabled=0 rw rootfstype=ext4 quiet rd.systemd.show_status=auto loglevel=3 systemd.show_status=auto udev.log_level=3 vt.global_cursor_default=0 i8042.noaux=1 fsck.mode=skip
+root=PARTUUID=efc0e192-9e0b-424b-8834-8f13dbfc5abf zswap.enabled=0 rw rootfstype=ext4

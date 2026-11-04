@@ -178,6 +178,13 @@ var STRINGS = {
   "lock.err.maxTries": { es: "Demasiados intentos", en: "Too many attempts" },
   "lock.err.failed":  { es: "Contraseña incorrecta", en: "Wrong password" },
   "lock.err.verify":  { es: "No se pudo verificar la contraseña", en: "Could not verify password" },
+  // ── Polkit (contraseña de administración) ────────────────────────────────
+  "polkit.title":       { es: "Autenticación requerida", en: "Authentication required" },
+  "polkit.identity":    { es: "Como {u}", en: "As {u}" },
+  "polkit.password":    { es: "Contraseña", en: "Password" },
+  "polkit.passwordHint": { es: "Introduce tu contraseña", en: "Enter your password" },
+  "polkit.waiting":     { es: "Esperando a polkit…", en: "Waiting for polkit…" },
+  "polkit.cancel":      { es: "Cancelar", en: "Cancel" },
   // ── Fichas del panel rápido ──────────────────────────────────────────────
   "tile.wifi":  { es: "Wi‑Fi", en: "Wi‑Fi" },
   "tile.bt":    { es: "Bluetooth", en: "Bluetooth" },
