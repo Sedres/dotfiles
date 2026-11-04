@@ -105,6 +105,11 @@ for name in NAMES:
                 svg = f.read()
             # Unify: all ColorScheme-* classes -> ColorScheme-Text
             svg = re.sub(r'ColorScheme-(Highlight|NeutralText|PositiveText|NegativeText)', 'ColorScheme-Text', svg)
+            # Limpia el bloque <style>: deja una sola definicion de ColorScheme-Text
+            # (si no, las reglas duplicadas se pisan y el icono sale del ultimo color).
+            svg = re.sub(r'(<style[^>]*>)(.*?)(</style>)',
+                         r'\1\n   .ColorScheme-Text { color:#dfdfdf; }\n  \3',
+                         svg, count=1, flags=re.DOTALL)
             with open(dstpath,"w") as f:
                 f.write(svg)
             count+=1
