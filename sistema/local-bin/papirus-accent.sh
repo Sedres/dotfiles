@@ -94,7 +94,7 @@ done < <(find "$DST" -type f -name '*blue*.svg' -print0)
 
 # 3) Recolorea los tres tonos de la paleta accent.
 find "$DST" -type f -name '*blue*.svg' -exec \
-  sed -i "s/#6fc2ff/#$hex/Ig; s/#4877b1/#$shade/Ig; s/#1d344f/#$dark/Ig" {} +
+  sed -i "s/#6fc2ff/#$hex/Ig; s/#5294e2/#$hex/Ig; s/#4877b1/#$shade/Ig; s/#1d344f/#$dark/Ig" {} +
 
 # 4) Repunta los symlinks `folder*` a las variantes `accent` (herramienta oficial).
 if command -v papirus-folders >/dev/null; then
