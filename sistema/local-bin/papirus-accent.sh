@@ -90,15 +90,15 @@ fi
 while IFS= read -r -d '' f; do
   rel="${f#"$DST"/}"
   [ -f "$SRC/$rel" ] && cp -f "$SRC/$rel" "$f"
-done < <(find "$DST" -type f -name '*accent*.svg' -print0)
+done < <(find "$DST" -type f -name '*blue*.svg' -print0)
 
 # 3) Recolorea los tres tonos de la paleta accent.
-find "$DST" -type f -name '*accent*.svg' -exec \
+find "$DST" -type f -name '*blue*.svg' -exec \
   sed -i "s/#6fc2ff/#$hex/Ig; s/#4877b1/#$shade/Ig; s/#1d344f/#$dark/Ig" {} +
 
 # 4) Repunta los symlinks `folder*` a las variantes `accent` (herramienta oficial).
 if command -v papirus-folders >/dev/null; then
-  papirus-folders -C accent -t Papirus-Dark >/dev/null
+  papirus-folders -C blue -t Papirus-Dark >/dev/null
 fi
 
 # 5) Caché de iconos al día para que las apps lo vean.
