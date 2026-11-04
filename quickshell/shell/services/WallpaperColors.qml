@@ -342,7 +342,7 @@ Singleton {
       // de si hay color. Si lo hay, `gen` vuelve a correr con el tipo del usuario
       // (ver su `onExited`).
       root._fase = "smart"
-      gen.command = ["matugen", "image", root.sourceFile,
+      gen.command = ["/home/sedres/.local/bin/matugen-tty", "image", root.sourceFile,
                      "--json", "hex",
                      "--mode", "dark",
                      "--type", "scheme-smart"].concat(root._mandoCriterio())
@@ -407,7 +407,7 @@ Singleton {
         // Tiene color: se vuelve a preguntar, ahora con el tipo del usuario.
         root._fase = "tipo"
         root._out = ""
-        gen.command = ["matugen", "image", root.sourceFile,
+        gen.command = ["/home/sedres/.local/bin/matugen-tty", "image", root.sourceFile,
                        "--json", "hex",
                        "--mode", "dark",
                        "--type", "scheme-" + root.tipoSeguro(root.schemeType)]
@@ -436,6 +436,7 @@ Singleton {
       return null
     }
     var c = obj ? obj.colors : null
+    console.warn("DEBUG _colores primary:", c && c.primary ? JSON.stringify(c.primary).substr(0,80) : "NULL")
     if (!c) {
       root._error = "El esquema no trae los papeles de Material"
       return null
