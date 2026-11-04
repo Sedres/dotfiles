@@ -1,11 +1,11 @@
 /* >>> MATUGEN (bloque generado por gtk-accent.sh; NO editar a mano) >>> */
-@define-color accent       #ffffff;
-@define-color accent-tint  #474747;
-@define-color accent-fg    #ffffff;
-@define-color accent-ring  rgba(255, 255, 255, 0.35);
-@define-color accent-dim   #9e9e9e;
-@define-color fg           #e2e2e2;
-@define-color fg-dim       #919191;
+@define-color accent       #a9c7ff;
+@define-color accent-tint  #323947;
+@define-color accent-fg    #d8e6ff;
+@define-color accent-ring  rgba(169, 199, 255, 0.35);
+@define-color accent-dim   #697b9e;
+@define-color fg           #dfe2ef;
+@define-color fg-dim       #8c919c;
 /* <<< MATUGEN <<< */
 
 /* ============================================================================
