@@ -18,13 +18,16 @@
 #  reales dentro de tu copia.
 #
 #  Después:
-#    1. restaura las variantes `folder-accent*.svg` desde el tema del sistema
+#    1. restaura las variantes `folder-blue*.svg` desde el tema del sistema
 #       (para poder cambiar de color sin arrastrar el anterior),
-#    2. sustituye en ellas la cara (#6fc2ff) por <color> y la sombra (#4877b1)
-#       por <color> oscurecido ~35%,
+#    2. sustituye en ellas la cara (#6fc2ff / #5294e2) por <color> y las
+#       sombras (#4877b1, #1d344f) por tonos derivados,
 #    3. repunta los symlinks `folder*` a esas variantes con papirus-folders
 #       (la herramienta oficial hace el trabajo fino de los alias),
-#    4. refresca la caché de iconos.
+#    4. recolorea las carpetas especiales que no tienen variante `-blue`
+#       (p. ej. folder-publicshare), los alias de `places` y los tamaños
+#       128x128, que `cp -aL` deja como ficheros reales en vez de symlinks,
+#    5. refresca la caché de iconos.
 #
 #  Con --refresh vuelve a copiar el tema del sistema (para recoger
 #  actualizaciones de Papirus) antes de recolorear.
@@ -83,9 +86,9 @@ if [ ! -f "$DST/index.theme" ] || [ "$refresh" -eq 1 ]; then
   cp -aL "$SRC" "$DST"
 fi
 
-# 2) Restaura las variantes `accent` desde el sistema (idempotencia). Van las
-#    de carpeta (folder-accent*) y las de usuario (user-accent*: Casa, Escritorio).
-#    `accentgrey` también entra por el nombre, pero usa otra paleta y el sed no
+# 2) Restaura las variantes `blue` desde el sistema (idempotencia). Van las
+#    de carpeta (folder-blue*) y las de usuario (user-blue*: Casa, Escritorio).
+#    `bluegrey` también entra por el nombre, pero usa otra paleta y el sed no
 #    la toca; da igual restaurarla.
 while IFS= read -r -d '' f; do
   rel="${f#"$DST"/}"
@@ -101,7 +104,26 @@ if command -v papirus-folders >/dev/null; then
   papirus-folders -C blue -t Papirus-Dark >/dev/null
 fi
 
-# 5) Caché de iconos al día para que las apps lo vean.
+# 5) Carpetas especiales y alias. `cp -aL` convierte en ficheros reales los
+#    alias de `places` (inode-directory -> folder, stock_folder -> folder,
+#    folder-publicshare -> folder-image-people...) y los tamaños 128x128, así
+#    que papirus-folders ya no los repunta. Se restauran desde el sistema —que
+#    conserva el azul original— y se recolorean con la misma paleta. Se
+#    excluyen las variantes `-blue` (ya hechas arriba) y los 16x16/16x16@2x,
+#    que son monocromos por diseño.
+while IFS= read -r -d '' f; do
+  rel="${f#"$DST"/}"
+  [ -L "$f" ] && continue
+  [ -f "$SRC/$rel" ] || continue
+  grep -qE '#5294e2|#4877b1|#6fc2ff|#1d344f' "$SRC/$rel" || continue
+  cp -f "$SRC/$rel" "$f"
+done < <(find "$DST" -type f -path '*/places/*.svg' ! -name '*blue*' \
+           -not -path '*/16x16/*' -not -path '*/16x16@2x/*' -print0)
+find "$DST" -type f -path '*/places/*.svg' ! -name '*blue*' \
+     -not -path '*/16x16/*' -not -path '*/16x16@2x/*' -exec \
+  sed -i "s/#6fc2ff/#$hex/Ig; s/#5294e2/#$hex/Ig; s/#4877b1/#$shade/Ig; s/#1d344f/#$dark/Ig" {} +
+
+# 6) Caché de iconos al día para que las apps lo vean.
 if command -v gtk-update-icon-cache >/dev/null; then
   gtk-update-icon-cache -f -q "$DST" 2>/dev/null || true
 fi

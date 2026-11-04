@@ -9,12 +9,8 @@
 #       foot    -> el bloque [colors-dark] de ~/.config/foot/foot.ini
 #       prompt  -> el bloque [palettes.ii] de ~/.config/starship.toml (los
 #                  papeles de Material con los que el prompt se pinta)
-#    2. Papirus-Dark -> el color de sus carpetas (fallback de iconos)
+#    2. Papirus-Dark -> el color de sus carpetas (el tema de iconos activo)
 #    3. GTK3/4  -> el bloque de paleta de gtk.css (acento, texto, atenuado)
-#    4. Thunar  -> Papirus-Uniform, recoloreado desde ese mismo bloque
-#
-# El paso 4 va DESPUÉS del 3 a propósito: recolor-thunar-icons.py lee el acento
-# y el atenuado del bloque MATUGEN de gtk.css, que es lo que escribe el paso 3.
 #
 #  Existe para que niri-palette.sh tenga UNA llamada y no sepa de detalles.
 #
@@ -51,8 +47,3 @@ pkill -USR1 -x kitty 2>/dev/null || true
 fg="$(python3 -c "import json,sys;print(json.load(open('$sett',encoding='utf-8')).get('foreground',''))" 2>/dev/null || true)"
 mu="$(python3 -c "import json,sys;print(json.load(open('$sett',encoding='utf-8')).get('muted',''))" 2>/dev/null || true)"
 "$bin/gtk-accent.sh" "$color" ${fg:+"$fg"} ${mu:+"$mu"} || echo "gtk-accent.sh falló" >&2
-
-# 4) Iconos de Thunar/Papirus-Uniform. Va al final porque lee la paleta recién
-#    escrita en gtk.css; así las carpetas y el acento de la barra siguen al
-#    fondo de pantalla en el mismo ciclo que la terminal y el resto de GTK.
-"$HOME/.config/sistema/recolor-thunar-icons.sh" || echo "recolor-thunar-icons.sh falló" >&2
