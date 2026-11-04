@@ -1,12 +1,17 @@
 [Icon Theme]
 Name=Papirus-Uniform
-Comment=Papirus con Home y Recientes recoloreados (ColorScheme-Text)
+Comment=Papirus recoloreado al color de acento de matugen (#fbb0d7)
 Inherits=Papirus-Dark
-Directories=16x16/places,16x16/actions,22x22/places,22x22/actions,24x24/places,24x24/actions,32x32/places,32x32/actions,48x48/places,48x48/actions,64x64/places,64x64/actions
+Directories=16x16/places,16x16/devices,16x16/actions,22x22/places,22x22/devices,22x22/actions,24x24/places,24x24/devices,24x24/actions,32x32/places,32x32/devices,32x32/actions,48x48/places,48x48/devices,48x48/actions,64x64/places,64x64/devices,64x64/actions
 
 [16x16/places]
 Size=16
 Context=Places
+Type=Scalable
+
+[16x16/devices]
+Size=16
+Context=Devices
 Type=Scalable
 
 [16x16/actions]
@@ -19,6 +24,11 @@ Size=22
 Context=Places
 Type=Scalable
 
+[22x22/devices]
+Size=22
+Context=Devices
+Type=Scalable
+
 [22x22/actions]
 Size=22
 Context=Actions
@@ -27,6 +37,11 @@ Type=Scalable
 [24x24/places]
 Size=24
 Context=Places
+Type=Scalable
+
+[24x24/devices]
+Size=24
+Context=Devices
 Type=Scalable
 
 [24x24/actions]
@@ -39,6 +54,11 @@ Size=32
 Context=Places
 Type=Scalable
 
+[32x32/devices]
+Size=32
+Context=Devices
+Type=Scalable
+
 [32x32/actions]
 Size=32
 Context=Actions
@@ -49,6 +69,11 @@ Size=48
 Context=Places
 Type=Scalable
 
+[48x48/devices]
+Size=48
+Context=Devices
+Type=Scalable
+
 [48x48/actions]
 Size=48
 Context=Actions
@@ -57,6 +82,11 @@ Type=Scalable
 [64x64/places]
 Size=64
 Context=Places
+Type=Scalable
+
+[64x64/devices]
+Size=64
+Context=Devices
 Type=Scalable
 
 [64x64/actions]
