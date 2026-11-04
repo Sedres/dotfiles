@@ -54,6 +54,12 @@ for f in "$HOME"/.local/share/applications/ai.storyteller.*.desktop \
   [ -f "$f" ] && cp -a "$f" "$SISTEMA/applications/" || true
 done
 
+# ── icons/ : tema de iconos derivado (Papirus recoloreado para Thunar) ───────
+rm -rf "$SISTEMA/icons/Papirus-Uniform"
+if [ -d "$HOME/.local/share/icons/Papirus-Uniform" ]; then
+  cp -a "$HOME/.local/share/icons/Papirus-Uniform" "$SISTEMA/icons/Papirus-Uniform"
+fi
+
 # ── etc/ : snapshots de referencia de /etc ───────────────────────────────────
 mkdir -p "$SISTEMA/etc/sddm.conf.d" "$SISTEMA/etc/kernel" "$SISTEMA/etc/pacman.d/hooks"
 [ -d /etc/sddm.conf.d ] && cp -a /etc/sddm.conf.d/. "$SISTEMA/etc/sddm.conf.d/" || true
