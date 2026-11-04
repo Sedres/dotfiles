@@ -418,7 +418,6 @@ placessidebar row, placessidebar .view row, placessidebar list row {
 }
 /* Tamano de los iconos del panel lateral (Home, Recientes, dispositivos...) */
 placessidebar image, placessidebar .view image, .sidebar image {
-    -gtk-icon-size: 20px;
     min-width: 20px;
     min-height: 20px;
 }
