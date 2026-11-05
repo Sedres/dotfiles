@@ -173,7 +173,7 @@ Singleton {
     // aunque haya un panel o un modal abierto. `dismissToasts()` retira el aviso
     // anterior (OSD o banner) SIN cerrar la superficie; abrir una superficie sí
     // descarta los toasts (Surfaces.open → supersede), como debe ser.
-    if (!Settings.extendedLike) {
+    if (Settings.shellStyle !== "extended") {
       if (Surfaces.active !== "") {
         n.tracked = true;
         root.record(n);
@@ -316,7 +316,7 @@ Singleton {
     root.interruptedRemaining = 0
     // En la barra extendida la insignia sigue a los toasts activos, no al
     // historial: al cerrarse el aviso, el contador baja con él.
-    if (Settings.extendedLike && root.unreadCount > 0)
+    if (Settings.shellStyle === "extended" && root.unreadCount > 0)
       root.unreadCount--;
     progressAnim.stop();
     root.bannerProgress = 1;

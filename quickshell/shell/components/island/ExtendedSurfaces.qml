@@ -21,7 +21,7 @@ Item {
 
   property string outputName: ""
 
-  readonly property bool activeStyle: Settings.extendedLike
+  readonly property bool activeStyle: Settings.shellStyle === "extended"
   // Todas las pantallas tienen barra, pero popovers, modales y toasts solo se
   // dibujan en la salida activa.
   readonly property bool onThisOutput: BarLayout.activeOutput === root.outputName
@@ -218,7 +218,7 @@ Item {
     if (toastModel.count >= 4) {
       var oldest = toastModel.get(toastModel.count - 1)
       toastModel.remove(toastModel.count - 1)
-      if (oldest.kind === "notif" && Settings.extendedLike
+      if (oldest.kind === "notif" && Settings.shellStyle === "extended"
           && Notifications.unreadCount > 0)
         Notifications.unreadCount--
     }
@@ -325,7 +325,7 @@ Item {
               Notifications.closeCurrent()
             else {
               root.removeToast(parent.model.id)
-              if (parent.model.kind === "notif" && Settings.extendedLike
+              if (parent.model.kind === "notif" && Settings.shellStyle === "extended"
                   && Notifications.unreadCount > 0)
                 Notifications.unreadCount--
             }

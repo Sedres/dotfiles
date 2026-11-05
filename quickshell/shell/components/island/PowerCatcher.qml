@@ -27,7 +27,7 @@ Scope {
       required property var modelData
       screen: modelData
 
-      visible: Power.menuActive && !Settings.extendedLike
+      visible: Power.menuActive && Settings.shellStyle !== "extended"
       color: "transparent"
 
       anchors {

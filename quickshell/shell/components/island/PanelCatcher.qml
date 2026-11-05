@@ -43,7 +43,7 @@ Scope {
       required property var modelData
       screen: modelData
 
-      readonly property bool extended: Settings.extendedLike
+      readonly property bool extended: Settings.shellStyle === "extended"
       readonly property bool onActiveOutput: !window.extended
         || BarLayout.activeOutput === modelData.name
 
