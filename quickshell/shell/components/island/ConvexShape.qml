@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Shapes
 
 // Forma convex básica portada de minflair, adaptada a esta shell.
@@ -68,14 +67,6 @@ Item {
     id: visibleShape
     anchors.fill: parent
     preferredRendererType: Shape.CurveRenderer
-    layer.enabled: true
-    layer.effect: MultiEffect {
-      shadowEnabled: true
-      shadowColor: Qt.rgba(0, 0, 0, 0.35)
-      shadowBlur: 1
-      shadowVerticalOffset: 2
-      shadowHorizontalOffset: 0
-    }
 
     ShapePath {
       strokeWidth: root.borderWidth
