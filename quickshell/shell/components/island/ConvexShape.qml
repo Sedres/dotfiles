@@ -11,12 +11,11 @@ Item {
   property color color: Settings.background
   property color borderColor: Theme.silhouette(Settings.foreground)
   property real borderWidth: 1
-  // Medidas tomadas de minflair (Constants.sizeLg = 16).
-  property real flareWidth: 18
-  property real flareHeight: 16
-  property real bottomRadius: 16
+  property real flareWidth: 14
+  property real flareHeight: 12
+  property real bottomRadius: 12
   property real centerBottomRadius: bottomRadius
-  property real topBezel: 8
+  property real topBezel: 4
   property real baseHeight: 38
   property real leftW: 0
   property real centerX: 0
