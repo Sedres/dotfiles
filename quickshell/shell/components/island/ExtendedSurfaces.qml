@@ -318,14 +318,14 @@ Item {
         height: model.kind === "notif" ? Settings.islandNotificationHeight : 54
 
         Timer {
-          interval: model.kind === "notif" ? model.duration : Settings.osdDuration
+          interval: parent.model.kind === "notif" ? parent.model.duration : Settings.osdDuration
           running: true
           onTriggered: {
-            if (model.kind === "notif" && model.id === root.currentNotifToastId)
+            if (parent.model.kind === "notif" && parent.model.id === root.currentNotifToastId)
               Notifications.closeCurrent()
             else {
-              root.removeToast(model.id)
-              if (model.kind === "notif" && Settings.extendedLike
+              root.removeToast(parent.model.id)
+              if (parent.model.kind === "notif" && Settings.extendedLike
                   && Notifications.unreadCount > 0)
                 Notifications.unreadCount--
             }
@@ -376,16 +376,16 @@ Item {
           anchors.fill: parent
           cursorShape: Qt.PointingHandCursor
           onClicked: {
-            if (model.kind === "notif") {
-              if (model.id === root.currentNotifToastId)
+            if (parent.model.kind === "notif") {
+              if (parent.model.id === root.currentNotifToastId)
                 Notifications.closeCurrent()
               else
-                root.removeToast(model.id)
+                root.removeToast(parent.model.id)
             } else {
               Audio.osdActive = false
               Brightness.osdActive = false
               KeyboardLocks.osdActive = false
-              root.removeToast(model.id)
+              root.removeToast(parent.model.id)
             }
           }
         }

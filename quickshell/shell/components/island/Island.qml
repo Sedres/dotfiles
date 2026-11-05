@@ -225,9 +225,8 @@ Item {
     root.snapContent = true
     Qt.callLater(function() { root.snapContent = false })
   }
-  onNotifChanged: {
-    if (root.notif) appIconMask.requestPaint()
-  }
+  // `appIconMask` vive dentro de NotificationToast; no hay que repintarlo aquí
+  // porque su `onPaint` solo depende del fondo, que ya reacciona por su cuenta.
 
   // ── Aviso de espacios de trabajo (niri) ─────────────────────────────────────
   // El indicador de dónde estás vive DENTRO del pill y es TRANSITORIO: aparece
