@@ -321,8 +321,15 @@ Item {
           property int toastId: model.id
           property string toastKind: model.kind
           property int toastDuration: model.duration
+          // El banner de notificación se retira solo con su cuenta atrás. El OSD
+          // NO: lo gestiona el flag de cada servicio (Audio/Brightness/KeyboardLocks
+          // → Delayer → onOsdActiveChanged → removeToastsByKind), y ese flag se
+          // REINICIA en cada actualización (cada paso de volumen/brillo). Un Timer
+          // aquí fijo se quedaba sin reiniciar y retiraba el toast a mitad de una
+          // bajada/subida sostenida, con el flag aun en "OSD puesto": el aviso se
+          // desvanecía y no volvía hasta el siguiente disparo.
+          running: toastKind === "notif"
           interval: toastKind === "notif" ? toastDuration : Settings.osdDuration
-          running: true
           onTriggered: {
             if (toastKind === "notif" && toastId === root.currentNotifToastId)
               Notifications.closeCurrent()
