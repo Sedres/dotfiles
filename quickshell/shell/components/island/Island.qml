@@ -413,8 +413,14 @@ Item {
     id: capsule
     anchors.fill: parent
     // La notificación usa un radio más generoso (look "píldora"); el pill y el
-    // OSD usan el radio estándar.
-    radius: root.door && (root.notif || root.power || root.wallpaper || root.launcherMorph || root.clipboard || root.emoji || root.calc || root.timer || root.record) ? Settings.islandNotifRadius : Settings.islandRadius
+    // OSD usan el radio estándar. En modo notch las esquinas superiores se
+    // pegan al borde (radio 0) y solo las de abajo se redondean.
+    readonly property int capsuleRadius: root.door && (root.notif || root.power || root.wallpaper || root.launcherMorph || root.clipboard || root.emoji || root.calc || root.timer || root.record)
+      ? Settings.islandNotifRadius : Settings.islandRadius
+    topLeftRadius: Settings.islandShape === "notch" ? 0 : root.capsuleRadius
+    topRightRadius: Settings.islandShape === "notch" ? 0 : root.capsuleRadius
+    bottomLeftRadius: root.capsuleRadius
+    bottomRightRadius: root.capsuleRadius
     color: root.flat ? "transparent" : Settings.background
     // Borde de acento cuando hay notificaciones no leídas. En la barra
     // extendida el borde lo lleva la propia barra (ExtendedBar).
@@ -424,7 +430,16 @@ Item {
     border.width: root.flat ? 0 : (Notifications.unreadCount > 0 ? 2 : 1)
     clip: true
     // El contenido de cada morph se recorta a la cápsula (clip: true).
-    Behavior on radius {
+    Behavior on topLeftRadius {
+      NumberAnimation { duration: Settings.osdMorphDuration; easing.type: Easing.OutCubic }
+    }
+    Behavior on topRightRadius {
+      NumberAnimation { duration: Settings.osdMorphDuration; easing.type: Easing.OutCubic }
+    }
+    Behavior on bottomLeftRadius {
+      NumberAnimation { duration: Settings.osdMorphDuration; easing.type: Easing.OutCubic }
+    }
+    Behavior on bottomRightRadius {
       NumberAnimation { duration: Settings.osdMorphDuration; easing.type: Easing.OutCubic }
     }
 
