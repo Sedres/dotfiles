@@ -33,16 +33,21 @@ Item {
     id: barHover
   }
 
-  // Fondo: cápsula normal en "island"/"extended", forma convex en "convex".
   Rectangle {
     id: bg
     anchors.fill: parent
-    visible: Settings.shellStyle !== "convex" && opacity > 0.01
+    // Mismo lenguaje que la cápsula del island: el radio del ajuste, acotado a
+    // media altura para que una barra baja siga leyéndose como una píldora.
     radius: Math.min(Settings.islandRadius, height / 2)
     color: Settings.background
+    // El borde se queda neutro: el aviso de notificaciones sin leer ya no
+    // recorre toda la barra (demasiado aparatoso en una barra persistente) y
+    // se reduce a un punto de acento anclado al reloj, que es quien abre
+    // «Hoy» y donde se limpia el contador.
     border.color: Theme.silhouette(Settings.foreground)
     border.width: 1
     opacity: root.shown ? 1 : 0
+    visible: opacity > 0.01
     Behavior on opacity {
       NumberAnimation {
         duration: Settings.gamingMode ? 0 : 160
@@ -52,28 +57,6 @@ Item {
     Behavior on radius {
       NumberAnimation {
         duration: Settings.gamingMode ? 0 : Settings.osdMorphDuration
-        easing.type: Easing.OutCubic
-      }
-    }
-  }
-
-  ConvexShape {
-    id: convexBg
-    anchors.fill: parent
-    visible: Settings.shellStyle === "convex" && root.shown
-    color: Settings.background
-    borderColor: Theme.silhouette(Settings.foreground)
-    borderWidth: 1
-    baseHeight: BarMetrics.height
-    leftW: ws.width + BarMetrics.inset
-    centerX: clock.x
-    centerW: clock.width
-    rightW: tray.width + media.width + BarMetrics.trayGap + BarMetrics.inset
-    centerHeight: BarMetrics.height
-    opacity: root.shown ? 1 : 0
-    Behavior on opacity {
-      NumberAnimation {
-        duration: Settings.gamingMode ? 0 : 160
         easing.type: Easing.OutCubic
       }
     }
