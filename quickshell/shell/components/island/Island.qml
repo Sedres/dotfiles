@@ -422,23 +422,28 @@ Item {
   readonly property int capsuleRadius: root.door && (root.notif || root.power || root.wallpaper || root.launcherMorph || root.clipboard || root.emoji || root.calc || root.timer || root.record)
     ? Settings.islandNotifRadius : Settings.islandRadius
 
-  // Path Bézier de la silueta del notch (copa): borde superior plano (la copa
-  // se pega al borde superior) y fondo redondeado en el tramo inferior. Se dibuja
-  // con curvas Bézier (Shape + ShapePath + PathSvg) al estilo del Convex del repo
-  // Minflair, que es la referencia de forma «orgánica» de esta shell.
+  // Path Bézier de la silueta del notch (copa/gota): borde superior plano (la
+  // copa se pega al borde superior) y fondo redondeado en el tramo inferior,
+  // estrechándose hacia abajo como una gota. Se dibuja con curvas Bézier
+  // (Shape + ShapePath + PathSvg) al estilo del Convex del repo Minflair, que
+  // es la referencia de forma «orgánica» de esta shell.
   function islandNotchPath(w: real, h: real): string {
     if (w <= 0 || h <= 0) return ""
     const r = Math.min(capsuleRadius, h / 2)
     const k = r * 0.5523
     const W = w
     const H = h
+    // Gota: `a` estrecha el fondo respecto del borde superior (el cuerpo se
+    // estrecha hacia abajo). 0 = copa plana, >0 = gota que se afina hacia abajo.
+    const a = Math.min(10, W * 0.06)
+    const Wr = W - a
     return [
       "M 0 0",
       "L " + W + " 0",
-      "L " + W + " " + (H - r),
-      "C " + W + " " + (H - k) + " " + (W - k) + " " + H + " " + (W - r) + " " + H,
-      "L " + r + " " + H,
-      "C " + k + " " + H + " 0 " + (H - k) + " 0 " + (H - r),
+      "L " + Wr + " " + (H - r),
+      "C " + Wr + " " + (H - k) + " " + (Wr - k) + " " + H + " " + (Wr - r) + " " + H,
+      "L " + (a + r) + " " + H,
+      "C " + (a + k) + " " + H + " " + a + " " + (H - k) + " " + a + " " + (H - r),
       "Z"
     ].join(" ")
   }
