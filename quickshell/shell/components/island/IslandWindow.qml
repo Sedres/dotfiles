@@ -192,11 +192,13 @@ Scope {
       // transitorio al cambiar de workspace (ver Island.qml). El grabador y el
       // temporizador tampoco aportan burbuja (su cuenta es una cara del pill),
       // así que no hay más que recolocar cuando una nace o muere.
-      // En la barra extendida las burbujas viven en el extremo derecho. Cuando
-      // se abre una superficie que hace morph (o el OSD/banner) la barra se
-      // retira y el island recupera su cápsula: ahí las burbujas se recogen,
-      // porque volver a colocarlas junto al pill a mitad de morph sería un
-      // salto. Al cerrarse, la barra vuelve y con ella las burbujas.
+      // En la barra extendida el extremo derecho lo ocupa el tray de módulos
+      // (BarStatus) y la burbuja de medios se coloca a su izquierda; el estado
+      // colapsado desaparece (sus módulos lo sustituyen). Cuando se abre una
+      // superficie que hace morph (o el OSD/banner) la barra se retira y el
+      // island recupera su cápsula: ahí las burbujas se recogen, porque volver
+      // a colocarlas junto al pill a mitad de morph sería un salto. Al cerrarse,
+      // la barra vuelve y con ella el tray y los medios.
       readonly property bool bubbleVisible: !island.launcher
         && !(window.extended && (Surfaces.morphs || island.osd || island.notif))
 
@@ -616,7 +618,7 @@ Scope {
           // visible; se recorta la posición.
           // En estilo extendido la hora va SIEMPRE centrada en la barra: la
           // posición horizontal del ajuste es cosa de la isla flotante y, con
-          // la barra puesta, descentrarla la acercaría a las burbujas del
+          // la barra puesta, descentrarla la acercaría al tray/los medios del
           // extremo derecho. Los morphs también nacen del centro.
           x: window.extended
             ? Math.max(0, Math.min(
@@ -655,39 +657,58 @@ Scope {
         }
 
         // ── Burbuja de estado satélite (estilo "status circle" del Duo) ────
-        // Círculo compacto a la derecha del pill: la batería es un anillo
-        // completo alrededor del icono de red central. Al hacer clic se
+        // En la isla: círculo compacto a la derecha del pill, con la batería
+        // como anillo alrededor del icono de red. En la barra extendida su
+        // estado colapsado NO se usa (lo sustituyen los módulos de BarStatus):
+        // queda solo como alojamiento del panel desplegado. Al hacer clic se
         // transforma EN SITU en el panel de ajustes rápidos (morph como el pill
         // central): botones redondos que alternan con clic izquierdo y abren sus
         // ajustes con clic derecho. Se oculta cuando el island deja el estado
         // pill (cualquier morph); al volver se muestra ya recogida.
         StatusBubble {
           id: bubble
+          // En la barra extendida el estado colapsado NO existe: lo sustituye
+          // el tray de módulos (BarStatus). Esta burbuja se queda solo como
+          // alojamiento del panel desplegado y por eso solo se revela cuando
+          // `expanded`. En la isla, igual que siempre.
+          //
           // Posición de reposo: a la derecha del pill; si el panel expandido no
           // cabe se desplaza a la izquierda manteniendo 8px de margen a cada lado.
-          // En la barra extendida vive en el extremo derecho de la barra, con
-          // 6 px de aire interior (la barra ya deja 8 hasta el borde).
-          readonly property real endX: window.barShown
-            ? Math.max(Settings.islandTopMargin, window.width - window.barSideMargin - 6 - bubble.width)
-            : Math.min(island.x + island.width + 8, Math.max(Settings.islandTopMargin, window.width - bubble.width - 8))
+          // En la barra extendida el panel cae bajo el extremo derecho, alineado
+          // con el aire interior de la barra (mismo inset que el tray).
+          readonly property real endX: window.extended
+            ? Math.max(Settings.islandTopMargin,
+                window.width - window.barSideMargin - extendedBar.inset - bubble.width)
+            : Math.min(island.x + island.width + 8,
+                Math.max(Settings.islandTopMargin, window.width - bubble.width - 8))
           // Posición de nacimiento: medio solapada con el borde derecho del
           // pill, que es de donde sale al aparecer. En la barra no hay pill en
           // ese extremo: aparece ya en su sitio fundiéndose.
-          readonly property real startX: window.barShown
+          readonly property real startX: window.extended
             ? endX : island.x + island.width - 18
           // 0 = recogida dentro del pill, 1 = desplegada fuera. Al aparecer
           // (sobre todo en el modo "Con el ratón") recorre startX→endX mientras
           // se funde y crece: se ve salir del propio pill.
-          property real reveal: (window.bubbleVisible && (bubble.expanded || window.statusShown)) ? 1 : 0
+          // En extendido el reposo colapsado está apagado: solo cuenta el panel
+          // abierto, que es el único estado visible de esta burbuja.
+          property real reveal: (window.bubbleVisible
+            && (bubble.expanded || (!window.extended && window.statusShown))) ? 1 : 0
           Behavior on reveal {
             NumberAnimation { duration: 340; easing.type: Easing.OutQuint }
           }
           x: startX + (endX - startX) * reveal
-          // Centrada en la barra; al expandirse crece hacia abajo, sin mover
-          // su borde superior (el panel no se sale por arriba de la pantalla).
-          y: window.barShown
-            ? window.barY + Math.max(0, (window.barHeight - 36) / 2)
+          // En la isla, centrada en la barra. En extendido el panel se abre
+          // DEBAJO de la barra: el tray y la hora siguen a la vista, como un
+          // desplegable, en vez de taparlos.
+          y: window.extended
+            ? (bubble.expanded
+                ? window.barY + window.barHeight + 4
+                : window.barY + Math.max(0, (window.barHeight - 36) / 2))
             : island.y
+          Behavior on y {
+            enabled: window.extended
+            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+          }
           visible: reveal > 0.002
           enabled: window.bubbleVisible
           opacity: reveal
@@ -719,17 +740,17 @@ Scope {
           // mantienen separados 8 px en todo momento.
           // El `Math.max` es el guard de siempre, para que si el island se
           // acerca al borde la de medios no se salga por el otro lado.
-          // En la barra extendida la de medios se coloca a la IZQUIERDA de la
-          // de estado, en el mismo extremo derecho; si la de estado no se ve,
-          // ocupa ella sola el extremo. Así la izquierda queda para los
-          // espacios y la derecha para el «tray» (medios + estado).
-          readonly property real endX: window.barShown
+          // En la barra extendida la de medios se coloca a la IZQUIERDA del
+          // tray de módulos. Así la izquierda queda para los espacios y la
+          // derecha para el «tray», con los medios como una pieza más.
+          // Cuando se expande, el panel cae bajo la barra pero conserva su
+          // borde derecho: crece hacia la izquierda sin saltar de sitio.
+          readonly property real endX: window.extended
             ? Math.max(Settings.islandTopMargin,
-                window.width - window.barSideMargin - 6
-                - ((window.statusShown || bubble.expanded) ? bubble.width + 8 : 0)
-                - mediaBubble.width)
+                window.width - window.barSideMargin - extendedBar.inset
+                - extendedBar.trayWidth - 8 - mediaBubble.width)
             : Math.max(Settings.islandTopMargin, island.x - 8 - mediaBubble.width)
-          readonly property real startX: window.barShown
+          readonly property real startX: window.extended
             ? endX : island.x - 18
           // 0 = recogida dentro del pill, 1 = desplegada fuera. Ver StatusBubble:
           // sale deslizándose desde el pill, fundiéndose y creciendo.
@@ -740,9 +761,17 @@ Scope {
           // x sigue sin `Behavior`: con `reveal` a 1 es exactamente `endX`, así
           // que durante el morph el borde sigue al ancho frame a frame.
           x: startX + (endX - startX) * reveal
-          y: window.barShown
-            ? window.barY + Math.max(0, (window.barHeight - 36) / 2)
+          // En extendido el panel del reproductor también se abre debajo de la
+          // barra, como el de ajustes; la barra y el tray quedan a la vista.
+          y: window.extended
+            ? (mediaBubble.expanded
+                ? window.barY + window.barHeight + 4
+                : window.barY + Math.max(0, (window.barHeight - 36) / 2))
             : island.y
+          Behavior on y {
+            enabled: window.extended
+            NumberAnimation { duration: 380; easing.type: Easing.OutCubic }
+          }
           visible: reveal > 0.002
           enabled: window.bubbleVisible
           opacity: reveal

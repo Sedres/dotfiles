@@ -56,11 +56,38 @@ Scope {
       // zona sigue clickeable gracias al mask).
       WlrLayershell.layer: WlrLayer.Overlay
 
+      // ── Estilo extendido ────────────────────────────────────────────────
+      // El panel de ajustes y el reproductor caen DEBAJO de la barra. Además
+      // la barra entera se excluye del capturador: sus módulos tienen que
+      // seguir recibiendo clics con el panel abierto (el de ajustes lo cierra,
+      // los de red/volumen cambian de vista). Las medidas son las mismas que
+      // usan ExtendedBar/IslandWindow: margen 8, aire interior 14 y alto mínimo
+      // del pill (36).
+      readonly property bool extended: Settings.shellStyle === "extended"
+      readonly property real barHeight: Math.max(
+        Settings.extendedBarHeight, Settings.surfaceSizes.collapsed.height)
+      readonly property int barMargin: 8
+      readonly property int barInset: 14
+      // Ancho máximo del tray (BarStatus: 34+34+78+34 + 3 huecos de 2). El
+      // panel de medios se pega a su izquierda; usar el máximo deja un margen
+      // de más cuando no hay batería, pero nunca de menos (el fantasma tiene
+      // que cubrir el panel real entero).
+      readonly property int trayMax: 186
+      readonly property bool dropdownOpen: window.extended
+        && (Panel.expanded || Media.expanded)
+      readonly property int dropdownY: Settings.islandTopMargin + window.barHeight + 4
+
       // Región de entrada: toda la pantalla menos la silueta abierta (Xor
-      // invierte: lo que cae en panelArea no captura clics).
+      // invierte: lo que cae en panelArea no captura clics). En extendido se
+      // le suma la barra (Combine) para que el tray quede también fuera del
+      // capturador; el Xor final se aplica a la unión de las dos.
       mask: Region {
         item: panelArea
         intersection: Intersection.Xor
+        Region {
+          item: barArea
+          intersection: Intersection.Combine
+        }
       }
 
       // Clic en cualquier sitio fuera de lo abierto → se cierra.
@@ -120,12 +147,27 @@ Scope {
         readonly property int recordX: Math.round(
           (parent.width - Settings.islandRecordWidth)
           * (Settings.islandPositionX / 100))
-        readonly property int bubblePanelX: Math.min(
-          islandX + Settings.islandCollapsedWidth + 8,
-          Math.max(Settings.islandTopMargin,
-                   parent.width - Panel.panelWidth - 8))
-        readonly property int mediaPanelX: Math.max(
-          Settings.islandTopMargin, islandX - Media.panelWidth - 8)
+        // En extendido los dos paneles son desplegables del extremo derecho:
+        // ajustes queda alineado con el aire interior de la barra y medios a
+        // la izquierda del tray (con el máximo de ancho para que el fantasma
+        // cubra siempre el panel real).
+        readonly property int extendedRight: parent.width - window.barMargin - window.barInset
+        readonly property int bubblePanelX: window.extended
+          ? Math.max(Settings.islandTopMargin, extendedRight - Panel.panelWidth)
+          : Math.min(
+              islandX + Settings.islandCollapsedWidth + 8,
+              Math.max(Settings.islandTopMargin,
+                       parent.width - Panel.panelWidth - 8))
+        readonly property int mediaPanelX: window.extended
+          ? Math.max(Settings.islandTopMargin,
+              extendedRight - window.trayMax - 8 - Media.panelWidth)
+          : Math.max(Settings.islandTopMargin, islandX - Media.panelWidth - 8)
+        // Fantasma de medios en extendido: se extiende hasta el borde interior
+        // de la barra porque el tray puede ser más estrecho (sin batería) y el
+        // panel real quedaría más a la derecha. De sobra es inofensivo; de
+        // menos, el capturador se comería clics DENTRO del panel.
+        readonly property int mediaGhostWidth: window.extended
+          ? Media.panelWidth + window.trayMax + 8 : Media.panelWidth
         // Ni el temporizador ni el grabador necesitan silueta propia: sus dos
         // paneles (config y control) nacen del pill, con las mismas medidas cada
         // uno, así que cada uno usa la suya —`timerX` y `recordX`— y por eso sus
@@ -154,13 +196,14 @@ Scope {
               : (clipOpen ? clipboardX
                 : (calcOpen ? calcX
                 : (systemOpen ? systemX : (Media.expanded ? mediaPanelX : bubblePanelX))))))
-        y: Settings.islandTopMargin
+        y: window.dropdownOpen ? window.dropdownY : Settings.islandTopMargin
         width: Today.active ? Today.todayWidth
           : (timerOpen ? Settings.islandTimerWidth
             : (recOpen ? Settings.islandRecordWidth
               : (clipOpen ? Settings.islandClipboardWidth
                 : (calcOpen ? Settings.islandCalcWidth
-                : (systemOpen ? 440 : (Media.expanded ? Media.panelWidth : Panel.panelWidth))))))
+                : (systemOpen ? 440
+                  : (Media.expanded ? mediaGhostWidth : Panel.panelWidth))))))
         // `Today.openHeight` (NO todayHeight pelado): es la altura real de la
         // cápsula con la vista abierta, la MISMA propiedad que usa Island.qml
         // para el morph en vez de repetir la fórmula aquí. Si las dos se
@@ -182,6 +225,19 @@ Scope {
         Behavior on height {
           NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
         }
+        color: "transparent"
+      }
+
+      // Franja de la barra extendida que también queda fuera del capturador.
+      // Solo se enciende con un desplegable abierto (panel o medios): es
+      // cuando el tray tiene que seguir siendo clicable. En cualquier otro
+      // estado mide 0×0 y el capturador cubre la pantalla como siempre.
+      Rectangle {
+        id: barArea
+        x: window.barMargin
+        y: Settings.islandTopMargin
+        width: window.dropdownOpen ? parent.width - window.barMargin * 2 : 0
+        height: window.dropdownOpen ? window.barHeight : 0
         color: "transparent"
       }
     }

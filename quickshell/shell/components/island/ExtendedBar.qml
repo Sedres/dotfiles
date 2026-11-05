@@ -23,6 +23,11 @@ Item {
   // Aire horizontal interior: la hilera de espacios no toca el borde redondeado.
   readonly property int inset: 14
 
+  // Ancho del «tray» de módulos del extremo derecho (red, volumen, batería y
+  // ajustes). Lo necesita IslandWindow para colocar la burbuja de medios a su
+  // izquierda sin pisarlo.
+  readonly property real trayWidth: tray.width
+
   // Ratón encima de la barra. IslandWindow lo suma al hover de las burbujas
   // (modo "Con el ratón") y al auto-ocultado: pasar por cualquier punto de la
   // barra descubre el «tray» del extremo derecho y la mantiene a la vista.
@@ -72,6 +77,25 @@ Item {
     width: Math.max(0, Math.min(root.width - root.inset * 2, ws.cellsWidth))
     height: Math.min(root.height, 24)
     outputName: root.outputName
+    opacity: root.shown ? 1 : 0
+    visible: opacity > 0.01
+    Behavior on opacity {
+      NumberAnimation {
+        duration: Settings.gamingMode ? 0 : 160
+        easing.type: Easing.OutCubic
+      }
+    }
+  }
+
+  // Módulos del extremo derecho. En la isla el estado es una sola burbuja que
+  // se transforma en el panel; en la barra se separa en piezas (ver
+  // BarStatus.qml). El panel desplegado NO vive aquí: lo sigue alojando la
+  // burbuja de IslandWindow, pero cae DEBAJO de la barra para no taparla.
+  BarStatus {
+    id: tray
+    anchors.right: parent.right
+    anchors.rightMargin: root.inset
+    anchors.verticalCenter: parent.verticalCenter
     opacity: root.shown ? 1 : 0
     visible: opacity > 0.01
     Behavior on opacity {
