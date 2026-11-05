@@ -26,6 +26,15 @@ Item {
   property int urgency: Notifications.urgency
   property color stripeColor: Notifications.stripeColor
   property real bannerProgress: Notifications.bannerProgress
+  // En la pila de la barra extendida cada aviso cuenta su propio tiempo.
+  property bool selfProgress: false
+  property int duration: Settings.notifyDuration
+  NumberAnimation on bannerProgress {
+    from: 1
+    to: 0
+    duration: root.duration
+    running: root.shown && root.selfProgress
+  }
   // Duración del fundido. En la barra extendida se pone a 0 para que un aviso
   // se retire al instante cuando otro lo sustituye (OSD o notificación) y no
   // se solapen durante el fundido.

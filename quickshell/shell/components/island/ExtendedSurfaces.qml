@@ -231,6 +231,7 @@ Item {
       entry.body = Notifications.body
       entry.urgency = Notifications.urgency
       entry.stripeColor = Notifications.stripeColor.toString()
+      entry.duration = Notifications.displayMs()
       root.currentNotifToastId = entry.id
     } else {
       entry.osdIconKind = root.osdIconKind
@@ -317,7 +318,7 @@ Item {
         height: model.kind === "notif" ? Settings.islandNotificationHeight : 54
 
         Timer {
-          interval: model.kind === "notif" ? Settings.notifyDuration : Settings.osdDuration
+          interval: model.kind === "notif" ? model.duration : Settings.osdDuration
           running: true
           onTriggered: {
             if (model.kind === "notif" && model.id === root.currentNotifToastId)
@@ -366,7 +367,9 @@ Item {
           body: model.body
           urgency: model.urgency
           stripeColor: model.stripeColor
-          bannerProgress: model.bannerProgress
+          bannerProgress: 1
+          selfProgress: true
+          duration: model.duration
         }
 
         MouseArea {
