@@ -60,6 +60,17 @@ Singleton {
   // Island
   readonly property int defaultIslandPositionX: 50
   readonly property int defaultIslandTopMargin: 10
+  // Estilo de la barra superior:
+  //   "island"   la píldora flotante de siempre.
+  //   "extended" una barra a todo el ancho con la píldora (ya sin fondo) en el
+  //              centro, los espacios a la izquierda y las burbujas al extremo
+  //              derecho. Las superficies que hacen morph siguen abriéndose
+  //              como siempre: al abrirse, la barra se retira y vuelve la
+  //              píldora normal con su cápsula.
+  readonly property string defaultShellStyle: "island"
+  // Alto de la barra extendida. Es independiente del alto del pill en reposo:
+  // el pill se centra dentro de la barra.
+  readonly property int defaultExtendedBarHeight: 38
   readonly property int defaultIslandCollapsedWidth: 150
   readonly property int defaultIslandCollapsedHeight: 36
   readonly property int defaultIslandBottomMargin: 2
@@ -350,6 +361,8 @@ Singleton {
   property string colorSchemeType: settings.defaultColorSchemeType
   property string colorSchemePrefer: settings.defaultColorSchemePrefer
 
+  property string shellStyle: settings.defaultShellStyle
+  property int extendedBarHeight: settings.defaultExtendedBarHeight
   property int islandPositionX: settings.defaultIslandPositionX
   property int islandTopMargin: settings.defaultIslandTopMargin
   property int islandCollapsedWidth: settings.defaultIslandCollapsedWidth
@@ -490,6 +503,8 @@ Singleton {
       foreground: settings.foreground.toString(),
       accent: settings.accent.toString(),
       muted: settings.muted.toString(),
+      shellStyle: settings.shellStyle,
+      extendedBarHeight: settings.extendedBarHeight,
       islandPositionX: settings.islandPositionX,
       islandTopMargin: settings.islandTopMargin,
       islandCollapsedWidth: settings.islandCollapsedWidth,
@@ -575,6 +590,8 @@ Singleton {
     if (obj.foreground !== undefined) settings.foreground = obj.foreground
     if (obj.accent !== undefined) settings.accent = obj.accent
     if (obj.muted !== undefined) settings.muted = obj.muted
+    if (obj.shellStyle !== undefined) settings.shellStyle = String(obj.shellStyle)
+    if (obj.extendedBarHeight !== undefined) settings.extendedBarHeight = obj.extendedBarHeight
     if (obj.islandPositionX !== undefined) settings.islandPositionX = obj.islandPositionX
     if (obj.islandTopMargin !== undefined) settings.islandTopMargin = obj.islandTopMargin
     if (obj.islandCollapsedWidth !== undefined) settings.islandCollapsedWidth = obj.islandCollapsedWidth

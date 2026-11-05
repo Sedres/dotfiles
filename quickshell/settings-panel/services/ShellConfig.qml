@@ -130,6 +130,18 @@ Singleton {
       section: "general" },
 
     // ── Isla (la píldora en reposo) ──
+    // Estilo de la barra superior: la píldora flotante de siempre o una barra
+    // a todo el ancho. El alto solo se usa en la extendida; el pill se centra
+    // dentro de ella y sigue midiendo lo que diga «Alto en reposo».
+    { id: "shellStyle", type: "enum", options: ["island", "extended"],
+      labels: [Lang.tr("set.shellStyle.o0"), Lang.tr("set.shellStyle.o1")],
+      label: Lang.tr("set.shellStyle"),
+      desc: Lang.tr("set.shellStyle.d"),
+      section: "shell-island" },
+    { id: "extendedBarHeight", type: "int", min: 28, max: 80, step: 1, default: 38,
+      label: Lang.tr("set.extendedBarHeight"), subtitle: "px",
+      desc: Lang.tr("set.extendedBarHeight.d"),
+      section: "shell-island" },
     { id: "islandPositionX", type: "int", min: 0, max: 100, step: 1, label: Lang.tr("set.islandPositionX"), subtitle: "%", desc: Lang.tr("set.islandPositionX.d"), section: "shell-island" },
     { id: "islandTopMargin", type: "int", min: 0, max: 200, step: 1, label: Lang.tr("set.islandTopMargin"), subtitle: "px", section: "shell-island" },
     { id: "islandBottomMargin", type: "int", min: 0, max: 200, step: 1, label: Lang.tr("set.islandBottomMargin"), subtitle: "px", desc: Lang.tr("set.islandBottomMargin.d"), section: "shell-island" },

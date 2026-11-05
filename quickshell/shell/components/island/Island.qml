@@ -118,7 +118,7 @@ Item {
   // superficies, OSD y banner. Es LA MISMA condición con la que se visibilidad
   // su contenido (abajo) y con la que gana su estado: la lección de `recShown`,
   // que el contenido no quede encendido en un morph ajeno.
-  readonly property bool wsIndicator: root.wsOn && root.door && !root.osd
+  readonly property bool wsIndicator: !root.flat && root.wsOn && root.door && !root.osd
     && !root.notif && !root.power && !root.wallpaper && !root.launcherMorph
     && !root.clipboard && !root.emoji && !root.calc && !root.today && !root.timer && !root.record && !root.keybinds && !root.system
   // ── Las tres caras del pill ────────────────────────────────────────────────
@@ -261,6 +261,10 @@ Item {
     }
   }
   function wsFlash(): void {
+    // En la barra extendida los espacios están SIEMPRE a la vista: el aviso
+    // transitorio sobra y, además, encenderlo apagaría la barra un momento en
+    // cada cambio de workspace.
+    if (Settings.shellStyle === "extended") return
     var n = Workspaces.forOutput(root.outputName).length
     if (Settings.islandWorkspaces === "off") return
     if (Settings.islandWorkspaces === "auto" && n <= 1) return
@@ -368,6 +372,14 @@ Item {
   readonly property bool pointerOver: pointerHover.hovered
   HoverHandler { id: pointerHover }
 
+  // La barra EXTENDIDA dibuja su propio fondo por detrás (ExtendedBar): con
+  // `flat` la cápsula del island se vuelve transparente y sin borde, para que
+  // solo se vea su contenido (la hora) flotando sobre la barra. Lo enciende
+  // IslandWindow mientras la barra está puesta; en cuanto se abre una
+  // superficie que hace morph se apaga y la cápsula vuelve, porque ahí el
+  // island recupera su forma normal.
+  property bool flat: false
+
   // Crecimiento SUAVE dentro del estado "hoy". La altura de la vista es
   // Today.openHeight y solo cambia al desplegar el gestor (288 px) o la
   // previsualización (lo que crece el cuadro del día), así que estos Behaviors
@@ -390,10 +402,13 @@ Item {
     // La notificación usa un radio más generoso (look "píldora"); el pill y el
     // OSD usan el radio estándar.
     radius: root.door && (root.notif || root.power || root.wallpaper || root.launcherMorph || root.clipboard || root.emoji || root.calc || root.timer || root.record) ? Settings.islandNotifRadius : Settings.islandRadius
-    color: Settings.background
-    // Borde de acento cuando hay notificaciones no leídas.
-    border.color: Notifications.unreadCount > 0 ? Settings.accent : Theme.silhouette(Settings.foreground)
-    border.width: Notifications.unreadCount > 0 ? 2 : 1
+    color: root.flat ? "transparent" : Settings.background
+    // Borde de acento cuando hay notificaciones no leídas. En la barra
+    // extendida el borde lo lleva la propia barra (ExtendedBar).
+    border.color: root.flat
+      ? "transparent"
+      : (Notifications.unreadCount > 0 ? Settings.accent : Theme.silhouette(Settings.foreground))
+    border.width: root.flat ? 0 : (Notifications.unreadCount > 0 ? 2 : 1)
     clip: true
     // El contenido de cada morph se recorta a la cápsula (clip: true).
     Behavior on radius {

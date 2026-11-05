@@ -7,6 +7,8 @@
   "accent": "#6fc2ff",
   "muted": "#8b95a5",
 
+  "shellStyle": "island",
+  "extendedBarHeight": 38,
   "islandPositionX": 50,
   "islandTopMargin": 10,
   "islandBottomMargin": 2,
