@@ -14,11 +14,11 @@ import qs.services
 // (Network.primary): al compartir internet por cable, manda el cable aunque el
 // wifi siga conectado. Conectado → blanco (foreground); sin red → atenuado.
 //
-// FLASH DE CARGA: al conectar el cargador (AC online 0→1, o battery.charging
-// 0→1 si el AC no se detecta por nombre) el icono de red se convierte en un
-// enchufe con rayo (ph-plug-charging, en acento) durante 3,5 s —entra con
-// crossfade y un pequeño zoom— y luego vuelve solo al icono de red. Si se
-// desenchufa antes, vuelve al momento.
+// El icono es SOLO de red: el aviso de carga vive en el módulo de batería. Antes
+// este mismo hueco se convertía en un enchufe con rayo durante 3,5 s al
+// conectar el cargador, y el crossfade se leía como un glifo superpuesto al
+// wifi (o delante de él). La batería ya cambia a su glifo de carga, así que
+// aquí no hace falta duplicarlo.
 Item {
   id: root
 
@@ -35,7 +35,6 @@ Item {
   property string wifiHighGlyph: Glyphs.wifiHigh               // ph-wifi-high (3 arcos)
   property string ethernetGlyph: Glyphs.ethernet          // md-lan (red por cable)
   property string noConnGlyph: String.fromCodePoint(0xE286)    // ph-globe-x (sin red)
-  property string plugGlyph: String.fromCodePoint(0xEB5C)     // ph-plug-charging
 
   // Glifo wifi según la intensidad de señal (read-only, sin polling extra:
   // Network.bars ya se recalcula en el refresco de 15 s existente). Escala
@@ -46,41 +45,7 @@ Item {
     ? root.wifiHighGlyph
     : (Network.bars === 2 ? root.wifiMediumGlyph : root.wifiLowGlyph)
 
-  // ── Flash del enchufe: 3,5 s al conectar el cargador ───────────────────────
-  property bool chargingFlash: false
-
-  Timer {
-    id: plugTimer
-    interval: 3500
-    onTriggered: root.chargingFlash = false
-  }
-
-  // Se dispara con el flanco de AC online (el cable ya está puesto, al
-  // instante) y también con el de charging por si el adaptador no se detecta
-  // por nombre (p. ej. CROS_*); sea cual sea, el flash es de 3,5 s.
-  function flashOn(): void {
-    root.chargingFlash = true
-    plugTimer.restart()
-  }
-  function flashOff(): void {
-    plugTimer.stop()
-    root.chargingFlash = false
-  }
-
-  Connections {
-    target: Battery
-    function onAcOnlineChanged() {
-      if (Battery.acOnline) root.flashOn()
-      else root.flashOff()
-    }
-    function onChargingChanged() {
-      if (Battery.charging) root.flashOn()
-      else root.flashOff()
-    }
-  }
-
-  // Icono de red (wifi/ethernet) — se desvanece y encoge al entrar el enchufe.
-  // Sin red, atenuado.
+  // Icono de red (wifi/ethernet). Sin red, atenuado.
   Text {
     id: netText
     anchors.centerIn: parent
@@ -93,27 +58,10 @@ Item {
     color: root.none
       ? Qt.alpha(Settings.muted, 0.8)
       : Settings.foreground
-    opacity: root.chargingFlash ? 0 : (root.none ? 0.5 : 1.0)
-    scale: root.chargingFlash ? 0.8 : 1
+    opacity: root.none ? 0.5 : 1.0
     visible: root.useEthernet || (root.useWifi || root.none)
     textFormat: Text.PlainText
     Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-    Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
     Behavior on color { ColorAnimation { duration: 160 } }
-  }
-
-  // Enchufe con rayo (feedback de carga), solo durante el flash.
-  Text {
-    anchors.centerIn: parent
-    anchors.verticalCenterOffset: -0.5
-    text: root.plugGlyph
-    font.family: Theme.fontPhosphor
-    font.pixelSize: 16
-    color: Settings.accent
-    opacity: root.chargingFlash ? 1 : 0
-    scale: root.chargingFlash ? 1 : 0.75
-    textFormat: Text.PlainText
-    Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-    Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
   }
 }
