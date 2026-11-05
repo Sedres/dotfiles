@@ -19,12 +19,14 @@ Item {
 
   // Se oculta entero cuando no hay nada sonando. El ancho acompaña para que
   // ExtendedBar pueda reservarle hueco sin dejar un agujero a la izquierda del
-  // tray.
+  // tray. `clip` es clave: al pasar a 0 de ancho, el contenido (miniatura y
+  // texto) se recorta en vez de quedarse pintado por encima del tray/wifi.
   readonly property bool shown: Media.available
   implicitWidth: root.shown ? 190 : 0
   implicitHeight: BarMetrics.height
   width: implicitWidth
   height: implicitHeight
+  clip: true
 
   // Clic sobre el módulo: el mismo toggle que la burbuja de la isla.
   readonly property bool active: Surfaces.active === "media"
@@ -34,6 +36,7 @@ Item {
     anchors.leftMargin: 4
     anchors.rightMargin: 4
     radius: height / 2
+    visible: root.shown
     color: root.active
       ? Qt.alpha(Settings.accent, 0.16)
       : (mediaArea.containsMouse ? Qt.alpha(Settings.foreground, 0.08) : "transparent")
@@ -45,6 +48,7 @@ Item {
     anchors.leftMargin: 12
     anchors.rightMargin: 12
     spacing: 9
+    visible: root.shown
 
     // Miniatura circular con el anillo de progreso alrededor, como el disco en
     // reposo de MediaBubble. El `Image` no se recorta a círculo con `clip`
@@ -132,6 +136,7 @@ Item {
   MouseArea {
     id: mediaArea
     anchors.fill: parent
+    visible: root.shown
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     onClicked: Media.toggle()
