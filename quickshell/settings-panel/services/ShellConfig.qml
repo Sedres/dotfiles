@@ -55,11 +55,7 @@ Singleton {
   //           activada, siempre.
   // ---------------------------------------------------------------------------
   property var defs: [
-    // ── Colores ──
-    { id: "background", type: "color", uso: "fondo", label: Lang.tr("set.background"), desc: Lang.tr("set.background.d"), section: "shell-appearance" },
-    { id: "foreground", type: "color", uso: "texto", label: Lang.tr("set.foreground"), desc: Lang.tr("set.foreground.d"), section: "shell-appearance" },
-    { id: "accent",    type: "color", uso: "borde", label: Lang.tr("set.accent"), desc: Lang.tr("set.accent.d"), section: "shell-appearance" },
-    { id: "muted",     type: "color", uso: "texto", label: Lang.tr("set.muted"), desc: Lang.tr("set.muted.d"), section: "shell-appearance" },
+    // ── Generación de color a partir del fondo ──
     { id: "colores-del-fondo", type: "action", action: "colores-del-fondo",
       button: Lang.tr("set.colores-del-fondo.b"),
       label: Lang.tr("set.colores-del-fondo"),
@@ -129,7 +125,7 @@ Singleton {
       desc: "Desactiva animaciones de niri y notificaciones para máximo rendimiento.",
       section: "general" },
 
-    // ── Isla (la píldora en reposo) ──
+    // ── Barra superior: aspecto ──
     // Estilo de la barra superior: la píldora flotante de siempre o una barra
     // a todo el ancho. El alto solo se usa en la extendida; el pill se centra
     // dentro de ella y sigue midiendo lo que diga «Alto en reposo».
@@ -142,12 +138,26 @@ Singleton {
       label: Lang.tr("set.extendedBarHeight"), subtitle: "px",
       desc: Lang.tr("set.extendedBarHeight.d"),
       section: "shell-island" },
+    // Geometría: posición, márgenes y tamaño en reposo y desplegado.
     { id: "islandPositionX", type: "int", min: 0, max: 100, step: 1, label: Lang.tr("set.islandPositionX"), subtitle: "%", desc: Lang.tr("set.islandPositionX.d"), section: "shell-island" },
     { id: "islandTopMargin", type: "int", min: 0, max: 200, step: 1, label: Lang.tr("set.islandTopMargin"), subtitle: "px", section: "shell-island" },
     { id: "islandBottomMargin", type: "int", min: 0, max: 200, step: 1, label: Lang.tr("set.islandBottomMargin"), subtitle: "px", desc: Lang.tr("set.islandBottomMargin.d"), section: "shell-island" },
     { id: "islandCollapsedWidth", type: "int", min: 80, max: 400, step: 2, label: Lang.tr("set.islandCollapsedWidth"), subtitle: "px", section: "shell-island" },
     { id: "islandCollapsedHeight", type: "int", min: 20, max: 80, step: 1, label: Lang.tr("set.islandCollapsedHeight"), subtitle: "px", section: "shell-island" },
+    { id: "islandExpandedWidth", type: "int", min: 120, max: 600, step: 5, label: Lang.tr("set.islandExpandedWidth"), subtitle: "px", section: "shell-island" },
+    { id: "islandExpandedHeight", type: "int", min: 44, max: 140, step: 2, label: Lang.tr("set.islandExpandedHeight"), subtitle: "px", desc: Lang.tr("set.islandExpandedHeight.d"), section: "shell-island" },
+    // Forma y redondeo.
+    { id: "islandShape", type: "enum", options: ["pill", "notch"],
+      labels: [Lang.tr("set.islandShape.o0"), Lang.tr("set.islandShape.o1")],
+      label: Lang.tr("set.islandShape"),
+      desc: Lang.tr("set.islandShape.d"),
+      section: "shell-island" },
     { id: "islandRadius", type: "int", min: 0, max: 40, step: 1, label: Lang.tr("set.islandRadius"), subtitle: "px", section: "shell-island" },
+    // Colores de la barra y las superficies.
+    { id: "background", type: "color", uso: "fondo", label: Lang.tr("set.background"), desc: Lang.tr("set.background.d"), section: "shell-island" },
+    { id: "foreground", type: "color", uso: "texto", label: Lang.tr("set.foreground"), desc: Lang.tr("set.foreground.d"), section: "shell-island" },
+    { id: "accent",    type: "color", uso: "borde", label: Lang.tr("set.accent"), desc: Lang.tr("set.accent.d"), section: "shell-island" },
+    { id: "muted",     type: "color", uso: "texto", label: Lang.tr("set.muted"), desc: Lang.tr("set.muted.d"), section: "shell-island" },
     // Cómo se ve la HORA en la píldora. Vive aquí, en la sección de la barra, y
     // no en la del temporizador: la hora es la cara de la píldora, un ajuste de
     // aspecto; el temporizador es una herramienta, y tenerla allí mezclaba el
@@ -229,8 +239,6 @@ Singleton {
       label: Lang.tr("set.soundOutputExpanded"), desc: Lang.tr("set.soundOutputExpanded.d"), section: "shell-sound" },
     { id: "soundInputExpanded", type: "bool", default: false,
       label: Lang.tr("set.soundInputExpanded"), desc: Lang.tr("set.soundInputExpanded.d"), section: "shell-sound" },
-    { id: "islandExpandedWidth", type: "int", min: 120, max: 600, step: 5, label: Lang.tr("set.islandExpandedWidth"), subtitle: "px", section: "shell-island" },
-    { id: "islandExpandedHeight", type: "int", min: 44, max: 140, step: 2, label: Lang.tr("set.islandExpandedHeight"), subtitle: "px", desc: Lang.tr("set.islandExpandedHeight.d"), section: "shell-island" },
 
     // ── El banner de notificaciones ──
     { id: "notifMuted", type: "bool", invert: true, label: Lang.tr("set.notifMuted"), desc: Lang.tr("set.notifMuted.d"), section: "shell-alerts" },
@@ -354,10 +362,10 @@ Singleton {
   property var nav: [
     { id: "general", title: Lang.tr("sec.general.t"), icon: "sliders-horizontal",
       desc: Lang.tr("sec.general.d") },
-    { id: "shell-appearance", title: Lang.tr("sec.appearance.t"), icon: "palette",
-      desc: Lang.tr("sec.appearance.d") },
     { id: "shell-island", title: Lang.tr("sec.island.t"), icon: "pill",
       desc: Lang.tr("sec.island.d") },
+    { id: "shell-appearance", title: Lang.tr("sec.appearance.t"), icon: "palette",
+      desc: Lang.tr("sec.appearance.d") },
     { id: "shell-wallpapers", title: Lang.tr("sec.wallpapers.t"), icon: "image",
       desc: Lang.tr("sec.wallpapers.d") },
 
