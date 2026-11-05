@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Qt5Compat.GraphicalEffects
 
 import qs.components.widgets
@@ -409,25 +410,54 @@ Item {
   }
 
   // ── Cápsula ────────────────────────────────────────────────────────────────
+  //
+  // Radio de la cápsula: el pill y el OSD usan el radio estándar; la notificación
+  // (banner que crece dentro del pill) uno más generoso. Vive en el item raíz y se
+  // lee siempre como `root.capsuleRadius`: estando declarado DENTRO de la cámara
+  // `capsule` la referencia `root.` apuntaba al item raíz, no a la cámara, así que
+  // la radio salía `undefined` y las esquinas que se fijaban por defecto quedaban
+  // sin redondear: en pill la cápsula se veía cuadrada y en notch (radio 0 en las
+  // esquinas de arriba) las de abajo nunca se redondeaban → ni modo notch ni pill,
+  // y encima se quedaba cuadrado.
+  readonly property int capsuleRadius: root.door && (root.notif || root.power || root.wallpaper || root.launcherMorph || root.clipboard || root.emoji || root.calc || root.timer || root.record)
+    ? Settings.islandNotifRadius : Settings.islandRadius
+
+  // Path Bézier de la silueta del notch (copa): borde superior plano (la copa
+  // se pega al borde superior) y fondo redondeado en el tramo inferior. Se dibuja
+  // con curvas Bézier (Shape + ShapePath + PathSvg) al estilo del Convex del repo
+  // Minflair, que es la referencia de forma «orgánica» de esta shell.
+  function islandNotchPath(w: real, h: real): string {
+    if (w <= 0 || h <= 0) return ""
+    const r = Math.min(capsuleRadius, h / 2)
+    const k = r * 0.5523
+    const W = w
+    const H = h
+    return [
+      "M 0 0",
+      "L " + W + " 0",
+      "L " + W + " " + (H - r),
+      "C " + W + " " + (H - k) + " " + (W - k) + " " + H + " " + (W - r) + " " + H,
+      "L " + r + " " + H,
+      "C " + k + " " + H + " 0 " + (H - k) + " 0 " + (H - r),
+      "Z"
+    ].join(" ")
+  }
+
   Rectangle {
     id: capsule
     anchors.fill: parent
-    // La notificación usa un radio más generoso (look "píldora"); el pill y el
-    // OSD usan el radio estándar. En modo notch las esquinas superiores se
-    // pegan al borde (radio 0) y solo las de abajo se redondean.
-    readonly property int capsuleRadius: root.door && (root.notif || root.power || root.wallpaper || root.launcherMorph || root.clipboard || root.emoji || root.calc || root.timer || root.record)
-      ? Settings.islandNotifRadius : Settings.islandRadius
     topLeftRadius: Settings.islandShape === "notch" ? 0 : root.capsuleRadius
     topRightRadius: Settings.islandShape === "notch" ? 0 : root.capsuleRadius
     bottomLeftRadius: root.capsuleRadius
     bottomRightRadius: root.capsuleRadius
     color: root.flat ? "transparent" : Settings.background
-    // Borde de acento cuando hay notificaciones no leídas. En la barra
-    // extendida el borde lo lleva la propia barra (ExtendedBar).
-    border.color: root.flat
+    // En notch la silueta la pinta el Shape de abajo (path Bézier al estilo
+    // Convex del repo minflair); el borde pasa a su stroke y aquí queda neutro.
+    border.color: root.flat || Settings.islandShape === "notch"
       ? "transparent"
       : (Notifications.unreadCount > 0 ? Settings.accent : Theme.silhouette(Settings.foreground))
-    border.width: root.flat ? 0 : (Notifications.unreadCount > 0 ? 2 : 1)
+    border.width: root.flat || Settings.islandShape === "notch" ? 0
+      : (Notifications.unreadCount > 0 ? 2 : 1)
     clip: true
     // El contenido de cada morph se recorta a la cápsula (clip: true).
     Behavior on topLeftRadius {
@@ -441,6 +471,27 @@ Item {
     }
     Behavior on bottomRightRadius {
       NumberAnimation { duration: Settings.osdMorphDuration; easing.type: Easing.OutCubic }
+    }
+
+    // ── Silueta del notch: path Bézier al estilo Convex del repo minflair ───
+    // La copa se dibuja con Shape + ShapePath + PathSvg (igual que el Convex:
+    // «organic curved frames») y no con radios de esquina. Mientras el shape sea
+    // notch, el borde lo lleva este stroke y el fondo el fill; el Rectangle queda
+    // neutro en el borde (ver arriba) y solo aporta fondo y clip.
+    Shape {
+      id: notchSilhouette
+      anchors.fill: parent
+      visible: Settings.islandShape === "notch"
+      preferredRendererType: Shape.CurveRenderer
+      ShapePath {
+        fillColor: root.flat ? "transparent" : Settings.background
+        strokeWidth: root.flat ? 0 : (Notifications.unreadCount > 0 ? 2 : 1)
+        strokeColor: root.flat ? "transparent"
+          : (Notifications.unreadCount > 0 ? Settings.accent : Theme.silhouette(Settings.foreground))
+        PathSvg {
+          path: root.islandNotchPath(capsule.width, capsule.height)
+        }
+      }
     }
 
     // ── Estado pill: las DOS caras (la hora y la grabación) ──────────────────

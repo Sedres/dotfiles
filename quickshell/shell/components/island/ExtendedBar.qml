@@ -37,8 +37,14 @@ Item {
     id: bg
     anchors.fill: parent
     // Mismo lenguaje que la cápsula del island: el radio del ajuste, acotado a
-    // media altura para que una barra baja siga leyéndose como una píldora.
-    radius: Math.min(Settings.islandRadius, height / 2)
+    // media altura para que una barra baja siga leyéndose como una píldora. En
+    // notch las esquinas de arriba se pegan al borde (radio 0) y solo las de
+    // abajo se redondean, igual que la cápsula del island con forma de copa.
+    readonly property int barRadius: Math.min(Settings.islandRadius, height / 2)
+    topLeftRadius: Settings.islandShape === "notch" ? 0 : barRadius
+    topRightRadius: Settings.islandShape === "notch" ? 0 : barRadius
+    bottomLeftRadius: barRadius
+    bottomRightRadius: barRadius
     color: Settings.background
     // El borde se queda neutro: el aviso de notificaciones sin leer ya no
     // recorre toda la barra (demasiado aparatoso en una barra persistente) y
@@ -54,7 +60,25 @@ Item {
         easing.type: Easing.OutCubic
       }
     }
-    Behavior on radius {
+    Behavior on topLeftRadius {
+      NumberAnimation {
+        duration: Settings.gamingMode ? 0 : Settings.osdMorphDuration
+        easing.type: Easing.OutCubic
+      }
+    }
+    Behavior on topRightRadius {
+      NumberAnimation {
+        duration: Settings.gamingMode ? 0 : Settings.osdMorphDuration
+        easing.type: Easing.OutCubic
+      }
+    }
+    Behavior on bottomLeftRadius {
+      NumberAnimation {
+        duration: Settings.gamingMode ? 0 : Settings.osdMorphDuration
+        easing.type: Easing.OutCubic
+      }
+    }
+    Behavior on bottomRightRadius {
       NumberAnimation {
         duration: Settings.gamingMode ? 0 : Settings.osdMorphDuration
         easing.type: Easing.OutCubic

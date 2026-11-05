@@ -63,7 +63,7 @@ Scope {
       Rectangle {
         id: islandArea
         x: (parent.width - Settings.surfaceSizes.power.width) * (Settings.islandPositionX / 100)
-        y: Settings.islandTopMargin
+        y: Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin
         width: Settings.surfaceSizes.power.width
         height: Settings.surfaceSizes.power.height
         color: "transparent"

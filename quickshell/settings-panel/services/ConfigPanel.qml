@@ -366,7 +366,27 @@ Singleton {
       desc: Lang.tr("card.palette.d"),
       members: ["background", "foreground", "accent", "muted"]
     },
-    // ── Los que llevan deslizador ──
+    // ── La forma, la posición y los tamaños: forma ARRIBA, tamaños abajo ──
+    // La forma (y el radio, su hermano: lo que decide la silueta) va ARRIBA,
+    // arriba de los tamaños: el ajuste nuevo para cambiar la forma se pinta
+    // antes que los que miden. Y los tamaños, abajo.
+    "island-look": {
+      title: Lang.tr("card.island-look"), icon: "pill", slider: false, link: false,
+      desc: Lang.tr("card.island-look.d"),
+      // Forma + radio + formato: TODO es "cómo se ve", y la forma nueva
+      // (`islandShape`) se sube aquí junto al radio en vez de ir de paso como
+      // fila suelta — arriba, junto a lo que cambia la silueta, y los tamaños
+      // (island-rest / island-open) siguen abajo, que son lo que se toca menos.
+      members: ["islandShape", "islandRadius", "clockFormat"]
+    },
+    // Posición y márgenes: dónde se pinta la isla y el hueco que deja abajo
+    // (el "arriba y abajo" del ajuste: superior en notch = 0, inferior = banda).
+    "island-place": {
+      title: Lang.tr("card.island-place"), icon: "pill", slider: false, link: false,
+      desc: Lang.tr("card.island-place.d"),
+      members: ["islandPositionX", "islandTopMargin", "islandBottomMargin"]
+    },
+    // Tamaños: pill reposo y OSD expandido, con sus deslizadores acoplados.
     "island-rest": {
       title: Lang.tr("card.island-rest"), icon: "pill", slider: true, link: true,
       desc: Lang.tr("card.island-rest.d"),
@@ -376,18 +396,6 @@ Singleton {
       title: Lang.tr("card.island-open"), icon: "arrows-out", slider: true, link: true,
       desc: Lang.tr("card.island-open.d"),
       members: ["islandExpandedWidth", "islandExpandedHeight"]
-    },
-    // Tres grupos más de la barra, que no son pareja de deslizador: dónde se
-    // coloca, cómo se ve y cuándo aparece cada burbuja.
-    "island-place": {
-      title: Lang.tr("card.island-place"), icon: "pill", slider: false, link: false,
-      desc: Lang.tr("card.island-place.d"),
-      members: ["islandPositionX", "islandTopMargin", "islandBottomMargin"]
-    },
-    "island-look": {
-      title: Lang.tr("card.island-look"), icon: "pill", slider: false, link: false,
-      desc: Lang.tr("card.island-look.d"),
-      members: ["islandRadius", "clockFormat"]
     },
     "island-behave": {
       title: Lang.tr("card.island-behave"), icon: "pill", slider: false, link: false,

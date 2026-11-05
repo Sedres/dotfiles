@@ -68,6 +68,14 @@ Scope {
       // y las burbujas (en los extremos). Al abrir una superficie que hace
       // morph, la barra se retira y el island recupera su forma de siempre.
       readonly property bool extended: Settings.shellStyle === "extended"
+      // Margen superior EFECTIVO: en notch la píldora se pega al borde superior
+      // (y = 0) y el ajuste `islandTopMargin` no se aplica; en isla se usa el
+      // ajuste de siempre. Toda la geometría vertical (franjas, shift de
+      // ocultado, posición de la isla) sale por aquí para no repetir la ternaria
+      // en cada sitio: con la isla clásica el margen ES el ajuste y con notch no.
+      // Es la misma fuente que la del resto de la geometría de la barra
+      // extendida (BarMetrics.top), que tampoco aplica el ajuste en notch.
+      readonly property real topMargin: BarMetrics.top
       // Popovers, modales y toasts solo se dibujan en la salida ACTIVA. Todas
       // las pantallas tienen barra, pero la capa flotante no se duplica.
       readonly property bool onActiveOutput: BarLayout.activeOutput === modelData.name
@@ -82,7 +90,7 @@ Scope {
 
       readonly property int pillZone: Settings.islandAutoHide
         ? 0
-        : Settings.islandTopMargin
+        : window.topMargin
           + (window.extended ? window.barHeight : Settings.surfaceSizes.collapsed.height)
           + Settings.islandBottomMargin
       property int zone: pillZone
@@ -414,7 +422,7 @@ Scope {
         || mediaHovered || mediaLatch
       // Lo que sube la capa para que el pill salga ENTERO por arriba (alto del
       // pill + su margen + un pelo de aire).
-      readonly property real autoHideSpan: Settings.islandTopMargin
+      readonly property real autoHideSpan: window.topMargin
         + (window.extended ? window.barHeight : Settings.surfaceSizes.collapsed.height) + 2
 
       // Franja que revela el pill (o la barra entera en estilo extendido). No
@@ -424,13 +432,13 @@ Scope {
         id: hotZone
         x: window.extended ? window.barX : island.x
         width: window.extended ? window.barWidth : island.width
-        y: 0
+        y: window.extended ? window.barY : 0
         // Hasta unos píxeles DENTRO del pill: solapa su borde superior y así no
         // queda franja muerta entre lo que revela y la propia píldora. En
         // extendido la franja cruza todo el ancho de la barra, pero se queda
         // baja: con la barra escondida, una franja del alto entero robaría los
         // clics de las ventanas que pasan por debajo.
-        height: Settings.islandTopMargin + 4
+        height: window.extended ? window.barHeight : window.topMargin + 4
         color: "transparent"
         visible: Settings.islandAutoHide
         HoverHandler { id: hotHover }
@@ -486,7 +494,7 @@ Scope {
         // hacia su sitio desde arriba y frena). La salida está aquí
         // porque es el estado al que hay que volver, no porque se vea:
         // ver `occluded` para por qué niri la imposibilita.
-        readonly property real hideShift: -(Settings.islandTopMargin
+        readonly property real hideShift: -(window.topMargin
           + Math.max(72, window.extended ? window.barHeight : 0) + 8)
 
         NumberAnimation {
@@ -633,14 +641,15 @@ Scope {
             : Math.max(0, Math.min(
                 Math.round((window.width - width) * (Settings.islandPositionX / 100)),
                 window.width - width))
-          // Pill/OSD/menús arriba: y = margen superior. Lanzador: la animación
-          // activa `island.descend` y la y cae abajo del todo (borde inferior al
-          // margen); durante la expansión la píldora crece hacia arriba porque
-          // la y sigue exactamente a la altura (sin Behavior → `yAnimated=false`),
-          // dejando el borde inferior fijo. El `Math.min` es el mismo tope que en
-          // la `x`, y por el mismo motivo: en un portátil bajo (768 px) un
-          // launcher de 560 deja 208 px de hueco, y sin acotar el borde inferior
-          // se salía de la pantalla. El Behavior solo suaviza el descenso
+          // Pill/OSD/menús arriba: y = margen superior; en modo notch la píldora
+          // se pega al borde superior y el margen superior NO se aplica (y = 0).
+          // Lanzador: la animación activa `island.descend` y la y cae abajo del
+          // todo (borde inferior al margen); durante la expansión la píldora crece
+          // hacia arriba porque la y sigue exactamente a la altura (sin Behavior →
+          // `yAnimated=false`), dejando el borde inferior fijo. El `Math.min` es el
+          // mismo tope que en la `x`, y por el mismo motivo: en un portátil bajo
+          // (768 px) un launcher de 560 deja 208 px de hueco, y sin acotar el borde
+          // inferior se salía de la pantalla. El Behavior solo suaviza el descenso
           // y la vuelta arriba.
           // Con la barra extendida el pill se centra DENTRO de ella (la barra
           // nunca es más baja que el pill, ver `barHeight`). Sin barra, la y de
@@ -649,10 +658,10 @@ Scope {
           // sigue mandando con `yAnimated=false` para crecer desde el borde
           // inferior.
           y: island.descend
-            ? Math.max(Settings.islandTopMargin, window.height - height - Settings.islandBottomMargin)
+            ? Math.max(window.topMargin, window.height - height - Settings.islandBottomMargin)
             : (window.barShown
-                ? Settings.islandTopMargin + Math.max(0, (window.barHeight - height) / 2)
-                : Settings.islandTopMargin)
+                ? window.topMargin + Math.max(0, (window.barHeight - height) / 2)
+                : window.topMargin)
           Behavior on y {
             enabled: island.yAnimated || window.barShown
             NumberAnimation {
@@ -680,7 +689,7 @@ Scope {
           // Posición de reposo: a la derecha del pill; si el panel expandido no
           // cabe se desplaza a la izquierda manteniendo 8px de margen a cada lado.
           readonly property real endX: Math.min(island.x + island.width + 8,
-            Math.max(Settings.islandTopMargin, window.width - bubble.width - 8))
+            Math.max(window.topMargin, window.width - bubble.width - 8))
           // Posición de nacimiento: medio solapada con el borde derecho del
           // pill, que es de donde sale al aparecer.
           readonly property real startX: island.x + island.width - 18
@@ -728,7 +737,7 @@ Scope {
           // mantienen separados 8 px en todo momento.
           // El `Math.max` es el guard de siempre, para que si el island se
           // acerca al borde la de medios no se salga por el otro lado.
-          readonly property real endX: Math.max(Settings.islandTopMargin,
+          readonly property real endX: Math.max(window.topMargin,
             island.x - 8 - mediaBubble.width)
           readonly property real startX: island.x - 18
           // 0 = recogida dentro del pill, 1 = desplegada fuera. Ver StatusBubble:

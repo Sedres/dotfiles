@@ -75,6 +75,7 @@ Singleton {
   readonly property int defaultIslandCollapsedHeight: 36
   readonly property int defaultIslandBottomMargin: 2
   readonly property int defaultIslandRadius: 18
+  readonly property string defaultIslandShape: "pill"
   // Burbujas laterales del island (la de estado a la derecha, la de medios a
   // la izquierda), cada una con su modo:
   //   "auto"   la de estado se enseña si hay red o batería; la de medios, solo
@@ -369,6 +370,7 @@ Singleton {
   property int islandCollapsedHeight: settings.defaultIslandCollapsedHeight
   property int islandBottomMargin: settings.defaultIslandBottomMargin
   property int islandRadius: settings.defaultIslandRadius
+  property string islandShape: settings.defaultIslandShape
   property string islandStatusBubbles: settings.defaultIslandStatusBubbles
   property string islandMediaBubbles: settings.defaultIslandMediaBubbles
   property string islandWorkspaces: settings.defaultIslandWorkspaces
@@ -511,6 +513,7 @@ Singleton {
       islandCollapsedHeight: settings.islandCollapsedHeight,
       islandBottomMargin: settings.islandBottomMargin,
       islandRadius: settings.islandRadius,
+      islandShape: settings.islandShape,
       islandStatusBubbles: settings.islandStatusBubbles,
       islandMediaBubbles: settings.islandMediaBubbles,
       islandWorkspaces: settings.islandWorkspaces,
@@ -598,6 +601,7 @@ Singleton {
     if (obj.islandCollapsedHeight !== undefined) settings.islandCollapsedHeight = obj.islandCollapsedHeight
     if (obj.islandBottomMargin !== undefined) settings.islandBottomMargin = obj.islandBottomMargin
     if (obj.islandRadius !== undefined) settings.islandRadius = obj.islandRadius
+    if (obj.islandShape !== undefined) settings.islandShape = String(obj.islandShape)
     if (obj.islandStatusBubbles !== undefined) settings.islandStatusBubbles = String(obj.islandStatusBubbles)
     if (obj.islandMediaBubbles !== undefined) settings.islandMediaBubbles = String(obj.islandMediaBubbles)
     if (obj.islandWorkspaces !== undefined) settings.islandWorkspaces = String(obj.islandWorkspaces)

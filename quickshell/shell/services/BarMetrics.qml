@@ -24,8 +24,11 @@ Singleton {
   readonly property int sideMargin: 8
 
   // Distancia al borde superior. Es el mismo margen del island para que el
-  // cambio de estilo no mueva la barra de sitio.
-  readonly property int top: Settings.islandTopMargin
+  // cambio de estilo no mueva la barra de sitio. En notch la cosa se pega al
+  // borde superior (y = 0) y el ajuste `islandTopMargin` no se aplica; en isla
+  // se usa el ajuste de siempre. Toda la geometría vertical (barra, toasts,
+  // popovers, posición de la isla) sale por aquí.
+  readonly property int top: Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin
 
   // Aire horizontal interior: los módulos no tocan el borde redondeado.
   readonly property int inset: 14

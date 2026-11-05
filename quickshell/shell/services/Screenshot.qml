@@ -114,7 +114,10 @@ Singleton {
   readonly property int winLeftX: root.winGap
 
   function islandZone(): int {
-    return Settings.islandTopMargin
+    // En notch la isla se pega al borde superior (margen superior 0); en isla
+    // se usa el ajuste. Misma regla que la geometría del island (ver
+    // IslandWindow.topMargin / BarMetrics.top).
+    return (Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin)
       + Settings.surfaceSizes.collapsed.height + Settings.islandBottomMargin;
   }
 

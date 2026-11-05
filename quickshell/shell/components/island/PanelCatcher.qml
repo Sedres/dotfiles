@@ -149,10 +149,10 @@ Scope {
           * (Settings.islandPositionX / 100))
         readonly property int bubblePanelX: Math.min(
           islandX + Settings.islandCollapsedWidth + 8,
-          Math.max(Settings.islandTopMargin,
+          Math.max(BarMetrics.top,
                    parent.width - Panel.panelWidth - 8))
         readonly property int mediaPanelX: Math.max(
-          Settings.islandTopMargin, islandX - Media.panelWidth - 8)
+          BarMetrics.top, islandX - Media.panelWidth - 8)
 
         readonly property bool timerOpen: Chrono.configOpen || Chrono.expanded
         readonly property bool recOpen: !timerOpen
@@ -173,7 +173,7 @@ Scope {
                 : (calcOpen ? calcX
                   : (systemOpen ? systemX
                     : (Media.expanded ? mediaPanelX : bubblePanelX))))))
-        readonly property real islandYPos: Settings.islandTopMargin
+        readonly property real islandYPos: BarMetrics.top
         readonly property real islandWidth: Today.active ? Today.todayWidth
           : (timerOpen ? Settings.islandTimerWidth
             : (recOpen ? Settings.islandRecordWidth

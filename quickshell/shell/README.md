@@ -783,13 +783,6 @@ y se actualiza al vuelo).
 | `foreground`            | Color del texto.                                              |
 | `accent`                | Color del acento (barra e icono del OSD).          |
 | `muted`                 | Texto secundario.                                             |
-| `islandPositionX`       | Posición horizontal del pill (0-100, % de ancho).             |
-| `islandTopMargin`       | Separación del borde superior (px).                           |
-| `islandBottomMargin`    | Banda reservada debajo del pill (px).                         |
-| `islandCollapsedWidth`  | Ancho del pill (px).                                          |
-| `islandCollapsedHeight` | Alto del pill (px).                                           |
-| `islandExpandedWidth`   | Ancho del OSD expandido (px).                                 |
-| `islandExpandedHeight`  | Alto del OSD expandido (px).                                  |
 | `islandRadius`          | Radio del pill (px).                                          |
 | `islandShape`           | Forma del pill: `pill` (cápsula suelta con las cuatro        |
 |                         | esquinas redondeadas, por defecto) o `notch` (pegada al borde |
@@ -797,6 +790,13 @@ y se actualiza al vuelo).
 |                         | al subir —más ancho pegado al borde y estrechándose hacia     |
 |                         | abajo— y las esquinas de abajo redondeadas; el margen         |
 |                         | superior no se aplica).                                       |
+| `islandPositionX`       | Posición horizontal del pill (0-100, % de ancho).             |
+| `islandTopMargin`       | Separación del borde superior (px).                           |
+| `islandBottomMargin`    | Banda reservada debajo del pill (px).                         |
+| `islandCollapsedWidth`  | Ancho del pill (px).                                          |
+| `islandCollapsedHeight` | Alto del pill (px).                                           |
+| `islandExpandedWidth`   | Ancho del OSD expandido (px).                                 |
+| `islandExpandedHeight`  | Alto del OSD expandido (px).                                  |
 | `islandWorkspaces`      | Aviso de espacios de niri dentro del pill (transitorio, al  |
 |                         | cambiar de workspace): `always` (avisa en cada cambio, por  |
 |                         | defecto), `auto` (solo con más de un espacio) u `off`       |
