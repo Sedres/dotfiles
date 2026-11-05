@@ -150,9 +150,9 @@ Singleton {
       ? Settings.islandNotificationWidth : 250
     var h = kind === "notif"
       ? Settings.islandNotificationHeight : 54
-    var x = kind === "notif"
-      ? BarMetrics.rightInner(screenWidth) - w
-      : Math.round((screenWidth - w) / 2)
+    // Las notificaciones también van centradas bajo la barra: así no tapan el
+    // tray ni los medios y se leen igual que el OSD.
+    var x = Math.round((screenWidth - w) / 2)
     x = Math.max(BarMetrics.sideMargin,
       Math.min(x, Math.max(BarMetrics.sideMargin, screenWidth - BarMetrics.sideMargin - w)))
     return {

@@ -206,9 +206,9 @@ Item {
   }
 
   // ── 3. Toasts ─────────────────────────────────────────────────────────────
-  // OSD centrado debajo de la barra y notificación pegada al aire derecho,
-  // bajo el tray. No cierran ni tapan las superficies abiertas; solo se
-  // sustituyen entre ellos (ver `Surfaces.dismissToasts`).
+  // OSD y notificación centrados bajo la barra. No cierran ni tapan las
+  // superficies abiertas; solo se sustituyen entre ellos (ver
+  // `Surfaces.dismissToasts`).
   property string toastName: ""
   readonly property bool toastLive: root.activeStyle && root.onThisOutput
     && BarLayout.toastKind !== ""
