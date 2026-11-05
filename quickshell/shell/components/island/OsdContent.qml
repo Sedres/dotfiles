@@ -6,13 +6,14 @@ import qs.components.widgets
     Item {
   id: root
   property var island: null
+  property int fadeDuration: Theme.durFade
 anchors.fill: parent
 anchors.topMargin: 8
 anchors.bottomMargin: 8
 opacity: island.osd && island.door && !island.notif ? 1 : 0
 scale: island.osd && island.door && !island.notif ? 1 : 0.95
 visible: island.osd && island.door && !island.notif
-Behavior on opacity { NumberAnimation { duration: Theme.durFade } }
+Behavior on opacity { NumberAnimation { duration: root.fadeDuration } }
 Behavior on scale { NumberAnimation { duration: Theme.durMorph; easing.type: Easing.OutCubic } }
 
 // Bloque [icono + barra + %] centrado: el aire queda igual a ambos lados.

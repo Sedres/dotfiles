@@ -501,6 +501,7 @@ Item {
     // ── Estado OSD: icono + barra gruesa + porcentaje (estilo Android) ─────
     OsdContent {
       island: root
+      fadeDuration: Settings.osdMorphDuration
     }
 
     // ── Estado hoja de atajos (Super+K) ────────────────────────────────────
@@ -574,6 +575,7 @@ Item {
     // de la isla; la cápsula pone el fondo.
     NotificationToast {
       shown: root.notif && root.door
+      fadeDuration: Settings.osdMorphDuration
     }
 
     // ── Estado "hoy": reloj fijo + carrusel + banda de eventos + historial ──
