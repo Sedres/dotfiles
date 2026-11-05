@@ -104,7 +104,7 @@ Singleton {
   // capturador: power, fondos y lanzador dejan de tener ventanas propias porque
   // ahora son popovers o modales de la barra. En la isla se mantiene la lista de
   // siempre (power tiene su PowerCatcher y fondos/lanzador su propio fondo).
-  readonly property bool caught: Settings.shellStyle === "extended"
+  readonly property bool caught: Settings.extendedLike
     ? root.active !== "" && root.active !== "screenshot"
     : root.active === "panel" || root.active === "media"
       || root.active === "today" || root.active === "chrono" || root.active === "record"

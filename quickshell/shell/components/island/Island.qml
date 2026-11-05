@@ -278,7 +278,7 @@ Item {
     // En la barra extendida los espacios están SIEMPRE a la vista: el aviso
     // transitorio sobra y, además, encenderlo apagaría la barra un momento en
     // cada cambio de workspace.
-    if (Settings.shellStyle === "extended") return
+    if (Settings.extendedLike) return
     var n = Workspaces.forOutput(root.outputName).length
     if (Settings.islandWorkspaces === "off") return
     if (Settings.islandWorkspaces === "auto" && n <= 1) return

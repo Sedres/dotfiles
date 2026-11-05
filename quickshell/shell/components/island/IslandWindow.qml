@@ -67,7 +67,7 @@ Scope {
       // y el island sigue siendo el que lleva la hora (centrada y sin cápsula)
       // y las burbujas (en los extremos). Al abrir una superficie que hace
       // morph, la barra se retira y el island recupera su forma de siempre.
-      readonly property bool extended: Settings.shellStyle === "extended"
+      readonly property bool extended: Settings.extendedLike
       // Popovers, modales y toasts solo se dibujan en la salida ACTIVA. Todas
       // las pantallas tienen barra, pero la capa flotante no se duplica.
       readonly property bool onActiveOutput: BarLayout.activeOutput === modelData.name

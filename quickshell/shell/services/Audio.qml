@@ -181,7 +181,7 @@ Singleton {
     // perpetuo). Con el OSD ya puesto no hay nada que descartar —lo demás ya
     // se descartó al abrirlo— y basta con refrescar el nivel y el temporizador.
     if (!audio.osdActive) {
-      if (Settings.shellStyle !== "extended") {
+      if (!Settings.extendedLike) {
         // En modo isla el OSD toma el pill. Si había un banner, se pausa y
         // se reanuda al acabar (no se pierde); si no, se sustituye como antes.
         if (Notifications.osdActive) Notifications.interrupt()
