@@ -70,6 +70,9 @@ Singleton {
   //   "convex"   reservado para el estilo convex de minflair; por ahora se
   //              comporta como "island" hasta portar su layout.
   readonly property string defaultShellStyle: "island"
+  // Estilos que reutilizan la barra extendida como base. "convex" todavía no
+  // tiene layout propio; por ahora se comporta como "extended".
+  readonly property bool extendedLike: shellStyle === "extended" || shellStyle === "convex"
   // Alto de la barra extendida. Es independiente del alto del pill en reposo:
   // el pill se centra dentro de la barra.
   readonly property int defaultExtendedBarHeight: 38
