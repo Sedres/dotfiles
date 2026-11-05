@@ -29,6 +29,7 @@
 #       128x128, que `cp -aL` deja como ficheros reales en vez de symlinks,
 #    5. recolorea los iconos del panel lateral de Thunar (casa, reloj,
 #       papelera, monitor, disco y red) para que todos compartan el acento,
+#       y cambia casa/recientes por las versiones rellenas de Papirus,
 #    6. refresca la caché de iconos.
 #
 #  Con --refresh vuelve a copiar el tema del sistema (para recoger
@@ -151,6 +152,18 @@ for size in 24x24 24x24@2x; do
              panel/drive-harddisk.svg places/network-workgroup.svg; do
     recolor_sidebar "$size/$rel"
   done
+done
+
+# El lateral pide `go-home` y `document-open-recent`, que en Papirus son iconos
+# de línea (formato «símbolo») y desentonan con el resto de filas rellenas. Se
+# sustituyen por las versiones rellenas de `places`, que ya llevan el acento.
+for size in 24x24 24x24@2x; do
+  if [ -f "$DST/$size/places/user-home.svg" ]; then
+    cp -f "$DST/$size/places/user-home.svg" "$DST/$size/actions/go-home.svg"
+  fi
+  if [ -f "$DST/$size/places/folder-recent.svg" ]; then
+    cp -f "$DST/$size/places/folder-recent.svg" "$DST/$size/actions/document-open-recent.svg"
+  fi
 done
 
 # 7) Caché de iconos al día para que las apps lo vean.
