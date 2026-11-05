@@ -16,6 +16,10 @@ Singleton {
     property string osdKind: "caps"   // "caps" | "num"
     property bool osdOn: false
 
+    // Evita que el primer sondeo (al arrancar la shell) se lea como un cambio
+    // y dispare el OSD: solo se avisa cuando el usuario toca Caps/Num Lock.
+    property bool _initialized: false
+
     // Polling cada 200 ms: lee ambos LEDs y muestra OSD si cambia.
     Timer {
         interval: 500
@@ -34,6 +38,12 @@ Singleton {
                 if (!m) return
                 var caps = (m[1] === "1")
                 var num = (m[2] === "1")
+                if (!root._initialized) {
+                    root.capsLock = caps
+                    root.numLock = num
+                    root._initialized = true
+                    return
+                }
                 var changedCaps = (caps !== root.capsLock)
                 var changedNum = (num !== root.numLock)
                 if (changedCaps || changedNum) {
