@@ -16,11 +16,15 @@ Item {
   // Lo enciende el dueño: `island.notif && island.door` en la isla,
   // `Notifications.osdActive` en la barra.
   property bool shown: false
+  // Duración del fundido. En la barra extendida se pone a 0 para que un aviso
+  // se retire al instante cuando otro lo sustituye (OSD o notificación) y no
+  // se solapen durante el fundido.
+  property int fadeDuration: Theme.durFade
 
   anchors.fill: parent
   visible: opacity > 0.01
   opacity: root.shown ? 1 : 0
-  Behavior on opacity { NumberAnimation { duration: Theme.durFade } }
+  Behavior on opacity { NumberAnimation { duration: root.fadeDuration } }
 
   MouseArea {
     anchors.fill: parent

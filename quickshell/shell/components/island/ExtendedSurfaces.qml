@@ -286,9 +286,11 @@ Item {
     }
 
     // El banner ya era reutilizable: el mismo contenido que la cápsula, aquí
-    // sobre la tarjeta. Su clic cierra solo el aviso.
+    // sobre la tarjeta. Su clic cierra solo el aviso. Se retira al instante
+    // cuando lo sustituye el OSD, para que no se solapen.
     NotificationToast {
       shown: root.notifToast
+      fadeDuration: 0
     }
   }
 
