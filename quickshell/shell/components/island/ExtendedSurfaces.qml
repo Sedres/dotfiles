@@ -336,9 +336,11 @@ Item {
             readonly property bool osd: model.kind === "osd"
             readonly property bool door: true
             readonly property bool notif: false
-            readonly property string osdIconKind: model.kind === "osd" ? model.osdIconKind : root.osdIconKind
-            readonly property color osdColor: model.kind === "osd" ? model.osdColor : root.osdColor
-            readonly property int osdLevel: model.kind === "osd" ? model.osdLevel : root.osdLevel
+            // El OSD activo se actualiza en vivo (volumen/brillo que se mueve),
+            // así que no se congela: se lee del estado actual de la shell.
+            readonly property string osdIconKind: root.osdIconKind
+            readonly property color osdColor: root.osdColor
+            readonly property int osdLevel: root.osdLevel
             readonly property bool snapContent: false
           }
         }
