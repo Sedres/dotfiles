@@ -282,28 +282,9 @@ Item {
       }
     }
 
-    // Difuminado corto por los lados: los números llegan hasta el borde del
-    // cuadro (las celdas lo llenan) y solo la última se funde suavemente.
-    Rectangle {
-      anchors.left: parent.left
-      anchors.top: parent.top
-      anchors.bottom: parent.bottom
-      width: 20
-      gradient: Gradient {
-        GradientStop { position: 0; color: Settings.background }
-        GradientStop { position: 1; color: "transparent" }
-      }
-    }
-    Rectangle {
-      anchors.right: parent.right
-      anchors.top: parent.top
-      anchors.bottom: parent.bottom
-      width: 20
-      gradient: Gradient {
-        GradientStop { position: 0; color: "transparent" }
-        GradientStop { position: 1; color: Settings.background }
-      }
-    }
+    // Los difuminados laterales se retiran: sobre el fondo oscuro se leían
+    // como cajas negras en los bordes. El `clip` del viewport ya evita que las
+    // celdas sobresalgan.
   }
 
   // ── Interacción (rueda del ratón + arrastre con el izquierdo, sin botones) ─
