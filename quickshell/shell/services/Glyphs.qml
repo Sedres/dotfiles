@@ -77,6 +77,8 @@ Singleton {
   // glifo de la fila "Avanzado" de las hojas de red. Comprobado en el cmap de
   // la fuente de este equipo (0xF062E).
   readonly property string mdTune: String.fromCodePoint(0xF062E)          // md-tune
+  // Campana de notificaciones (md-bell): aviso de no leídas en la barra.
+  readonly property string mdBell: String.fromCodePoint(0xF009A)           // md-bell
   // Engranaje (md-settings): el botón de ajustes de una red GUARDADA en la
   // lista de Wi‑Fi, que abre su IPv4 sin conectarse. Comprobado en el `cmap`
   // de la fuente de este equipo con `fc-list ':charset=f0493'` (0xF0493).

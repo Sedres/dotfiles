@@ -144,25 +144,51 @@ Item {
     }
   }
 
-  // Aviso discreto de notificaciones sin leer: un punto de acento anclado al
-  // reloj (que abre «Hoy» y limpia el contador), en lugar de teñir todo el
-  // borde de la barra. Se oculta con el resto de la barra.
+  // Aviso de notificaciones sin leer: una pequeña insignia anclada al reloj
+  // (que abre «Hoy» y limpia el contador), con icono y recuento, en lugar de
+  // teñir todo el borde de la barra. Se oculta con el resto de la barra.
   Rectangle {
-    id: notifDot
+    id: notifBadge
     visible: Notifications.unreadCount > 0 && clock.visible
     anchors.top: clock.top
     anchors.right: clock.right
-    anchors.topMargin: 3
-    anchors.rightMargin: 3
-    width: 8
-    height: 8
-    radius: 4
+    anchors.topMargin: -4
+    anchors.rightMargin: -2
+    height: 16
+    width: badgeRow.implicitWidth + 10
+    radius: 8
     color: Settings.accent
+    border.color: Settings.background
+    border.width: 1.5
     opacity: root.shown ? 1 : 0
     Behavior on opacity {
       NumberAnimation {
         duration: Settings.gamingMode ? 0 : 160
         easing.type: Easing.OutCubic
+      }
+    }
+
+    Row {
+      id: badgeRow
+      anchors.centerIn: parent
+      spacing: 3
+
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        text: Glyphs.mdBell
+        font.family: Theme.fontSymbols
+        font.pixelSize: 9
+        color: Settings.background
+        textFormat: Text.PlainText
+      }
+
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        text: Notifications.unreadCount > 99 ? "99+" : Notifications.unreadCount
+        color: Settings.background
+        font.pixelSize: 9
+        font.weight: Font.DemiBold
+        textFormat: Text.PlainText
       }
     }
   }
