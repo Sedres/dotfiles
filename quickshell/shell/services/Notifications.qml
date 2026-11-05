@@ -16,7 +16,8 @@ import qs.services
 //    `notifyDuration` de los settings; clic en el banner también la cierra.
 //  - Con una superficie del island puesta (vista "hoy", lanzador, cualquiera de
 //    los paneles o burbujas) el banner NO se lleva el pill: la notificación se
-//    registra en el historial y lo abierto se queda (ver `onArrived`).
+//    registra en el historial y lo abierto se queda (ver `onArrived`). En la
+//    barra extendida, en cambio, el toast convive con la superficie abierta.
 //
 // Notas:
 //  - No hace falta ningún daemon externo (mako/dunst/swaync): este servicio
@@ -140,16 +141,26 @@ Singleton {
     // cerraba todo, que es justo lo que se quería evitar. Es el mismo trato que
     // el silencio (sin banner ni morph), pero condicionado a que haya algo
     // abierto: en reposo el banner sigue saliendo como siempre.
-    if (Surfaces.active !== "") {
-      n.tracked = true;
-      root.record(n);
-      return;
-    }
+    //
+    // En la barra EXTENDIDA la regla es la contraria: los toasts son
+    // independientes de las superficies, así que la notificación se muestra
+    // aunque haya un panel o un modal abierto. `dismissToasts()` retira el aviso
+    // anterior (OSD o banner) SIN cerrar la superficie; abrir una superficie sí
+    // descarta los toasts (Surfaces.open → supersede), como debe ser.
+    if (Settings.shellStyle === "extended") {
+      Surfaces.dismissToasts();
+    } else {
+      if (Surfaces.active !== "") {
+        n.tracked = true;
+        root.record(n);
+        return;
+      }
 
-    // Lo último gana: el banner se lleva el pill. `Surfaces.supersede()`
-    // descarta el banner anterior (vía `closeCurrent()`), los dos OSD y TODAS
-    // las superficies, y el propio se enciende al final, nunca antes.
-    Surfaces.supersede();
+      // Lo último gana: el banner se lleva el pill. `Surfaces.supersede()`
+      // descarta el banner anterior (vía `closeCurrent()`), los dos OSD y TODAS
+      // las superficies, y el propio se enciende al final, nunca antes.
+      Surfaces.supersede();
+    }
 
     root.current = n;
     root.urgency = n.urgency;

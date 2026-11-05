@@ -172,12 +172,18 @@ Singleton {
     // "Lo último gana" (services/Surfaces.qml): descarta el otro OSD, el banner
     // y todas las superficies, y enciende el propio al final, nunca antes.
     //
+    // En la barra extendida el OSD es un toast y NO debe cerrar el panel o el
+    // modal que haya abierto: solo se retiran los otros avisos.
+    //
     // Solo se descarta si este OSD no estaba ya puesto: si lo estaba, apagar y
     // encender `osdActive` lo leería el icono como una apertura nueva y su giro
     // arrancaría en cada paso de volumen (con la tecla mantenida, un giro
     // perpetuo). Con el OSD ya puesto no hay nada que descartar —lo demás ya
     // se descartó al abrirlo— y basta con refrescar el nivel y el temporizador.
-    if (!audio.osdActive) Surfaces.supersede()
+    if (!audio.osdActive) {
+      if (Settings.shellStyle === "extended") Surfaces.dismissToasts()
+      else Surfaces.supersede()
+    }
     audio.osdLevel = audio.volumePct
     audio.osdMuted = audio.muted
     audio.osdActive = true

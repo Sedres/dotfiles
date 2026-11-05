@@ -35,7 +35,8 @@ Singleton {
   // siempre perdía).
   readonly property var order: [
     "record", "chrono", "power", "wallpaper", "launcher",
-    "clipboard", "emoji", "calc", "today", "panel", "media", "screenshot", "keybinds"
+    "clipboard", "emoji", "calc", "system", "today", "panel", "media",
+    "screenshot", "keybinds"
   ]
 
   // La única superficie puesta, o "" si el island está en reposo. Se DERIVA de
@@ -60,6 +61,7 @@ Singleton {
     : Clipboard.isOpen ? "clipboard"
     : Emoji.isOpen ? "emoji"
     : Calculator.isOpen ? "calc"
+    : SystemUsage.isOpen ? "system"
     : Today.isOpen ? "today"
     : Panel.isOpen ? "panel"
     : Media.isOpen ? "media"
@@ -90,16 +92,24 @@ Singleton {
     || Clipboard.isOpen
     || Emoji.isOpen
     || Calculator.isOpen
+    || SystemUsage.isOpen
     || Today.isOpen
     || Keybinds.isOpen
 
   // Las que comparten el capturador de clics de PanelCatcher (la ventana
   // invisible que se come el clic de fuera). Lista aparte porque ese `visible`
   // también tenía su propia enumeración, que se podía desincronizar de la tabla.
-  readonly property bool caught: root.active === "panel" || root.active === "media"
-    || root.active === "today" || root.active === "chrono" || root.active === "record"
-    || root.active === "clipboard" || root.active === "calc"
-    || root.active === "keybinds"
+  //
+  // En extendido TODAS las superficies menos la captura usan el mismo
+  // capturador: power, fondos y lanzador dejan de tener ventanas propias porque
+  // ahora son popovers o modales de la barra. En la isla se mantiene la lista de
+  // siempre (power tiene su PowerCatcher y fondos/lanzador su propio fondo).
+  readonly property bool caught: Settings.shellStyle === "extended"
+    ? root.active !== "" && root.active !== "screenshot"
+    : root.active === "panel" || root.active === "media"
+      || root.active === "today" || root.active === "chrono" || root.active === "record"
+      || root.active === "clipboard" || root.active === "calc"
+      || root.active === "keybinds"
 
   // ── Abrir ──────────────────────────────────────────────────────────────────
   // "Lo último gana": se descarta cualquier OSD o banner abierto (para que la
@@ -124,6 +134,24 @@ Singleton {
   function closeAll(): void {
     for (var i = 0; i < root.order.length; ++i)
       root._close(root.order[i])
+  }
+
+  // Cerrar solo la superficie que está puesta. Lo usan el clic en el fondo de la
+  // barra extendida, el atenuado de los modales y PanelCatcher: en la isla es lo
+  // mismo que `closeAll()` (nunca hay dos), pero en la barra no debe arrastrar
+  // toasts que no son superficies.
+  function closeActive(): void {
+    if (root.active !== "") root._close(root.active)
+  }
+
+  // Cerrar solo los avisos (OSD y banner), sin tocar superficies. En la barra
+  // extendida los toasts conviven con lo abierto, así que al llegar otro aviso
+  // se retira el anterior pero el panel o el modal se quedan donde están.
+  function dismissToasts(): void {
+    Audio.osdActive = false
+    Brightness.osdActive = false
+    KeyboardLocks.osdActive = false
+    Notifications.closeCurrent()
   }
 
   // Todo lo que hay que apagar para que algo se pueda ver: los otros dos OSD, el
@@ -151,6 +179,7 @@ Singleton {
     else if (name === "clipboard") Clipboard.close()
     else if (name === "emoji") Emoji.close()
     else if (name === "calc") Calculator.close()
+    else if (name === "system") SystemUsage.close()
     else if (name === "screenshot") Screenshot.resetRec()
     else if (name === "chrono") Chrono.closeAll()
     else if (name === "record") Record.closeAll()
