@@ -181,9 +181,13 @@ Singleton {
     // perpetuo). Con el OSD ya puesto no hay nada que descartar —lo demás ya
     // se descartó al abrirlo— y basta con refrescar el nivel y el temporizador.
     if (!audio.osdActive) {
-      // En modo isla el OSD sustituye (morph) lo que haya; en extendido los
-      // avisos se apilan, así que no se retiran los anteriores.
-      if (Settings.shellStyle !== "extended") Surfaces.supersede()
+      if (Settings.shellStyle !== "extended") {
+        // En modo isla el OSD toma el pill. Si había un banner, se pausa y
+        // se reanuda al acabar (no se pierde); si no, se sustituye como antes.
+        if (Notifications.osdActive) Notifications.interrupt()
+        else Surfaces.supersede()
+        if (Notifications.interrupted) Surfaces.closeAll()
+      }
     }
     audio.osdLevel = audio.volumePct
     audio.osdMuted = audio.muted

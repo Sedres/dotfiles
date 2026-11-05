@@ -178,7 +178,11 @@ Singleton {
     // (apagar y encender `osdActive` relanzaría el giro del icono en cada
     // paso de brillo); solo se refrescan nivel y temporizador.
     if (!brightness.osdActive) {
-      if (Settings.shellStyle !== "extended") Surfaces.supersede()
+      if (Settings.shellStyle !== "extended") {
+        if (Notifications.osdActive) Notifications.interrupt()
+        else Surfaces.supersede()
+        if (Notifications.interrupted) Surfaces.closeAll()
+      }
     }
     brightness.osdLevel = brightness.level
     brightness.osdActive = true

@@ -44,6 +44,12 @@ Singleton {
   property bool osdActive: false
   property QtObject current: null
   property int urgency: root.urgencyNormal
+
+  // ── Interrupción por OSD en modo isla ──────────────────────────────────────
+  // Si el OSD toma el pill mientras hay un banner, no se descarta la
+  // notificación: se pausa y se reanuda al acabar el OSD.
+  property bool interrupted: false
+  property int interruptedRemaining: 0
   property string appName: ""
   property string appIcon: ""
   property string summary: ""
@@ -86,6 +92,26 @@ Singleton {
   // banner (el pill no hace morph) y no cierran el OSD/la vista "hoy"; solo
   // quedan registradas en el historial. Persistido en Settings.notifMuted.
   property bool muted: Settings.notifMuted
+
+  // Reanuda un banner interrumpido por un OSD cuando todos se han ido.
+  Connections {
+    target: Audio
+    function onOsdActiveChanged(): void {
+      if (!Audio.osdActive) root.resumeIfInterrupted()
+    }
+  }
+  Connections {
+    target: Brightness
+    function onOsdActiveChanged(): void {
+      if (!Brightness.osdActive) root.resumeIfInterrupted()
+    }
+  }
+  Connections {
+    target: KeyboardLocks
+    function onOsdActiveChanged(): void {
+      if (!KeyboardLocks.osdActive) root.resumeIfInterrupted()
+    }
+  }
 
   // ── Auto-cierre ────────────────────────────────────────────────────────────
   Delayer {
@@ -153,6 +179,11 @@ Singleton {
         root.record(n);
         return;
       }
+
+      // Si había un banner interrumpido por un OSD, se descarta: el nuevo
+      // aviso toma el pill.
+      root.interrupted = false
+      root.interruptedRemaining = 0
 
       // Lo último gana: el banner se lleva el pill. `Surfaces.supersede()`
       // descarta el banner anterior (vía `closeCurrent()`), los dos OSD y TODAS
@@ -280,7 +311,9 @@ Singleton {
       return;
     var n = root.current;
     root.current = null;
-    root.osdActive = false;
+    root.osdActive = false
+    root.interrupted = false
+    root.interruptedRemaining = 0
     // En la barra extendida la insignia sigue a los toasts activos, no al
     // historial: al cerrarse el aviso, el contador baja con él.
     if (Settings.shellStyle === "extended" && root.unreadCount > 0)
@@ -288,5 +321,35 @@ Singleton {
     progressAnim.stop();
     root.bannerProgress = 1;
     n.dismiss();
+  }
+
+  // Pausa el banner actual para que un OSD (volumen, brillo, bloqueos) pueda
+  // tomar el pill sin perder la notificación. Solo tiene sentido en modo isla.
+  function interrupt(): void {
+    if (!root.osdActive || root.interrupted)
+      return
+    root.interruptedRemaining = Math.max(100, Math.round(root.displayMs() * root.bannerProgress))
+    root.interrupted = true
+    hideTimer.cancel()
+    progressAnim.stop()
+    root.osdActive = false
+  }
+
+  // Reanuda el banner pausado cuando todos los OSD se han ido.
+  function resumeIfInterrupted(): void {
+    if (!root.interrupted)
+      return
+    if (Audio.osdActive || Brightness.osdActive || KeyboardLocks.osdActive)
+      return
+    root.interrupted = false
+    root.osdActive = true
+    var remaining = root.interruptedRemaining > 0 ? root.interruptedRemaining : root.displayMs()
+    root.interruptedRemaining = 0
+    hideTimer.threshold = remaining
+    hideTimer.restart()
+    progressAnim.stop()
+    root.bannerProgress = Math.max(0, Math.min(1, remaining / root.displayMs()))
+    progressAnim.duration = remaining
+    progressAnim.start()
   }
 }

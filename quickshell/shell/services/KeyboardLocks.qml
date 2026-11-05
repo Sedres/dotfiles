@@ -65,7 +65,11 @@ Singleton {
         // En la barra extendida el OSD es un toast: no cierra el panel ni el
         // modal abiertos, solo sustituye al aviso anterior. En la isla se
         // mantiene el «lo último gana» de siempre.
-        if (Settings.shellStyle !== "extended") Surfaces.supersede()
+        if (Settings.shellStyle !== "extended") {
+          if (Notifications.osdActive) Notifications.interrupt()
+          else Surfaces.supersede()
+          if (Notifications.interrupted) Surfaces.closeAll()
+        }
         root.osdActive = true
         osdHide.restart()
     }
