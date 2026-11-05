@@ -215,7 +215,13 @@ Item {
 
   function pushToast(kind: string): void {
     if (kind === "osd") root.removeToastsByKind("osd")
-    if (toastModel.count >= 4) toastModel.remove(toastModel.count - 1)
+    if (toastModel.count >= 4) {
+      var oldest = toastModel.get(toastModel.count - 1)
+      toastModel.remove(toastModel.count - 1)
+      if (oldest.kind === "notif" && Settings.shellStyle === "extended"
+          && Notifications.unreadCount > 0)
+        Notifications.unreadCount--
+    }
     var entry = { id: ++root.toastSeq, kind: kind }
     if (kind === "notif") {
       entry.appName = Notifications.appName
@@ -316,8 +322,12 @@ Item {
           onTriggered: {
             if (model.kind === "notif" && model.id === root.currentNotifToastId)
               Notifications.closeCurrent()
-            else
+            else {
               root.removeToast(model.id)
+              if (model.kind === "notif" && Settings.shellStyle === "extended"
+                  && Notifications.unreadCount > 0)
+                Notifications.unreadCount--
+            }
           }
         }
 

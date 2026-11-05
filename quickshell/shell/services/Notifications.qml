@@ -281,6 +281,10 @@ Singleton {
     var n = root.current;
     root.current = null;
     root.osdActive = false;
+    // En la barra extendida la insignia sigue a los toasts activos, no al
+    // historial: al cerrarse el aviso, el contador baja con él.
+    if (Settings.shellStyle === "extended" && root.unreadCount > 0)
+      root.unreadCount--;
     progressAnim.stop();
     root.bannerProgress = 1;
     n.dismiss();
