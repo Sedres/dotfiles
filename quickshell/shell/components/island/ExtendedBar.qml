@@ -40,11 +40,12 @@ Item {
     // media altura para que una barra baja siga leyéndose como una píldora.
     radius: Math.min(Settings.islandRadius, height / 2)
     color: Settings.background
-    // El borde de acento por notificaciones sin leer es el mismo aviso que da
-    // la cápsula del island.
-    border.color: Notifications.unreadCount > 0
-      ? Settings.accent : Theme.silhouette(Settings.foreground)
-    border.width: Notifications.unreadCount > 0 ? 2 : 1
+    // El borde se queda neutro: el aviso de notificaciones sin leer ya no
+    // recorre toda la barra (demasiado aparatoso en una barra persistente) y
+    // se reduce a un punto de acento anclado al reloj, que es quien abre
+    // «Hoy» y donde se limpia el contador.
+    border.color: Theme.silhouette(Settings.foreground)
+    border.width: 1
     opacity: root.shown ? 1 : 0
     visible: opacity > 0.01
     Behavior on opacity {
@@ -135,6 +136,29 @@ Item {
       root.width - BarMetrics.inset * 4 - ws.width - media.width - tray.width - 48))
     opacity: root.shown ? 1 : 0
     visible: opacity > 0.01 && width > 40
+    Behavior on opacity {
+      NumberAnimation {
+        duration: Settings.gamingMode ? 0 : 160
+        easing.type: Easing.OutCubic
+      }
+    }
+  }
+
+  // Aviso discreto de notificaciones sin leer: un punto de acento anclado al
+  // reloj (que abre «Hoy» y limpia el contador), en lugar de teñir todo el
+  // borde de la barra. Se oculta con el resto de la barra.
+  Rectangle {
+    id: notifDot
+    visible: Notifications.unreadCount > 0 && clock.visible
+    anchors.top: clock.top
+    anchors.right: clock.right
+    anchors.topMargin: 3
+    anchors.rightMargin: 3
+    width: 8
+    height: 8
+    radius: 4
+    color: Settings.accent
+    opacity: root.shown ? 1 : 0
     Behavior on opacity {
       NumberAnimation {
         duration: Settings.gamingMode ? 0 : 160
