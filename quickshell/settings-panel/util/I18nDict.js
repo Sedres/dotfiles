@@ -250,6 +250,7 @@ var STRINGS = {
   "set.shellStyle.d": { es: "«Isla» deja la píldora flotante de siempre. «Extendida» la convierte en una barra a todo el ancho, con los espacios a la izquierda, la hora en el centro y las burbujas en el extremo derecho. Al abrir un panel, la barra se retira y la píldora vuelve a su forma normal", en: "“Island” keeps the usual floating pill. “Extended” turns it into a full-width bar, with workspaces on the left, the clock in the centre and the bubbles at the right end. When a panel opens, the bar steps aside and the pill returns to its normal shape" },
   "set.shellStyle.o0": { es: "Isla", en: "Island" },
   "set.shellStyle.o1": { es: "Extendida", en: "Extended" },
+  "set.shellStyle.o2": { es: "Convex", en: "Convex" },
   "set.extendedBarHeight": { es: "Alto de la barra extendida", en: "Extended bar height" },
   "set.extendedBarHeight.d": { es: "Alto de la barra a todo el ancho. La píldora (la hora) se centra dentro y la barra nunca baja del alto de la píldora en reposo", en: "Height of the full-width bar. The pill (clock) is centred inside it, and the bar is never shorter than the resting pill" },
   "set.islandPositionX": { es: "Posición horizontal", en: "Horizontal position" },

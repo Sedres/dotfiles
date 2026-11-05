@@ -133,8 +133,9 @@ Singleton {
     // Estilo de la barra superior: la píldora flotante de siempre o una barra
     // a todo el ancho. El alto solo se usa en la extendida; el pill se centra
     // dentro de ella y sigue midiendo lo que diga «Alto en reposo».
-    { id: "shellStyle", type: "enum", options: ["island", "extended"],
-      labels: [Lang.tr("set.shellStyle.o0"), Lang.tr("set.shellStyle.o1")],
+    { id: "shellStyle", type: "enum", options: ["island", "extended", "convex"],
+      labels: [Lang.tr("set.shellStyle.o0"), Lang.tr("set.shellStyle.o1"),
+               Lang.tr("set.shellStyle.o2")],
       label: Lang.tr("set.shellStyle"),
       desc: Lang.tr("set.shellStyle.d"),
       section: "shell-island" },

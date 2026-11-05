@@ -67,6 +67,8 @@ Singleton {
   //              derecho. Las superficies que hacen morph siguen abriéndose
   //              como siempre: al abrirse, la barra se retira y vuelve la
   //              píldora normal con su cápsula.
+  //   "convex"   reservado para el estilo convex de minflair; por ahora se
+  //              comporta como "island" hasta portar su layout.
   readonly property string defaultShellStyle: "island"
   // Alto de la barra extendida. Es independiente del alto del pill en reposo:
   // el pill se centra dentro de la barra.
