@@ -134,19 +134,7 @@ Singleton {
       label: Lang.tr("set.shellStyle"),
       desc: Lang.tr("set.shellStyle.d"),
       section: "shell-island" },
-    { id: "extendedBarHeight", type: "int", min: 28, max: 80, step: 1, default: 38,
-      label: Lang.tr("set.extendedBarHeight"), subtitle: "px",
-      desc: Lang.tr("set.extendedBarHeight.d"),
-      section: "shell-island" },
-    // Geometría: posición, márgenes y tamaño en reposo y desplegado.
-    { id: "islandPositionX", type: "int", min: 0, max: 100, step: 1, label: Lang.tr("set.islandPositionX"), subtitle: "%", desc: Lang.tr("set.islandPositionX.d"), section: "shell-island" },
-    { id: "islandTopMargin", type: "int", min: 0, max: 200, step: 1, label: Lang.tr("set.islandTopMargin"), subtitle: "px", section: "shell-island" },
-    { id: "islandBottomMargin", type: "int", min: 0, max: 200, step: 1, label: Lang.tr("set.islandBottomMargin"), subtitle: "px", desc: Lang.tr("set.islandBottomMargin.d"), section: "shell-island" },
-    { id: "islandCollapsedWidth", type: "int", min: 80, max: 400, step: 2, label: Lang.tr("set.islandCollapsedWidth"), subtitle: "px", section: "shell-island" },
-    { id: "islandCollapsedHeight", type: "int", min: 20, max: 80, step: 1, label: Lang.tr("set.islandCollapsedHeight"), subtitle: "px", section: "shell-island" },
-    { id: "islandExpandedWidth", type: "int", min: 120, max: 600, step: 5, label: Lang.tr("set.islandExpandedWidth"), subtitle: "px", section: "shell-island" },
-    { id: "islandExpandedHeight", type: "int", min: 44, max: 140, step: 2, label: Lang.tr("set.islandExpandedHeight"), subtitle: "px", desc: Lang.tr("set.islandExpandedHeight.d"), section: "shell-island" },
-    // Forma y redondeo.
+    // Forma y redondeo primero, que es lo que cambia el aspecto de la píldora.
     { id: "islandShape", type: "enum", options: ["pill", "notch"],
       labels: [Lang.tr("set.islandShape.o0"), Lang.tr("set.islandShape.o1")],
       label: Lang.tr("set.islandShape"),
@@ -165,6 +153,18 @@ Singleton {
     { id: "clockFormat", type: "enum",
       options: ["hh:mm", "hh:mm:ss", "HH:mm", "HH:mm:ss"],
       label: Lang.tr("set.clockFormat"), desc: Lang.tr("set.clockFormat.d"), section: "shell-island" },
+    // Geometría: posición, márgenes y tamaños en reposo y desplegado (abajo, que se tocan menos).
+    { id: "islandPositionX", type: "int", min: 0, max: 100, step: 1, label: Lang.tr("set.islandPositionX"), subtitle: "%", desc: Lang.tr("set.islandPositionX.d"), section: "shell-island" },
+    { id: "islandTopMargin", type: "int", min: 0, max: 200, step: 1, label: Lang.tr("set.islandTopMargin"), subtitle: "px", section: "shell-island" },
+    { id: "islandBottomMargin", type: "int", min: 0, max: 200, step: 1, label: Lang.tr("set.islandBottomMargin"), subtitle: "px", desc: Lang.tr("set.islandBottomMargin.d"), section: "shell-island" },
+    { id: "islandCollapsedWidth", type: "int", min: 80, max: 400, step: 2, label: Lang.tr("set.islandCollapsedWidth"), subtitle: "px", section: "shell-island" },
+    { id: "islandCollapsedHeight", type: "int", min: 20, max: 80, step: 1, label: Lang.tr("set.islandCollapsedHeight"), subtitle: "px", section: "shell-island" },
+    { id: "islandExpandedWidth", type: "int", min: 120, max: 600, step: 5, label: Lang.tr("set.islandExpandedWidth"), subtitle: "px", section: "shell-island" },
+    { id: "islandExpandedHeight", type: "int", min: 44, max: 140, step: 2, label: Lang.tr("set.islandExpandedHeight"), subtitle: "px", desc: Lang.tr("set.islandExpandedHeight.d"), section: "shell-island" },
+    { id: "extendedBarHeight", type: "int", min: 28, max: 80, step: 1, default: 38,
+      label: Lang.tr("set.extendedBarHeight"), subtitle: "px",
+      desc: Lang.tr("set.extendedBarHeight.d"),
+      section: "shell-island" },
     // Las dos burbujas laterales del pill. Cada una con su modo, porque no
     // tienen por qué ir a la par: la de estado suele querer estar siempre y la
     // de medios puede querer esconderse cuando no suena nada.
@@ -195,7 +195,6 @@ Singleton {
       label: Lang.tr("set.islandAutoHide"),
       desc: Lang.tr("set.islandAutoHide.d"),
       section: "shell-island" },
-
     // ── Fondos ──
     { id: "wallpaperDir", type: "string", picker: "dir", label: Lang.tr("set.wallpaperDir"), desc: Lang.tr("set.wallpaperDir.d"), section: "shell-wallpapers" },
     { id: "islandWallpaperWidth", type: "int", min: 480, max: 1000, step: 20, label: Lang.tr("set.islandWallpaperWidth"), subtitle: "px", section: "shell-wallpapers" },
