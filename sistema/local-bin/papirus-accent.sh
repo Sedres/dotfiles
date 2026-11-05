@@ -27,7 +27,9 @@
 #    4. recolorea las carpetas especiales que no tienen variante `-blue`
 #       (p. ej. folder-publicshare), los alias de `places` y los tamaños
 #       128x128, que `cp -aL` deja como ficheros reales en vez de symlinks,
-#    5. refresca la caché de iconos.
+#    5. recolorea los iconos del panel lateral de Thunar (casa, reloj,
+#       papelera, monitor, disco y red) para que todos compartan el acento,
+#    6. refresca la caché de iconos.
 #
 #  Con --refresh vuelve a copiar el tema del sistema (para recoger
 #  actualizaciones de Papirus) antes de recolorear.
@@ -123,7 +125,35 @@ find "$DST" -type f -path '*/places/*.svg' ! -name '*blue*' \
      -not -path '*/16x16/*' -not -path '*/16x16@2x/*' -exec \
   sed -i "s/#6fc2ff/#$hex/Ig; s/#5294e2/#$hex/Ig; s/#4877b1/#$shade/Ig; s/#1d344f/#$dark/Ig" {} +
 
-# 6) Caché de iconos al día para que las apps lo vean.
+# 6) Iconos del panel lateral de Thunar. El árbol de lugares usa los 24x24
+#    (y @2x), y cada uno venía de una paleta distinta: gris ColorScheme
+#    (#dfdfdf), grises propios de la papelera (#8e8e8e/#9f9f9f) y del monitor
+#    (#333333/#595959), y el morado de red (#a041cf). Se restauran desde el
+#    sistema y se recolorean para que todos compartan el acento.
+recolor_sidebar() {
+  local rel="$1" f="$DST/$1"
+  [ -f "$f" ] || return 0
+  [ -f "$SRC/$rel" ] && cp -f "$SRC/$rel" "$f"
+  case "${rel#*/}" in
+    actions/go-home.svg|actions/document-open-recent.svg|panel/drive-harddisk.svg)
+      sed -i "s/#dfdfdf/#$hex/Ig" "$f" ;;
+    places/user-trash.svg)
+      sed -i "s/#8e8e8e/#$hex/Ig; s/#9f9f9f/#$shade/Ig" "$f" ;;
+    devices/computer.svg)
+      sed -i "s/#333333/#$hex/Ig; s/#595959/#$shade/Ig; s/#8e8e8e/#$dark/Ig" "$f" ;;
+    places/network-workgroup.svg)
+      sed -i "s/#a041cf/#$hex/Ig" "$f" ;;
+  esac
+}
+for size in 24x24 24x24@2x; do
+  for rel in actions/go-home.svg actions/document-open-recent.svg \
+             places/user-trash.svg devices/computer.svg \
+             panel/drive-harddisk.svg places/network-workgroup.svg; do
+    recolor_sidebar "$size/$rel"
+  done
+done
+
+# 7) Caché de iconos al día para que las apps lo vean.
 if command -v gtk-update-icon-cache >/dev/null; then
   gtk-update-icon-cache -f -q "$DST" 2>/dev/null || true
 fi
