@@ -27,15 +27,16 @@ import qs.services
 Item {
   id: root
 
-  readonly property int moduleH: 28
-  readonly property int gap: 2
-  readonly property int simpleW: 34
-  readonly property int batteryW: 78
-  readonly property bool showBattery: Battery.present
+  readonly property int moduleH: BarMetrics.moduleHeight
+  readonly property int gap: BarMetrics.trayGap
+  readonly property int simpleW: BarMetrics.simpleW
+  readonly property int batteryW: BarMetrics.batteryW
+  readonly property bool showBattery: BarMetrics.showBattery
 
-  // Ancho total del tray. La batería ocupa su hueco solo si existe.
-  readonly property int trayWidth: root.simpleW * 3 + root.gap * 2
-    + (root.showBattery ? root.batteryW + root.gap : 0)
+  // Ancho total del tray. La batería ocupa su hueco solo si existe. Sale de
+  // BarMetrics para que IslandWindow, ExtendedSurfaces y PanelCatcher puedan
+  // colocar el panel de medios a su izquierda sin medir nada en caliente.
+  readonly property int trayWidth: BarMetrics.trayWidth
 
   implicitWidth: trayWidth
   implicitHeight: moduleH

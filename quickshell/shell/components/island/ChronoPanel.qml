@@ -242,12 +242,12 @@ Item {
     id: focusGuard
     interval: 60
     repeat: true
-    running: root.opened
+    running: root.opened && root.visible
     // Con el editor abierto NO se toca el foco: `activeFocus` es del ítem que lo
     // tiene, así que con el `TextInput` escribiendo, este guardia lo dispararía
     // cada 60 ms y le robaría el foco a mitad de teclear.
     onTriggered: {
-      if (!root.opened || root.editing) return
+      if (!root.opened || !root.visible || root.editing) return
       if (!root.activeFocus) root.forceActiveFocus()
     }
   }

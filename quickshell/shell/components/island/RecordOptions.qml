@@ -21,9 +21,9 @@ Item {
   Timer {
     interval: 60
     repeat: true
-    running: Record.expanded
+    running: Record.expanded && root.visible
     onTriggered: {
-      if (Record.expanded && !root.activeFocus)
+      if (Record.expanded && root.visible && !root.activeFocus)
         root.forceActiveFocus()
     }
   }

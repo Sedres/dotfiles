@@ -68,15 +68,17 @@ Scope {
       // y las burbujas (en los extremos). Al abrir una superficie que hace
       // morph, la barra se retira y el island recupera su forma de siempre.
       readonly property bool extended: Settings.shellStyle === "extended"
-      // Aire a los lados: la barra no toca los bordes de la pantalla.
-      readonly property int barSideMargin: 8
-      readonly property real barX: window.barSideMargin
-      readonly property real barY: Settings.islandTopMargin
-      readonly property real barWidth: Math.max(0, window.width - window.barSideMargin * 2)
-      // El alto nunca baja del pill en reposo: por debajo, la hora y las
-      // burbujas (36 px) se saldrían por abajo del fondo de la barra.
-      readonly property real barHeight: Math.max(
-        Settings.extendedBarHeight, Settings.surfaceSizes.collapsed.height)
+      // Popovers, modales y toasts solo se dibujan en la salida ACTIVA. Todas
+      // las pantallas tienen barra, pero la capa flotante no se duplica.
+      readonly property bool onActiveOutput: BarLayout.activeOutput === modelData.name
+      // Las medidas salen de BarMetrics: la misma fuente que ExtendedBar,
+      // ExtendedSurfaces y PanelCatcher. Si cada uno las calculara a mano, la
+      // silueta dibujada y la clicable acabarían separándose.
+      readonly property int barSideMargin: BarMetrics.sideMargin
+      readonly property real barX: BarMetrics.barX(window.width)
+      readonly property real barY: BarMetrics.barY()
+      readonly property real barWidth: BarMetrics.barWidth(window.width)
+      readonly property real barHeight: BarMetrics.height
 
       readonly property int pillZone: Settings.islandAutoHide
         ? 0
@@ -95,6 +97,9 @@ Scope {
       Connections {
         target: Launcher
         function onMenuActiveChanged(): void {
+          // En extendido el lanzador es un modal centrado: la barra no se
+          // mueve y la banda reservada se queda como está.
+          if (window.extended) return
           if (Launcher.menuActive || window.occluded) {
             restoreZone.stop()
             window.openZone()
@@ -121,7 +126,8 @@ Scope {
       // deja de ser un binding en cuanto lo anima `zoneAnim`, así que no se
       // entera solo del cambio.
       onPillZoneChanged: {
-        if (Launcher.menuActive || window.occluded) window.openZone()
+        if (window.occluded || (!window.extended && Launcher.menuActive))
+          window.openZone()
         else window.closeZone()
       }
       // Soltar la banda: rápido (260 ms), sincronizado con el vuelo del
@@ -192,15 +198,11 @@ Scope {
       // transitorio al cambiar de workspace (ver Island.qml). El grabador y el
       // temporizador tampoco aportan burbuja (su cuenta es una cara del pill),
       // así que no hay más que recolocar cuando una nace o muere.
-      // En la barra extendida el extremo derecho lo ocupa el tray de módulos
-      // (BarStatus) y la burbuja de medios se coloca a su izquierda; el estado
-      // colapsado desaparece (sus módulos lo sustituyen). Cuando se abre una
-      // superficie que hace morph (o el OSD/banner) la barra se retira y el
-      // island recupera su cápsula: ahí las burbujas se recogen, porque volver
-      // a colocarlas junto al pill a mitad de morph sería un salto. Al cerrarse,
-      // la barra vuelve y con ella el tray y los medios.
-      readonly property bool bubbleVisible: !island.launcher
-        && !(window.extended && (Surfaces.morphs || island.osd || island.notif))
+      // En la barra extendida las dos burbujas NO existen: su sitio lo ocupan
+      // los módulos de la barra (BarStatus) y el panel de medios de
+      // ExtendedSurfaces. Se apagan enteras en vez de dejarlas escondidas para
+      // que no capturen clics ni puedan abrir un panel por su cuenta.
+      readonly property bool bubbleVisible: !window.extended && !island.launcher
 
       // Visibilidad de cada burbuja según SU ajuste (Settings.island*Bubbles):
       //   "auto"   la de estado, con red o batería; la de medios, con reproductor
@@ -277,64 +279,61 @@ Scope {
       // sobre una ventana la captura (screenshot-window-id.sh); sobre el fondo,
       // cancela. La geometría de las ventanas la da `niri msg --json windows`.
       //
-      // OJO — aquí NO se toca la máscara al ocultarse por pantalla completa
-      // (`occluded`), y es deliberado. Se probó vaciarla (todas las regiones
-      // cayendo en un Item 0×0) y rompía los clics para siempre: la región se
-      // vaciaba bien al ocultarse, pero al volver a pantalla completa el
-      // `item` de las seis regiones tenía que volver a `island`, y Quickshell
-      // no se lo vuelve a notificar a niri — la doc de `Region` lo dice sin
-      // rodeos, «in some cases the region does not update automatically». La
-      // capa se quedaba con la región de entrada VACÍA y la shell, ya
-      // visible y en su sitio, no aceptaba ni un clic hasta el siguiente
-      // cambio de geometría (que hacía la animación siguiente del island:
-      // abrir el panel, etc.).
+      // ── Máscara de entrada ────────────────────────────────────────────────
+      // Todas las referencias son FIJAS: cada pieza tiene su propio ítem
+      // (`pillHit`, `barHit`, `statusHit`, `mediaHit`, `surfaceHit`,
+      // `toastHit`, `dimHit`, `captureHit`) y lo único que cambia es su
+      // GEOMETRÍA (0×0 cuando la pieza no está). Alternar el `item` de una
+      // Region según el estilo o el estado dejaba la máscara vacía hasta el
+      // siguiente cambio de geometría: Quickshell no re-notifica a niri cuando
+      // cambia la REFERENCIA (ver también el bloque de `occluded`).
       //
-      // Y no hace falta vaciarla: con una ventana a pantalla completa niri
-      // DESMONTA la capa en el mismo fotograma (ver `occluded`), así que
-      // mientras está oculta no hay superficie que pueda robar ningún clic.
-      // Al volver, la máscara sigue apuntando a la silueta correcta y los
-      // clics funcionan desde el primer fotograma.
+      // La máscara es la UNIÓN de lo clicable. Lo que no está en ella pasa al
+      // escritorio. En los modales el `dimHit` cubre la ventana entera para que
+      // el atenuado (y la barra debajo) cierren al pulsar; en los popovers solo
+      // entran la barra, la tarjeta y los toasts, y el resto lo captura
+      // PanelCatcher para el «clic fuera».
       mask: Region {
-        item: island
+        width: 0
+        height: 0
         // La franja de la auto-ocultación entra SIEMPRE en la máscara: con el
         // pill escondido es la única que recibe el ratón, y apagada es un pelo
         // por encima del pill, dentro de la banda reservada (no hay ventana
-        // detrás a la que robar el clic). Su `item` no se alterna (ver abajo).
+        // detrás a la que robar el clic).
         Region {
-          // OJO — el `item` es FIJO (`hotZone`), nunca se alterna según el
-          // ajuste. Alternarlo lo rompía: al cambiar la referencia, Quickshell
-          // no re-notifica la región a niri y la máscara se quedaba VACÍA —ni
-          // un clic— hasta el siguiente cambio de geometría (abrir el
-          // lanzador, p. ej.). Justo el mal que avisa el bloque de arriba.
-          // Con el `item` fijo, apagar el ajuste no toca ninguna referencia y
-          // la franja (invisible) sobra dentro de la banda reservada.
           item: hotZone
         }
-        // Barra extendida: una referencia FIJA (`barHit`) cuya geometría se
-        // enciende y se apaga con `barShown` (0×0 cuando no toca). Se hace así
-        // y no alternando el `item` a `extendedBar` por el mismo motivo que el
-        // bloque de arriba: cambiar la referencia de una Region dejaba la
-        // máscara vacía hasta el siguiente cambio de geometría.
+        // Isla (pill, OSD, banner y sus morphs) en el estilo isla. En la barra
+        // extendida su geometría es 0×0 porque la isla está apagada.
+        Region {
+          item: pillHit
+        }
+        // Barra extendida persistente.
         Region {
           item: barHit
         }
+        // Burbujas satélite de la isla. Su geometría vale 0×0 cuando no están.
         Region {
-          item: bubble.visible ? bubble : island
+          item: statusHit
         }
         Region {
-          item: mediaBubble.visible ? mediaBubble : island
+          item: mediaHit
+        }
+        // Capa extendida: tarjeta de la superficie abierta, toasts y atenuado
+        // del modal. Solo tienen geometría en la salida activa.
+        Region {
+          item: surfaceHit
         }
         Region {
-          item: (Screenshot.menuOpen || Screenshot.selecting || Screenshot.picking) ? captureArea : island
+          item: toastHit
         }
-      }
-
-      // Área fantasma "de entrada en modo captura": toda la ventana; solo la
-      // usa la mask de arriba como referencia (transparente, sin visual).
-      Rectangle {
-        id: captureArea
-        anchors.fill: parent
-        color: "transparent"
+        Region {
+          item: dimHit
+        }
+        // Modo captura: toda la ventana (arrastre y picking).
+        Region {
+          item: captureHit
+        }
       }
 
       // Capa explícita Top (default de Quickshell, aquí documentado): los overlays
@@ -348,7 +347,7 @@ Scope {
       // cerrados = None lo devuelve al resto de ventanas. No se usa
       // `focusable` porque ese solo llega a OnDemand (el teclado se daría con
       // el primer clic dentro del panel).
-      WlrLayershell.keyboardFocus: Power.menuActive || Wallpapers.menuActive || Launcher.menuActive || Clipboard.menuActive || Emoji.menuActive || Calculator.menuActive || Panel.expanded || Today.active || Media.expanded || Chrono.configOpen || Chrono.expanded || Record.menuOpen || Record.expanded || Screenshot.menuOpen || Screenshot.selecting || Screenshot.picking || SystemUsage.isOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+      WlrLayershell.keyboardFocus: Power.menuActive || Wallpapers.menuActive || Launcher.menuActive || Clipboard.menuActive || Emoji.menuActive || Calculator.menuActive || Panel.expanded || Today.active || Media.expanded || Chrono.configOpen || Chrono.expanded || Record.menuOpen || Record.expanded || Screenshot.menuOpen || Screenshot.selecting || Screenshot.picking || SystemUsage.isOpen || Keybinds.isOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
       // ── Auto-ocultar la píldora ──────────────────────────────────────────
       // Con `islandAutoHide` puesta, el pill se esconde hacia arriba y vuelve
@@ -359,10 +358,10 @@ Scope {
       // (el mismo mal de los 8 px de las burbujas, ver `statusHovered`).
       //
       // El pill NO se esconde mientras está «en uso» (`pillBusy`): una
-      // superficie abierta, el OSD, el banner o la captura mandan sobre el
-      // ajuste. Si no, se escondería con el panel abierto y no se podría ni
-      // pulsar. Las burbujas también cuentan (con su retención), que son el
-      // camino natural hacia ellas mientras el pill está a la vista.
+      // superficie abierta, el OSD, el banner, un toast de la barra o la captura
+      // mandan sobre el ajuste. Si no, se escondería con el panel abierto y no
+      // se podría ni pulsar. Las burbujas también cuentan (con su retención),
+      // que son el camino natural hacia ellas mientras el pill está a la vista.
       //
       // OJO — `Surfaces.active` cae al INSTANTE al llamar a `close()`, pero el
       // morph de vuelta tarda (el lanzador vuela ~1,1 s). Si solo se mirara la
@@ -370,6 +369,7 @@ Scope {
       // llevaría por delante media animación (las mitades subían y se perdían
       // por arriba sin llegar a reunirse). Por eso hay dos condiciones más:
       readonly property bool pillBusy: Surfaces.active !== "" || island.osd
+        || BarLayout.toastKind !== ""
       //  - `islandAtRest` mira la GEOMETRÍA: mientras la pill tenga forma de
       //    superficie, o le queden mitades o panel por recoger, no se esconde.
       //    Así no hay que adivinar cuánto dura cada morph. El lanzador es justo
@@ -379,15 +379,6 @@ Scope {
         && island.splitOffset < 0.01 && island.splitOpacity < 0.01
         && Math.abs(island.width - Settings.surfaceSizes.collapsed.width) < 0.5
         && Math.abs(island.height - Settings.surfaceSizes.collapsed.height) < 0.5
-      // La barra extendida solo se ve con el island EN REPOSO y sin nada que
-      // haga morph. Las burbujas (Panel/Media) NO están en `Surfaces.morphs`,
-      // así que abrir el panel rápido o el reproductor mantiene la barra y sus
-      // extremos, que es justo lo que se quiere.
-      readonly property bool barShown: window.extended
-        && !Surfaces.morphs
-        && !island.osd && !island.notif && !island.wsOn
-        && !island.launcher
-        && window.islandAtRest
       //    `pillHold` cubre lo que la geometría NO ve: la contracción de una
       //    BURBUJA (panel de ajustes / medios), que vive fuera del island. Un
       //    margen corto desde que se cierra la superficie basta.
@@ -406,11 +397,19 @@ Scope {
         interval: 460
         onTriggered: window.pillHold = false
       }
+      // La barra extendida es PERSISTENTE: solo la retiran la captura y el
+      // bloqueo (la pantalla completa la aparta la capa entera, ver `occluded`,
+      // y la auto-ocultación la desliza con `autoOffset`). Abrir un popover, un
+      // modal o un toast NO la apaga; es el punto de anclaje de todos ellos.
+      readonly property bool barShown: window.extended
+        && !Screenshot.menuOpen && !Screenshot.selecting && !Screenshot.picking
+        && !Lock.locked
       readonly property bool autoHideShown: !Settings.islandAutoHide
         || pillBusy
         || !window.islandAtRest
         || pillHold
         || hotHover.hovered
+        || extendedBar.hovered
         || statusHovered || statusLatch
         || mediaHovered || mediaLatch
       // Lo que sube la capa para que el pill salga ENTERO por arriba (alto del
@@ -600,6 +599,13 @@ Scope {
         // ── Island (pill / OSD / selector / lanzador) ─────────────────────
         Island {
           id: island
+          // En la barra extendida la isla se queda montada pero INERTE: la
+          // barra y ExtendedSurfaces son quienes llevan la hora y todas las
+          // superficies. `barMode` apaga sus banderas y aquí se oculta y se
+          // desactiva para que no pinte, no reciba clics ni pueda tomar foco.
+          visible: !window.extended
+          enabled: !window.extended
+          barMode: window.extended
           // La apertura del lanzador usa este offset de puerta (ver Island.qml).
           autoHideOffset: shellLayer.autoOffset
           // Sin cápsula mientras la barra extendida pone el fondo.
@@ -667,48 +673,27 @@ Scope {
         // pill (cualquier morph); al volver se muestra ya recogida.
         StatusBubble {
           id: bubble
-          // En la barra extendida el estado colapsado NO existe: lo sustituye
-          // el tray de módulos (BarStatus). Esta burbuja se queda solo como
-          // alojamiento del panel desplegado y por eso solo se revela cuando
-          // `expanded`. En la isla, igual que siempre.
+          // En la barra extendida esta burbuja no se usa (ver `bubbleVisible`):
+          // el estado vive en los módulos de BarStatus y el panel lo pinta
+          // ExtendedSurfaces. En la isla, igual que siempre.
           //
           // Posición de reposo: a la derecha del pill; si el panel expandido no
           // cabe se desplaza a la izquierda manteniendo 8px de margen a cada lado.
-          // En la barra extendida el panel cae bajo el extremo derecho, alineado
-          // con el aire interior de la barra (mismo inset que el tray).
-          readonly property real endX: window.extended
-            ? Math.max(Settings.islandTopMargin,
-                window.width - window.barSideMargin - extendedBar.inset - bubble.width)
-            : Math.min(island.x + island.width + 8,
-                Math.max(Settings.islandTopMargin, window.width - bubble.width - 8))
+          readonly property real endX: Math.min(island.x + island.width + 8,
+            Math.max(Settings.islandTopMargin, window.width - bubble.width - 8))
           // Posición de nacimiento: medio solapada con el borde derecho del
-          // pill, que es de donde sale al aparecer. En la barra no hay pill en
-          // ese extremo: aparece ya en su sitio fundiéndose.
-          readonly property real startX: window.extended
-            ? endX : island.x + island.width - 18
+          // pill, que es de donde sale al aparecer.
+          readonly property real startX: island.x + island.width - 18
           // 0 = recogida dentro del pill, 1 = desplegada fuera. Al aparecer
           // (sobre todo en el modo "Con el ratón") recorre startX→endX mientras
           // se funde y crece: se ve salir del propio pill.
-          // En extendido el reposo colapsado está apagado: solo cuenta el panel
-          // abierto, que es el único estado visible de esta burbuja.
           property real reveal: (window.bubbleVisible
-            && (bubble.expanded || (!window.extended && window.statusShown))) ? 1 : 0
+            && (bubble.expanded || window.statusShown)) ? 1 : 0
           Behavior on reveal {
             NumberAnimation { duration: 340; easing.type: Easing.OutQuint }
           }
           x: startX + (endX - startX) * reveal
-          // En la isla, centrada en la barra. En extendido el panel se abre
-          // DEBAJO de la barra: el tray y la hora siguen a la vista, como un
-          // desplegable, en vez de taparlos.
-          y: window.extended
-            ? (bubble.expanded
-                ? window.barY + window.barHeight + 4
-                : window.barY + Math.max(0, (window.barHeight - 36) / 2))
-            : island.y
-          Behavior on y {
-            enabled: window.extended
-            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
-          }
+          y: island.y
           visible: reveal > 0.002
           enabled: window.bubbleVisible
           opacity: reveal
@@ -727,6 +712,9 @@ Scope {
         // esté expandida (para mostrar el aviso "sin reproductor").
         MediaBubble {
           id: mediaBubble
+          // En la barra extendida esta burbuja tampoco se usa: el módulo
+          // BarMedia ocupa su sitio y el panel lo pinta ExtendedSurfaces.
+          //
           // Anclada a la IZQUIERDA del pill, con 8 px de separación. La fila es
           // de dos ahora que el indicador de espacios vive dentro del pill, así
           // que no hay nada delante a lo que desplazar el borde.
@@ -740,44 +728,54 @@ Scope {
           // mantienen separados 8 px en todo momento.
           // El `Math.max` es el guard de siempre, para que si el island se
           // acerca al borde la de medios no se salga por el otro lado.
-          // En la barra extendida la de medios se coloca a la IZQUIERDA del
-          // tray de módulos. Así la izquierda queda para los espacios y la
-          // derecha para el «tray», con los medios como una pieza más.
-          // Cuando se expande, el panel cae bajo la barra pero conserva su
-          // borde derecho: crece hacia la izquierda sin saltar de sitio.
-          readonly property real endX: window.extended
-            ? Math.max(Settings.islandTopMargin,
-                window.width - window.barSideMargin - extendedBar.inset
-                - extendedBar.trayWidth - 8 - mediaBubble.width)
-            : Math.max(Settings.islandTopMargin, island.x - 8 - mediaBubble.width)
-          readonly property real startX: window.extended
-            ? endX : island.x - 18
+          readonly property real endX: Math.max(Settings.islandTopMargin,
+            island.x - 8 - mediaBubble.width)
+          readonly property real startX: island.x - 18
           // 0 = recogida dentro del pill, 1 = desplegada fuera. Ver StatusBubble:
           // sale deslizándose desde el pill, fundiéndose y creciendo.
-          property real reveal: (window.bubbleVisible && (mediaBubble.expanded || window.mediaShown)) ? 1 : 0
+          property real reveal: (window.bubbleVisible
+            && (mediaBubble.expanded || window.mediaShown)) ? 1 : 0
           Behavior on reveal {
             NumberAnimation { duration: 340; easing.type: Easing.OutQuint }
           }
           // x sigue sin `Behavior`: con `reveal` a 1 es exactamente `endX`, así
           // que durante el morph el borde sigue al ancho frame a frame.
           x: startX + (endX - startX) * reveal
-          // En extendido el panel del reproductor también se abre debajo de la
-          // barra, como el de ajustes; la barra y el tray quedan a la vista.
-          y: window.extended
-            ? (mediaBubble.expanded
-                ? window.barY + window.barHeight + 4
-                : window.barY + Math.max(0, (window.barHeight - 36) / 2))
-            : island.y
-          Behavior on y {
-            enabled: window.extended
-            NumberAnimation { duration: 380; easing.type: Easing.OutCubic }
-          }
+          y: island.y
           visible: reveal > 0.002
           enabled: window.bubbleVisible
           opacity: reveal
           // Crece desde el borde pegado al pill (derecha).
           scale: 0.8 + 0.2 * reveal
           transformOrigin: Item.Right
+        }
+
+        // ── Siluetas de entrada (referencias FIJAS de la máscara) ──────────
+        // Se declaran aparte de los visuales para que la Region apunte siempre
+        // al mismo ítem; lo que se enciende y se apaga es la geometría (0×0).
+        // `pillHit` va dentro de `shellLayer` para que siga el desplazamiento
+        // de la auto-ocultación y de la salida por pantalla completa, igual que
+        // hacía el antiguo `item: island`.
+        Item {
+          id: pillHit
+          x: island.x
+          y: island.y
+          width: window.extended ? 0 : island.width
+          height: window.extended ? 0 : island.height
+        }
+        Item {
+          id: statusHit
+          x: bubble.x
+          y: bubble.y
+          width: (window.extended || !bubble.visible) ? 0 : bubble.width
+          height: (window.extended || !bubble.visible) ? 0 : bubble.height
+        }
+        Item {
+          id: mediaHit
+          x: mediaBubble.x
+          y: mediaBubble.y
+          width: (window.extended || !mediaBubble.visible) ? 0 : mediaBubble.width
+          height: (window.extended || !mediaBubble.visible) ? 0 : mediaBubble.height
         }
 
         // Ni el grabador ni el temporizador tienen burbuja: la cuenta de los
@@ -789,10 +787,72 @@ Scope {
         // (Island.qml), como un aviso transitorio al cambiar de workspace.
       }   // fin shellLayer
 
+      // ── Siluetas de entrada de la capa extendida ──────────────────────────
+      // Igual que en la isla: ítems FIJOS cuya geometría se enciende o se
+      // apaga. No se dibujan; solo existen para que `mask` tenga una referencia
+      // estable. Las medidas salen de BarLayout, la misma tabla que usa
+      // ExtendedSurfaces para pintar las tarjetas y PanelCatcher para
+      // recortarlas: lo clicable y lo dibujado no pueden separarse.
+      Item {
+        id: surfaceHit
+        readonly property bool live: window.extended && window.onActiveOutput
+          && BarLayout.surfaceOpen
+        readonly property var geo: live
+          ? BarLayout.geometry(BarLayout.active, window.width, window.height)
+          : null
+        x: geo ? geo.x : 0
+        y: geo ? geo.y : 0
+        width: geo ? geo.width : 0
+        height: geo ? geo.height : 0
+      }
+      Item {
+        id: toastHit
+        readonly property bool live: window.extended && window.onActiveOutput
+          && BarLayout.toastKind !== ""
+        readonly property var geo: live
+          ? BarLayout.toastGeometry(BarLayout.toastKind, window.width, window.height)
+          : null
+        x: geo ? geo.x : 0
+        y: geo ? geo.y : 0
+        width: geo ? geo.width : 0
+        height: geo ? geo.height : 0
+      }
+      // En un modal el atenuado cubre TODA la ventana: un clic en cualquier
+      // punto (incluida la barra, que queda debajo) cierra la superficie.
+      Item {
+        id: dimHit
+        readonly property bool live: window.extended && window.onActiveOutput
+          && BarLayout.modalOpen
+        width: live ? window.width : 0
+        height: live ? window.height : 0
+      }
+      // Modo captura: toda la ventana para arrastrar y para el picking.
+      Item {
+        id: captureHit
+        readonly property bool live: Screenshot.menuOpen || Screenshot.selecting
+          || Screenshot.picking
+        width: live ? window.width : 0
+        height: live ? window.height : 0
+      }
+
+      // ── Capa extendida: popovers, modales y toasts ────────────────────────
+      // Va por encima de la barra y de la isla (que en extendido está apagada).
+      // El contenido de cada superficie se crea solo cuando está puesta, así
+      // que en el estilo isla este ítem no instancia nada.
+      ExtendedSurfaces {
+        id: extendedSurfaces
+        anchors.fill: parent
+        visible: window.extended
+        outputName: modelData.name
+      }
+
       // Cuando el island deja el estado pill (morph → OSD/notif/menús/lanzador)
       // las burbujas se recogen y vuelven a su forma de píldora.
       onBubbleVisibleChanged: {
-        if (!window.bubbleVisible) {
+        // En extendido las burbujas ya están apagadas por diseño: no hay que
+        // recoger nada (hacerlo cerraría el panel que ahora pinta
+        // ExtendedSurfaces, porque `bubble.collapse()` llama a Panel.close()).
+        if (!window.extended && !window.bubbleVisible) {
           bubble.collapse();
           mediaBubble.collapse();
         }

@@ -12,6 +12,10 @@ import qs.services
 //     cierra el menú ("clic fuera de la shell").
 // El clic de cierre no se propaga a las ventanas de debajo (capa Overlay),
 // como en los menús clásicos: se consume al cerrar.
+//
+// En el estilo EXTENDIDO el menú de energía es un popover de la barra y el
+// capturador es PanelCatcher, que además excluye la barra y los toasts. Esta
+// ventana se apaga para no duplicar el «clic fuera».
 Scope {
   id: root
 
@@ -23,7 +27,7 @@ Scope {
       required property var modelData
       screen: modelData
 
-      visible: Power.menuActive
+      visible: Power.menuActive && Settings.shellStyle !== "extended"
       color: "transparent"
 
       anchors {

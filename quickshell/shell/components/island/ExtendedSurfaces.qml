@@ -1,0 +1,421 @@
+import QtQuick
+
+import qs.services
+
+// Capa flotante del estilo EXTENDIDO: popovers, modales y toasts.
+//
+// La barra (ExtendedBar) es persistente; esto es lo que cuelga de ella. Tres
+// capas, de abajo arriba:
+//   1. atenuado del modal (solo modales),
+//   2. tarjeta de la superficie abierta (popover o modal),
+//   3. toasts (OSD centrado y notificación a la derecha).
+//
+// Solo hay UNA superficie a la vez: la decide `Surfaces.active` y su tipo y
+// geometría salen de `BarLayout`, la misma tabla que lee PanelCatcher para
+// recortar los clics. Así lo dibujado y lo clicable no pueden separarse.
+//
+// En el estilo isla este ítem no pinta nada (`activeStyle`): las superficies
+// siguen viviendo dentro de Island.qml, con sus morphs de siempre.
+Item {
+  id: root
+
+  property string outputName: ""
+
+  readonly property bool activeStyle: Settings.shellStyle === "extended"
+  // Todas las pantallas tienen barra, pero popovers, modales y toasts solo se
+  // dibujan en la salida activa.
+  readonly property bool onThisOutput: BarLayout.activeOutput === root.outputName
+  readonly property bool open: root.activeStyle && root.onThisOutput
+    && BarLayout.surfaceOpen
+  readonly property bool modal: root.open && BarLayout.modalOpen
+
+  // Nombre "retenido": al cerrar, `BarLayout.active` pasa a "" y la geometría
+  // a 0×0. Si la tarjeta leyera eso directamente se encogería a la vez que se
+  // desvanece. Con el nombre retenido conserva su sitio durante el fundido; el
+  // contenido se destruye un poco después (closeTimer).
+  property string shownName: ""
+  onOpenChanged: {
+    if (root.open) {
+      root.shownName = BarLayout.active
+      closeTimer.stop()
+      // El foco tiene que venir a la tarjeta: si otro ítem de la ventana (la
+      // copia oculta del island, sin ir más lejos) conserva el foco activo, el
+      // `focus: root.open` de abajo no se lo quita y las teclas —Escape en los
+      // paneles que no traen su propio manejador— se pierden. Los contenidos
+      // con buscador o editor recuperan el suyo en su guardia de 60 ms.
+      // Se aplaza al siguiente ciclo: en este instante `visible` todavía puede
+      // estar en false (sale de `opacity`), y un ítem invisible no toma foco.
+      Qt.callLater(card.forceActiveFocus)
+    } else {
+      closeTimer.restart()
+    }
+  }
+  // Cambiar de superficie sin pasar por el estado cerrado (p. ej. abrir el
+  // reproductor con el panel de ajustes puesto) también actualiza el nombre.
+  Connections {
+    target: BarLayout
+    function onActiveChanged(): void {
+      if (root.open) root.shownName = BarLayout.active
+    }
+  }
+  // Un solo `Component.onCompleted` en la raíz: QML no admite dos manejadores
+  // para la misma señal en el mismo objeto. Aquí se siembran los dos nombres
+  // retenidos (superficie y toast) por si la capa se crea con algo ya puesto.
+  Component.onCompleted: {
+    if (root.open) root.shownName = BarLayout.active
+    if (BarLayout.toastKind !== "") root.toastName = BarLayout.toastKind
+    // Sembrar `contentAlive` también: si la capa nace con una superficie ya
+    // puesta (recarga en caliente de la shell), `open` no ha cambiado todavía y
+    // su `onOpenChanged` no llega a encender el contenido.
+    root.contentAlive = root.contentWanted
+  }
+
+  // El contenido se destruye 220 ms después de cerrar: lo justo para que el
+  // fundido de salida tenga algo que enseñar. Si se vuelve a abrir, se para.
+  property bool contentAlive: false
+  Timer {
+    id: closeTimer
+    interval: 220
+  }
+
+  // Mantener el contenido vivo mientras haya tarjeta; lo enciende el mismo
+  // cambio de `open` que retiene el nombre. Al terminar closeTimer (o al abrir)
+  // el binding vuelve a decidir y destruye el contenido en el cierre.
+  readonly property bool contentWanted: root.open
+    || (root.shownName !== "" && closeTimer.running)
+  onContentWantedChanged: root.contentAlive = root.contentWanted
+
+  readonly property var geo: BarLayout.geometry(root.shownName, root.width, root.height)
+
+  // ── 1. Atenuado del modal ─────────────────────────────────────────────────
+  // Cubre también la barra: un clic en ella cae aquí y cierra, igual que un
+  // clic en el fondo de la pantalla.
+  Rectangle {
+    id: dim
+    anchors.fill: parent
+    visible: opacity > 0.001
+    opacity: root.modal ? 1 : 0
+    color: Qt.rgba(0.02, 0.03, 0.05, 0.45)
+    Behavior on opacity {
+      NumberAnimation { duration: Settings.gamingMode ? 0 : Theme.durFade }
+    }
+
+    MouseArea {
+      anchors.fill: parent
+      enabled: root.modal
+      acceptedButtons: Qt.LeftButton
+      onClicked: Surfaces.closeActive()
+    }
+  }
+
+  // ── 2. Tarjeta de la superficie ───────────────────────────────────────────
+  Item {
+    id: card
+    x: root.geo.x
+    y: root.geo.y
+    width: root.geo.width
+    height: root.geo.height
+    visible: opacity > 0.001
+    opacity: root.open ? 1 : 0
+    scale: root.open ? 1 : 0.985
+    transformOrigin: Item.Top
+    focus: root.open
+
+    Behavior on opacity {
+      NumberAnimation { duration: Settings.gamingMode ? 0 : 150 }
+    }
+    Behavior on scale {
+      NumberAnimation {
+        duration: Settings.gamingMode ? 0 : Theme.durMorph
+        easing.type: Easing.OutCubic
+      }
+    }
+
+    // Escape de las superficies que no llevan su propio manejador (ajustes y
+    // reproductor) y teclado de «Hoy», que en la isla vive en Island.qml. Si
+    // un contenido ya aceptó la tecla, no llega hasta aquí.
+    Keys.onEscapePressed: (e) => {
+      if (!root.open) return
+      e.accepted = true
+      if (root.shownName === "today") {
+        if (Today.editorOpen) Today.closeEditor()
+        else if (Today.dayExpanded) Today.closeDay()
+        else if (Today.dayPreview) Today.closePreview()
+        else Today.close()
+        return
+      }
+      Surfaces.closeActive()
+    }
+    Keys.onPressed: (e) => {
+      if (root.shownName !== "today") return
+      if (Today.editorOpen) return
+      if (e.key === Qt.Key_Left) { Today.selectOffset(-1); e.accepted = true }
+      else if (e.key === Qt.Key_Right) { Today.selectOffset(1); e.accepted = true }
+      else if (e.key === Qt.Key_Up) { Today.selectOffset(-7); e.accepted = true }
+      else if (e.key === Qt.Key_Down) { Today.selectOffset(7); e.accepted = true }
+      else if (e.key === Qt.Key_PageUp) { Today.prevMonth(); e.accepted = true }
+      else if (e.key === Qt.Key_PageDown) { Today.nextMonth(); e.accepted = true }
+      else if (e.key === Qt.Key_Home) { Today.goToday(); e.accepted = true }
+      else if (e.key === Qt.Key_Space) { Today.togglePreview(); e.accepted = true }
+      else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+        Today.openNew()
+        e.accepted = true
+      }
+      else if (e.key === Qt.Key_N) { Today.openNew(); e.accepted = true }
+      else if (e.key === Qt.Key_T) { Today.goToday(); e.accepted = true }
+    }
+
+    Rectangle {
+      id: cardBg
+      anchors.fill: parent
+      radius: Math.min(BarMetrics.cardRadius, height / 2)
+      color: Settings.background
+      border.color: Theme.silhouette(Settings.foreground)
+      border.width: 1
+    }
+
+    Item {
+      id: contentLayer
+      anchors.fill: parent
+      clip: true
+
+      Loader {
+        id: content
+        anchors.fill: parent
+        active: root.contentAlive && root.shownName !== ""
+        sourceComponent: {
+          switch (root.shownName) {
+            case "today": return todayComp
+            case "panel": return panelComp
+            case "media": return mediaComp
+            case "chrono": return chronoComp
+            case "record": return recordComp
+            case "system": return systemComp
+            case "clipboard": return clipboardComp
+            case "emoji": return emojiComp
+            case "calc": return calcComp
+            case "power": return powerComp
+            case "wallpaper": return wallpaperComp
+            case "launcher": return launcherComp
+            case "keybinds": return keybindsComp
+            default: return null
+          }
+        }
+      }
+    }
+  }
+
+  // ── 3. Toasts ─────────────────────────────────────────────────────────────
+  // OSD centrado debajo de la barra y notificación pegada al aire derecho,
+  // bajo el tray. No cierran ni tapan las superficies abiertas; solo se
+  // sustituyen entre ellos (ver `Surfaces.dismissToasts`).
+  property string toastName: ""
+  readonly property bool toastLive: root.activeStyle && root.onThisOutput
+    && BarLayout.toastKind !== ""
+  Connections {
+    target: BarLayout
+    function onToastKindChanged(): void {
+      if (BarLayout.toastKind !== "") root.toastName = BarLayout.toastKind
+    }
+  }
+  readonly property bool osdToast: root.toastLive && root.toastName === "osd"
+  readonly property bool notifToast: root.toastLive && root.toastName === "notif"
+
+  // Los mismos valores que Island.qml calcula para el OSD de la isla. Se
+  // repiten aquí porque en extendido la isla está apagada (barMode) y este es
+  // el único consumidor de OsdContent.
+  readonly property string osdIconKind: KeyboardLocks.osdActive
+    ? (KeyboardLocks.osdKind === "caps" ? "caps" : "num")
+    : (Audio.osdActive
+        ? (Audio.osdMuted || Audio.osdLevel <= 0 ? "muted" : "volume")
+        : "brightness")
+  readonly property color osdColor: KeyboardLocks.osdActive
+    ? (KeyboardLocks.osdOn ? Settings.accent : Settings.muted)
+    : (Audio.osdActive && (Audio.osdMuted || Audio.osdLevel <= 0)
+        ? Theme.danger
+        : Settings.accent)
+  readonly property int osdLevel: KeyboardLocks.osdActive
+    ? (KeyboardLocks.osdOn ? 100 : 0)
+    : (Audio.osdActive ? Audio.osdLevel : Brightness.osdLevel)
+
+  readonly property var toastGeo: BarLayout.toastGeometry(
+    root.toastName === "" ? "osd" : root.toastName, root.width, root.height)
+
+  Item {
+    id: toast
+    x: root.toastGeo.x
+    y: root.toastGeo.y
+    width: root.toastGeo.width
+    height: root.toastGeo.height
+    visible: opacity > 0.001
+    opacity: root.toastLive ? 1 : 0
+    scale: root.toastLive ? 1 : 0.97
+    transformOrigin: Item.Top
+
+    Behavior on opacity {
+      NumberAnimation { duration: Settings.gamingMode ? 0 : 150 }
+    }
+    Behavior on scale {
+      NumberAnimation {
+        duration: Settings.gamingMode ? 0 : Theme.durMorph
+        easing.type: Easing.OutCubic
+      }
+    }
+
+    Rectangle {
+      anchors.fill: parent
+      radius: Math.min(BarMetrics.cardRadius, height / 2)
+      color: Settings.background
+      border.color: Theme.silhouette(Settings.foreground)
+      border.width: 1
+    }
+
+    // El contenido del OSD es el mismo de la isla; el adaptador le da la
+    // interfaz mínima que espera (`osd`, `door`, `notif`, nivel y colores).
+    OsdContent {
+      id: osdContent
+      island: QtObject {
+        readonly property bool osd: root.osdToast
+        readonly property bool door: true
+        readonly property bool notif: false
+        readonly property string osdIconKind: root.osdIconKind
+        readonly property color osdColor: root.osdColor
+        readonly property int osdLevel: root.osdLevel
+        readonly property bool snapContent: false
+      }
+    }
+
+    // El banner ya era reutilizable: el mismo contenido que la cápsula, aquí
+    // sobre la tarjeta. Su clic cierra solo el aviso.
+    NotificationToast {
+      shown: root.notifToast
+    }
+  }
+
+  // ── Contenidos ────────────────────────────────────────────────────────────
+  // Se crean solo cuando su superficie está puesta (Loader) para no duplicar
+  // los procesos, focos y escaneos de los contenidos que Island.qml mantiene
+  // en el estilo isla.
+
+  Component {
+    id: todayComp
+    TodayContent {
+      barMode: true
+      // `door` siempre abierto: aquí no hay auto-ocultación que esperar.
+      island: QtObject {
+        readonly property bool today: root.shownName === "today"
+        readonly property bool door: true
+      }
+    }
+  }
+
+  Component {
+    id: panelComp
+    QuickSettingsPanel {
+      id: qsContent
+      anchors.fill: parent
+      host: QtObject {
+        function setView(v: string): void { Panel.setView(v) }
+        function collapse(): void {
+          Panel.close()
+          qsContent.stopScan()
+        }
+      }
+      view: Panel.view
+    }
+  }
+
+  Component {
+    id: mediaComp
+    MediaPanel {
+      anchors.fill: parent
+      radius: Math.min(BarMetrics.cardRadius, height / 2)
+    }
+  }
+
+  Component {
+    id: chronoComp
+    Item {
+      anchors.fill: parent
+      ChronoPanel {
+        visible: Chrono.configOpen
+        enabled: visible
+      }
+      ChronoOptions {
+        visible: Chrono.expanded
+        enabled: visible
+      }
+    }
+  }
+
+  Component {
+    id: recordComp
+    Item {
+      anchors.fill: parent
+      RecordPanel {
+        visible: Record.menuOpen
+        enabled: visible
+      }
+      RecordOptions {
+        visible: Record.expanded
+        enabled: visible
+      }
+    }
+  }
+
+  Component {
+    id: systemComp
+    SystemMonitorPanel {
+      anchors.fill: parent
+    }
+  }
+
+  Component {
+    id: clipboardComp
+    ClipboardPanel {
+      anchors.fill: parent
+    }
+  }
+
+  Component {
+    id: emojiComp
+    EmojiPanel {
+      anchors.fill: parent
+    }
+  }
+
+  Component {
+    id: calcComp
+    CalcPanel {
+      anchors.fill: parent
+    }
+  }
+
+  Component {
+    id: powerComp
+    PowerMenu {
+      anchors.fill: parent
+    }
+  }
+
+  Component {
+    id: wallpaperComp
+    WallpaperMenu {
+      anchors.fill: parent
+    }
+  }
+
+  Component {
+    id: launcherComp
+    LauncherMenu {
+      anchors.fill: parent
+    }
+  }
+
+  Component {
+    id: keybindsComp
+    KeybindsCheatSheet {
+      anchors.fill: parent
+    }
+  }
+}

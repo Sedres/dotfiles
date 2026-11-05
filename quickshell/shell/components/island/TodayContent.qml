@@ -5,17 +5,25 @@ import qs.services
     Item {
   id: root
   property var island: null
+
+  // Modo barra: en la barra extendida la hora YA está en la barra, así que el
+  // contenido no reserva la banda superior del reloj. El alto de la tarjeta
+  // (BarLayout) descuenta esos mismos píxeles, de modo que el carrusel sube y
+  // el historial conserva el mismo sitio. En la isla no cambia nada.
+  property bool barMode: false
 anchors.fill: parent
 visible: island.today && island.door
 opacity: island.today && island.door ? 1 : 0
 Behavior on opacity { NumberAnimation { duration: Theme.durFade } }
 
-// Clic en la banda del reloj → recoge la vista (como el ✕ del panel).
+// Clic en la banda del reloj → recoge la vista (como el ✕ del panel). En la
+// barra no hay banda: el clic en el reloj ya lo lleva BarClock.
 MouseArea {
   anchors.top: parent.top
   anchors.left: parent.left
   anchors.right: parent.right
-  height: Settings.surfaceSizes.collapsed.height
+  height: root.barMode ? 0 : Settings.surfaceSizes.collapsed.height
+  enabled: !root.barMode
   cursorShape: Qt.PointingHandCursor
   onClicked: Today.close()
 }
@@ -29,7 +37,7 @@ DateWheel {
   anchors.left: parent.left
   anchors.right: parent.right
   anchors.top: parent.top
-  anchors.topMargin: Settings.surfaceSizes.collapsed.height + 6
+  anchors.topMargin: root.barMode ? 6 : Settings.surfaceSizes.collapsed.height + 6
 }
 
 // BANDA del GESTOR: la agenda completa o el formulario. Se despliega con el

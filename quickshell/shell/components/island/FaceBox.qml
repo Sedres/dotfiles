@@ -5,11 +5,25 @@ import qs.services
 Item {
   id: root
   property var island: null
+
+  // Modo barra: el mismo contenido (hora / grabación / temporizador) pero
+  // centrado en el alto de la barra en vez de en el del pill. La isla no cambia
+  // porque el valor por defecto es false.
+  property bool barMode: false
+
+  readonly property real faceHeight: root.barMode
+    ? root.height : Settings.surfaceSizes.collapsed.height
+  readonly property real faceSize: root.barMode
+    ? Math.min(18, root.height * 0.46)
+    : Math.min(19, island.height * 0.44)
+
   anchors.top: parent.top
   width: parent.width
-  height: Settings.surfaceSizes.collapsed.height
-  opacity: island.door && (island.osd || island.wsIndicator || island.power || island.wallpaper || island.launcherMorph || island.clipboard || island.emoji || island.calc || island.timer || island.record || island.keybinds) ? 0 : 1
-  scale: island.door && (island.osd || island.wsIndicator || island.power || island.wallpaper || island.launcherMorph || island.clipboard || island.emoji || island.calc || island.timer || island.record) ? 0.7 : 1
+  height: root.barMode ? parent.height : Settings.surfaceSizes.collapsed.height
+  opacity: root.barMode ? 1
+    : (island.door && (island.osd || island.wsIndicator || island.power || island.wallpaper || island.launcherMorph || island.clipboard || island.emoji || island.calc || island.timer || island.record || island.keybinds) ? 0 : 1)
+  scale: root.barMode ? 1
+    : (island.door && (island.osd || island.wsIndicator || island.power || island.wallpaper || island.launcherMorph || island.clipboard || island.emoji || island.calc || island.timer || island.record) ? 0.7 : 1)
   Behavior on opacity { NumberAnimation { duration: 140 } }
   Behavior on scale { NumberAnimation { duration: 140 } }
 
@@ -20,10 +34,10 @@ Item {
   Text {
     id: clock
     anchors.horizontalCenter: parent.horizontalCenter
-    y: (Settings.surfaceSizes.collapsed.height - height) / 2
+    y: (root.faceHeight - height) / 2
     text: Time.time
     color: Settings.foreground
-    font.pixelSize: Math.min(19, island.height * 0.44)
+    font.pixelSize: root.faceSize
     font.weight: Font.DemiBold
     opacity: island.faceOn ? 0 : 1
     scale: island.faceOn ? 0.8 : 1
@@ -42,7 +56,7 @@ Item {
   Row {
     id: recFace
     x: (parent.width - width) / 2
-    y: (Settings.surfaceSizes.collapsed.height - height) / 2
+    y: (root.faceHeight - height) / 2
     spacing: 9
     opacity: island.faceRec ? 1 : 0
     scale: island.faceRec ? 1 : 0.8
@@ -127,7 +141,7 @@ Item {
     Text {
       anchors.verticalCenter: parent.verticalCenter
       text: Record.displayText
-      font.pixelSize: Math.min(19, island.height * 0.44)
+      font.pixelSize: root.faceSize
       font.weight: Font.DemiBold
       color: recFace.tint
       textFormat: Text.PlainText
@@ -144,7 +158,7 @@ Item {
   Row {
     id: chronoFace
     x: (parent.width - width) / 2
-    y: (Settings.surfaceSizes.collapsed.height - height) / 2
+    y: (root.faceHeight - height) / 2
     spacing: 9
     opacity: island.faceTime ? 1 : 0
     scale: island.faceTime ? 1 : 0.8
@@ -231,7 +245,7 @@ Item {
     Text {
       anchors.verticalCenter: parent.verticalCenter
       text: Chrono.displayText
-      font.pixelSize: Math.min(19, island.height * 0.44)
+      font.pixelSize: root.faceSize
       font.weight: Font.DemiBold
       color: chronoFace.tint
       textFormat: Text.PlainText

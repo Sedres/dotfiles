@@ -14,9 +14,23 @@ import qs.services
 Item {
   id: root
 
-  readonly property bool osd: Audio.osdActive || Brightness.osdActive || Notifications.osdActive || KeyboardLocks.osdActive
-  readonly property bool osdAudio: Audio.osdActive
-  readonly property bool notif: Notifications.osdActive
+  // ── Modo BARRA (estilo extendido) ──────────────────────────────────────────
+  // En extendido la barra y sus superficies viven en ExtendedBar /
+  // ExtendedSurfaces, fuera de este ítem. La isla se queda montada pero
+  // INERTE: con `barMode` todas sus banderas de superficie se apagan, sus
+  // estados caen al pill y sus contenidos no se enseñan. También se oculta y
+  // se desactiva desde IslandWindow, pero apagar las banderas aquí evita que
+  // el motor de morphs se ponga en marcha mientras la barra es la que manda.
+  //
+  // No se usa `visible`/`enabled` para esto: esos los pone IslandWindow (la
+  // isla sí se ve en el estilo isla). `barMode` es la parte del contrato que
+  // le toca a este fichero.
+  property bool barMode: false
+
+  readonly property bool osd: !root.barMode
+    && (Audio.osdActive || Brightness.osdActive || Notifications.osdActive || KeyboardLocks.osdActive)
+  readonly property bool osdAudio: !root.barMode && Audio.osdActive
+  readonly property bool notif: !root.barMode && Notifications.osdActive
 
   // ── Qué superficie está puesta ──────────────────────────────────────────────
   // La respuesta está en `Surfaces.active` (services/Surfaces.qml), que es una
@@ -55,10 +69,10 @@ Item {
   // fase y el hueco no existe. `surface` se sigue declarando (lo usan `visible`
   // y `onLauncherChanged` más abajo), pero ya no es el padre de nada.
   readonly property string surface: Surfaces.active
-  readonly property bool morphs: Surfaces.morphs
-  readonly property bool power: Surfaces.active === "power"
-  readonly property bool wallpaper: Surfaces.active === "wallpaper"
-  readonly property bool launcher: Surfaces.active === "launcher"
+  readonly property bool morphs: !root.barMode && Surfaces.morphs
+  readonly property bool power: !root.barMode && Surfaces.active === "power"
+  readonly property bool wallpaper: !root.barMode && Surfaces.active === "wallpaper"
+  readonly property bool launcher: !root.barMode && Surfaces.active === "launcher"
   // ── La PUERTA de la auto-ocultación ────────────────────────────────────────
   // Con la píldora escondida (ajuste de auto-ocultado), abrir CUALQUIER cosa que
   // cambie las medidas del pill —una superficie, el OSD o el banner— espera a
@@ -82,27 +96,27 @@ Item {
   // transición pill → launcher sale del pill ya puesto y el «emerge y se parte»
   // se ve entero.
   readonly property bool launcherMorph: root.launcher && root.door
-  readonly property bool clipboard: Surfaces.active === "clipboard"
-  readonly property bool emoji: Surfaces.active === "emoji"
-  readonly property bool calc: Surfaces.active === "calc"
+  readonly property bool clipboard: !root.barMode && Surfaces.active === "clipboard"
+  readonly property bool emoji: !root.barMode && Surfaces.active === "emoji"
+  readonly property bool calc: !root.barMode && Surfaces.active === "calc"
   // Vista "hoy" (clic en el pill con nada abierto): fecha + notificaciones.
-  readonly property bool today: Surfaces.active === "today"
+  readonly property bool today: !root.barMode && Surfaces.active === "today"
   // Temporizador/cronómetro: el pill se transforma en su panel de CONFIGURACIÓN
   // (services/Chrono.configOpen) o, con una cuenta ya en marcha, en el de
   // CONTROL (Chrono.expanded). Los dos son el MISMO estado y las mismas medidas,
   // igual que en el grabador, así que Mod+Shift+T abre uno u otro sin que el
   // pill se mueva: se cambia el contenido. La cuenta, en cambio, no cabe en un
   // panel: vive en la cara del pill de más abajo, como la grabación.
-  readonly property bool timer: Surfaces.active === "chrono"
+  readonly property bool timer: !root.barMode && Surfaces.active === "chrono"
   // Grabador de pantalla: el pill se transforma en su panel de CONFIGURACIÓN
   // (services/Record.menuOpen) o, con una grabación ya en marcha, en el de
   // CONTROL (Record.expanded). Los dos son el MISMO estado y las mismas medidas,
   // así que aquí solo se necesita un booleano: el pill no se mueve al pasar de
   // uno a otro, se cambia el contenido. La cuenta, en cambio, no cabe en un
   // panel: vive en una CARA del pill (abajo), y no aquí dentro.
-  readonly property bool record: Surfaces.active === "record"
-  readonly property bool keybinds: Surfaces.active === "keybinds"
-  readonly property bool system: Surfaces.active === "system"
+  readonly property bool record: !root.barMode && Surfaces.active === "record"
+  readonly property bool keybinds: !root.barMode && Surfaces.active === "keybinds"
+  readonly property bool system: !root.barMode && Surfaces.active === "system"
   // Si el estado "record" está REALMENTE ganando. La notificación
   // le gana a todos los demás estados sin excepciones, así que con el panel
   // del grabador abierto y llegando el aviso de "grabación guardada" el pill
@@ -118,7 +132,7 @@ Item {
   // superficies, OSD y banner. Es LA MISMA condición con la que se visibilidad
   // su contenido (abajo) y con la que gana su estado: la lección de `recShown`,
   // que el contenido no quede encendido en un morph ajeno.
-  readonly property bool wsIndicator: !root.flat && root.wsOn && root.door && !root.osd
+  readonly property bool wsIndicator: !root.barMode && !root.flat && root.wsOn && root.door && !root.osd
     && !root.notif && !root.power && !root.wallpaper && !root.launcherMorph
     && !root.clipboard && !root.emoji && !root.calc && !root.today && !root.timer && !root.record && !root.keybinds && !root.system
   // ── Las tres caras del pill ────────────────────────────────────────────────
@@ -554,153 +568,12 @@ Item {
 
     // ── Estado notificación: icono redondo + anillo de cuenta atrás + ───────
     // título + body (clic cierra el banner; auto-cierre via hideTimer).
-    Item {
-      id: notifContent
-      anchors.fill: parent
-      visible: root.notif && root.door
-      opacity: root.notif && root.door ? 1 : 0
-      Behavior on opacity { NumberAnimation { duration: Theme.durFade } }
-
-      MouseArea {
-        anchors.fill: parent
-        hoverEnabled: true
-        onClicked: Notifications.closeCurrent()
-        cursorShape: Qt.PointingHandCursor
-      }
-
-      // Contenido: icono redondo (40 px) con el anillo de urgencia a su
-      // alrededor + columna título/body. Si la app manda una imagen como icono
-      // (la captura de selección pasa el PNG guardado) el círculo muestra la
-      // previsualización de la captura en vez del chip con la inicial.
-      Item {
-        anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
-        anchors.topMargin: 7
-        anchors.bottomMargin: 7
-
-        // Caja del icono: 48×48 (el anillo queda concéntrico alrededor del
-        // círculo de 40 px, con 1 px de aire entre trazo e icono).
-        Item {
-          id: notifIconBox
-          width: 48
-          height: 48
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-
-          // Icono de la app si viene como ruta (o URL file:// de apps que la
-          // mandan así p. ej. vía D-Bus).
-          Image {
-            id: appIconImage
-            anchors.centerIn: parent
-            width: 40
-            height: 40
-            source: Notifications.appIconPath
-            sourceSize.width: 80
-            sourceSize.height: 80
-            fillMode: Image.PreserveAspectCrop
-            visible: source !== "" && status === Image.Ready
-          }
-
-          // ...recortado a círculo pintando las esquinas con el color del
-          // fondo (el `clip` de Rectangle no recorta al radio y los `Shape`/
-          // `ShapePath` no trazan bien en esta build de Qt — ver NotifRing,
-          // que por eso usa Canvas). La máscara pinta SIEMPRE: sobre la
-          // cápsula negra es invisible, sobre el icono pinta las esquinas.
-          // Rectángulo 42×42 con agujero circular de radio 20 (relleno
-          // evenodd, 1 px más grande que el icono). Sin gate de visibilidad:
-          // un Canvas creado oculto no repinta al mostrarse en esta build.
-          Canvas {
-            id: appIconMask
-            anchors.centerIn: parent
-            x: -1; y: -1
-            width: 42; height: 42
-            antialiasing: true
-            onPaint: {
-              var ctx = getContext("2d")
-              ctx.clearRect(0, 0, 42, 42)
-              ctx.beginPath()
-              ctx.rect(0, 0, 42, 42)
-              ctx.moveTo(41, 21)
-              ctx.arc(21, 21, 20, 0, Math.PI * 2, false)
-              ctx.fillStyle = Settings.background
-              ctx.fill("evenodd")
-            }
-          }
-
-          // Un Canvas solo repinta cuando alguien se lo pide, y su `onPaint`
-          // lee `Settings.background`. Sin esto, cambiar el fondo en caliente
-          // dejaba la máscara recortando contra el color viejo (halo claro
-          // alrededor del icono).
-          //
-          // Va en `Connections` y NO como `onSettingsBackgroundChanged` en el
-          // objeto contenedor: ese handler solo vale para las propiedades del
-          // propio objeto, y `background` es del singleton `Settings`. Con
-          // `Connections` + `ignoreUnknownSignals` se puede observar cualquier
-          // propiedad del destino sin que sea una señal.
-          Connections {
-            target: Settings
-            ignoreUnknownSignals: true
-            function onBackgroundChanged() {
-              appIconMask.requestPaint()
-            }
-          }
-
-          // Chip circular con la inicial si la app no manda icono.
-          Rectangle {
-            id: iconChip
-            anchors.centerIn: parent
-            width: 40
-            height: 40
-            radius: 20
-            color: Qt.alpha(Notifications.stripeColor, 0.25)
-            visible: !appIconImage.visible
-
-            Text {
-              anchors.centerIn: parent
-              text: Notifications.appName.length > 0
-                ? Notifications.appName.charAt(0).toUpperCase() : "!"
-              color: Settings.foreground
-              font.pixelSize: 17
-              font.weight: Font.DemiBold
-            }
-          }
-
-          // Anillo de cuenta atrás alrededor del icono (se vacía de 12h en
-          // sentido horario durante la duración del banner).
-          NotifRing {
-            anchors.fill: parent
-            progress: Notifications.bannerProgress
-            strokeColor: Notifications.stripeColor
-          }
-        }
-
-        Column {
-          anchors.left: notifIconBox.right
-          anchors.leftMargin: 10
-          anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
-          spacing: 2
-
-          Text {
-            width: parent.width
-            elide: Text.ElideRight
-            text: Notifications.summary
-            color: Settings.foreground
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
-          }
-
-          Text {
-            width: parent.width
-            visible: Notifications.body !== ""
-            elide: Text.ElideRight
-            text: Notifications.body
-            color: Settings.muted
-            font.pixelSize: 11
-          }
-        }
-      }
+    //
+    // El contenido vive en NotificationToast porque la barra extendida lo
+    // reutiliza como toast suelto bajo el tray. Aquí solo se le pasa el estado
+    // de la isla; la cápsula pone el fondo.
+    NotificationToast {
+      shown: root.notif && root.door
     }
 
     // ── Estado "hoy": reloj fijo + carrusel + banda de eventos + historial ──

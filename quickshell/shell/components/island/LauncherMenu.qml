@@ -250,9 +250,15 @@ Item {
     id: focusGuard
     interval: 60
     repeat: true
-    running: root.opened
+    // Solo con el panel EFECTIVAMENTE visible: la copia del island sigue
+    // instanciada en el estilo extendido (oculta), y su guardia llamaba a
+    // `forceActiveFocus()` sobre un ítem invisible. Eso no enfoca nada: QUITA
+    // el foco de la ventana. Con las dos copias abiertas —la oculta del island
+    // y la de ExtendedSurfaces— se turnaban cada 60 ms y el buscador visible
+    // nunca llegaba a quedarse con el teclado.
+    running: root.opened && root.visible
     onTriggered: {
-      if (root.opened && !searchInput.activeFocus)
+      if (root.opened && root.visible && !searchInput.activeFocus)
         searchInput.forceActiveFocus()
     }
   }

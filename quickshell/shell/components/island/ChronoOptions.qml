@@ -54,9 +54,9 @@ Item {
   Timer {
     interval: 60
     repeat: true
-    running: Chrono.expanded
+    running: Chrono.expanded && root.visible
     onTriggered: {
-      if (Chrono.expanded && !root.activeFocus)
+      if (Chrono.expanded && root.visible && !root.activeFocus)
         root.forceActiveFocus()
     }
   }

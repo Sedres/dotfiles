@@ -107,9 +107,9 @@ Item {
     id: focusGuard
     interval: 60
     repeat: true
-    running: root.opened
+    running: root.opened && root.visible
     onTriggered: {
-      if (root.opened && !searchInput.activeFocus)
+      if (root.opened && root.visible && !searchInput.activeFocus)
         searchInput.forceActiveFocus()
     }
   }

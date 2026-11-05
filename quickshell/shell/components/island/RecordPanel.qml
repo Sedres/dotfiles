@@ -41,8 +41,8 @@ Item {
   Timer {
     interval: 60
     repeat: true
-    running: root.opened
-    onTriggered: { if (root.opened && !root.activeFocus) root.forceActiveFocus() }
+    running: root.opened && root.visible
+    onTriggered: { if (root.opened && root.visible && !root.activeFocus) root.forceActiveFocus() }
   }
   MouseArea {
     anchors.fill: parent
