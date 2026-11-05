@@ -147,9 +147,7 @@ Singleton {
     // aunque haya un panel o un modal abierto. `dismissToasts()` retira el aviso
     // anterior (OSD o banner) SIN cerrar la superficie; abrir una superficie sí
     // descarta los toasts (Surfaces.open → supersede), como debe ser.
-    if (Settings.shellStyle === "extended") {
-      Surfaces.dismissToasts();
-    } else {
+    if (Settings.shellStyle !== "extended") {
       if (Surfaces.active !== "") {
         n.tracked = true;
         root.record(n);
@@ -161,6 +159,8 @@ Singleton {
       // las superficies, y el propio se enciende al final, nunca antes.
       Surfaces.supersede();
     }
+    // En modo extendido los toasts se apilan: la notificación nueva no retira
+    // las anteriores ni el OSD, solo se añade encima.
 
     root.current = n;
     root.urgency = n.urgency;

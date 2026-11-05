@@ -147,11 +147,16 @@ Singleton {
   // Cerrar solo los avisos (OSD y banner), sin tocar superficies. En la barra
   // extendida los toasts conviven con lo abierto, así que al llegar otro aviso
   // se retira el anterior pero el panel o el modal se quedan donde están.
+  //
+  // Con la pila de toasts, `dismissToasts()` vacía toda la pila (no solo el
+  // último): es lo que quiere quien abre una superficie o pide limpiar avisos.
+  property int toastClearToken: 0
   function dismissToasts(): void {
     Audio.osdActive = false
     Brightness.osdActive = false
     KeyboardLocks.osdActive = false
     Notifications.closeCurrent()
+    root.toastClearToken++
   }
 
   // Todo lo que hay que apagar para que algo se pueda ver: los otros dos OSD, el

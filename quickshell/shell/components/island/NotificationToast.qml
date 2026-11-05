@@ -16,6 +16,16 @@ Item {
   // Lo enciende el dueño: `island.notif && island.door` en la isla,
   // `Notifications.osdActive` en la barra.
   property bool shown: false
+  // Datos opcionales: en la barra extendida se congelan al llegar la
+  // notificación, para que una pila de toasts no se reescriba con la última.
+  property string appName: Notifications.appName
+  property string appIcon: Notifications.appIcon
+  property string appIconPath: Notifications.appIconPath
+  property string summary: Notifications.summary
+  property string body: Notifications.body
+  property int urgency: Notifications.urgency
+  property color stripeColor: Notifications.stripeColor
+  property real bannerProgress: Notifications.bannerProgress
   // Duración del fundido. En la barra extendida se pone a 0 para que un aviso
   // se retire al instante cuando otro lo sustituye (OSD o notificación) y no
   // se solapen durante el fundido.
@@ -60,7 +70,7 @@ Item {
         anchors.centerIn: parent
         width: 40
         height: 40
-        source: Notifications.appIconPath
+        source: root.appIconPath
         sourceSize.width: 80
         sourceSize.height: 80
         fillMode: Image.PreserveAspectCrop
@@ -110,13 +120,13 @@ Item {
         width: 40
         height: 40
         radius: 20
-        color: Qt.alpha(Notifications.stripeColor, 0.25)
+        color: Qt.alpha(root.stripeColor, 0.25)
         visible: !appIconImage.visible
 
         Text {
           anchors.centerIn: parent
-          text: Notifications.appName.length > 0
-            ? Notifications.appName.charAt(0).toUpperCase() : "!"
+          text: root.appName.length > 0
+            ? root.appName.charAt(0).toUpperCase() : "!"
           color: Settings.foreground
           font.pixelSize: 17
           font.weight: Font.DemiBold
@@ -127,8 +137,8 @@ Item {
       // durante la duración del banner).
       NotifRing {
         anchors.fill: parent
-        progress: Notifications.bannerProgress
-        strokeColor: Notifications.stripeColor
+        progress: root.bannerProgress
+        strokeColor: root.stripeColor
       }
     }
 
@@ -142,7 +152,7 @@ Item {
       Text {
         width: parent.width
         elide: Text.ElideRight
-        text: Notifications.summary
+        text: root.summary
         color: Settings.foreground
         font.pixelSize: 13
         font.weight: Font.DemiBold
@@ -150,9 +160,9 @@ Item {
 
       Text {
         width: parent.width
-        visible: Notifications.body !== ""
+        visible: root.body !== ""
         elide: Text.ElideRight
-        text: Notifications.body
+        text: root.body
         color: Settings.muted
         font.pixelSize: 11
       }

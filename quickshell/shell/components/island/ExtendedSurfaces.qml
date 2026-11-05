@@ -206,20 +206,53 @@ Item {
   }
 
   // ── 3. Toasts ─────────────────────────────────────────────────────────────
-  // OSD y notificación centrados bajo la barra. No cierran ni tapan las
-  // superficies abiertas; solo se sustituyen entre ellos (ver
-  // `Surfaces.dismissToasts`).
-  property string toastName: ""
-  readonly property bool toastLive: root.activeStyle && root.onThisOutput
-    && BarLayout.toastKind !== ""
-  Connections {
-    target: BarLayout
-    function onToastKindChanged(): void {
-      if (BarLayout.toastKind !== "") root.toastName = BarLayout.toastKind
+  // Pila de avisos bajo la barra: las notificaciones se acumulan (hasta un
+  // límite) y el OSD aparece encima sin retirarlas. Se vacía al abrir una
+  // superficie o al llamar a Surfaces.dismissToasts().
+  property int toastSeq: 0
+  property int currentNotifToastId: 0
+  ListModel { id: toastModel }
+
+  function pushToast(kind: string): void {
+    if (kind === "osd") root.removeToastsByKind("osd")
+    if (toastModel.count >= 4) toastModel.remove(toastModel.count - 1)
+    var entry = { id: ++root.toastSeq, kind: kind }
+    if (kind === "notif") {
+      entry.appName = Notifications.appName
+      entry.appIcon = Notifications.appIcon
+      entry.appIconPath = Notifications.appIconPath
+      entry.summary = Notifications.summary
+      entry.body = Notifications.body
+      entry.urgency = Notifications.urgency
+      entry.stripeColor = Notifications.stripeColor.toString()
+      root.currentNotifToastId = entry.id
+    } else {
+      entry.osdIconKind = root.osdIconKind
+      entry.osdColor = root.osdColor.toString()
+      entry.osdLevel = root.osdLevel
+    }
+    toastModel.insert(0, entry)
+  }
+
+  function removeToast(id: int): void {
+    for (var i = 0; i < toastModel.count; i++) {
+      if (toastModel.get(i).id === id) {
+        toastModel.remove(i)
+        return
+      }
     }
   }
-  readonly property bool osdToast: root.toastLive && root.toastName === "osd"
-  readonly property bool notifToast: root.toastLive && root.toastName === "notif"
+
+  function removeToastsByKind(kind: string): void {
+    for (var i = toastModel.count - 1; i >= 0; i--) {
+      if (toastModel.get(i).kind === kind) toastModel.remove(i)
+    }
+  }
+
+  function clearToasts(): void {
+    toastModel.clear()
+    root.currentNotifToastId = 0
+  }
 
   // Los mismos valores que Island.qml calcula para el OSD de la isla. Se
   // repiten aquí porque en extendido la isla está apagada (barMode) y este es
@@ -238,59 +271,110 @@ Item {
     ? (KeyboardLocks.osdOn ? 100 : 0)
     : (Audio.osdActive ? Audio.osdLevel : Brightness.osdLevel)
 
-  readonly property var toastGeo: BarLayout.toastGeometry(
-    root.toastName === "" ? "osd" : root.toastName, root.width, root.height)
-
-  Item {
-    id: toast
-    x: root.toastGeo.x
-    y: root.toastGeo.y
-    width: root.toastGeo.width
-    height: root.toastGeo.height
-    visible: opacity > 0.001
-    opacity: root.toastLive ? 1 : 0
-    scale: root.toastLive ? 1 : 0.97
-    transformOrigin: Item.Top
-
-    Behavior on opacity {
-      NumberAnimation { duration: Settings.gamingMode ? 0 : 150 }
+  Connections {
+    target: Notifications
+    function onOsdActiveChanged(): void {
+      if (Notifications.osdActive) root.pushToast("notif")
+      else if (toastModel.count > 0 && toastModel.get(0).kind === "notif")
+        root.removeToast(toastModel.get(0).id)
     }
-    Behavior on scale {
-      NumberAnimation {
-        duration: Settings.gamingMode ? 0 : Theme.durMorph
-        easing.type: Easing.OutCubic
+  }
+  Connections { target: Audio; function onOsdActiveChanged(): void {
+    if (Audio.osdActive) root.pushToast("osd")
+    else root.removeToastsByKind("osd")
+  } }
+  Connections { target: Brightness; function onOsdActiveChanged(): void {
+    if (Brightness.osdActive) root.pushToast("osd")
+    else root.removeToastsByKind("osd")
+  } }
+  Connections { target: KeyboardLocks; function onOsdActiveChanged(): void {
+    if (KeyboardLocks.osdActive) root.pushToast("osd")
+    else root.removeToastsByKind("osd")
+  } }
+  Connections { target: Surfaces; function onActiveChanged(): void {
+    if (Surfaces.active !== "") root.clearToasts()
+  } }
+  Connections { target: Surfaces; function onToastClearTokenChanged(): void {
+    root.clearToasts()
+  } }
+
+  Column {
+    id: toastStack
+    anchors.horizontalCenter: parent.horizontalCenter
+    y: BarMetrics.popoverY()
+    spacing: 8
+
+    Repeater {
+      model: toastModel
+      delegate: Item {
+        width: model.kind === "notif" ? Settings.islandNotificationWidth : 250
+        height: model.kind === "notif" ? Settings.islandNotificationHeight : 54
+
+        Timer {
+          interval: model.kind === "notif" ? Settings.notifyDuration : Settings.osdDuration
+          running: true
+          onTriggered: {
+            if (model.kind === "notif" && model.id === root.currentNotifToastId)
+              Notifications.closeCurrent()
+            else
+              root.removeToast(model.id)
+          }
+        }
+
+        Rectangle {
+          anchors.fill: parent
+          radius: Math.min(BarMetrics.cardRadius, height / 2)
+          color: Settings.background
+          border.color: Theme.silhouette(Settings.foreground)
+          border.width: 1
+        }
+
+        OsdContent {
+          anchors.fill: parent
+          visible: model.kind === "osd"
+          island: QtObject {
+            readonly property bool osd: model.kind === "osd"
+            readonly property bool door: true
+            readonly property bool notif: false
+            readonly property string osdIconKind: model.kind === "osd" ? model.osdIconKind : root.osdIconKind
+            readonly property color osdColor: model.kind === "osd" ? model.osdColor : root.osdColor
+            readonly property int osdLevel: model.kind === "osd" ? model.osdLevel : root.osdLevel
+            readonly property bool snapContent: false
+          }
+        }
+
+        NotificationToast {
+          anchors.fill: parent
+          shown: model.kind === "notif"
+          fadeDuration: 0
+          appName: model.appName
+          appIcon: model.appIcon
+          appIconPath: model.appIconPath
+          summary: model.summary
+          body: model.body
+          urgency: model.urgency
+          stripeColor: model.stripeColor
+          bannerProgress: model.bannerProgress
+        }
+
+        MouseArea {
+          anchors.fill: parent
+          cursorShape: Qt.PointingHandCursor
+          onClicked: {
+            if (model.kind === "notif") {
+              if (model.id === root.currentNotifToastId)
+                Notifications.closeCurrent()
+              else
+                root.removeToast(model.id)
+            } else {
+              Audio.osdActive = false
+              Brightness.osdActive = false
+              KeyboardLocks.osdActive = false
+              root.removeToast(model.id)
+            }
+          }
+        }
       }
-    }
-
-    Rectangle {
-      anchors.fill: parent
-      radius: Math.min(BarMetrics.cardRadius, height / 2)
-      color: Settings.background
-      border.color: Theme.silhouette(Settings.foreground)
-      border.width: 1
-    }
-
-    // El contenido del OSD es el mismo de la isla; el adaptador le da la
-    // interfaz mínima que espera (`osd`, `door`, `notif`, nivel y colores).
-    OsdContent {
-      id: osdContent
-      island: QtObject {
-        readonly property bool osd: root.osdToast
-        readonly property bool door: true
-        readonly property bool notif: false
-        readonly property string osdIconKind: root.osdIconKind
-        readonly property color osdColor: root.osdColor
-        readonly property int osdLevel: root.osdLevel
-        readonly property bool snapContent: false
-      }
-    }
-
-    // El banner ya era reutilizable: el mismo contenido que la cápsula, aquí
-    // sobre la tarjeta. Su clic cierra solo el aviso. Se retira al instante
-    // cuando lo sustituye el OSD, para que no se solapen.
-    NotificationToast {
-      shown: root.notifToast
-      fadeDuration: 0
     }
   }
 
