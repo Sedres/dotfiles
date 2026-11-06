@@ -32,13 +32,34 @@ Singleton {
   // que su fichero gane sobre el del sistema con el mismo id, y luego los del
   // sistema en el orden de XDG. Flatpak va el último porque sus exporting suelen
   // repetir la app del sistema con el mismo id.
-  readonly property var appDirs: [
-    Quickshell.env("HOME") + "/.local/share/applications",
-    "/usr/local/share/applications",
-    "/usr/share/applications",
-    "/var/lib/flatpak/exports/share/applications",
-    Quickshell.env("HOME") + "/.local/share/flatpak/exports/share/applications"
-  ]
+  //
+  // Se leen las variables XDG reales (XDG_DATA_HOME / XDG_DATA_DIRS) con su valor
+  // por defecto: el usuario puede tenerlas apuntadas a otro sitio (p.ej. un
+  // directorio personal como ~/.config/sistema) y ahí es donde Instalan las apps
+  // que uno mismo pone (ArtCraft y su launcher). Con el directorio "hardcodeado" en
+  // ~/.local/share el launcher no veía esas apps ni sus iconos.
+  function _appDirs(): var {
+    const home = Quickshell.env("HOME") || ""
+    const xdataHome = Quickshell.env("XDG_DATA_HOME") || ""
+    const dataHome = xdataHome !== "" ? xdataHome : (home + "/.local/share")
+    const dirs = [
+      dataHome + "/applications",
+      "/usr/local/share/applications",
+      "/usr/share/applications",
+      "/var/lib/flatpak/exports/share/applications"
+    ]
+    const xdataDirs = Quickshell.env("XDG_DATA_DIRS") || ""
+    const dataDirs = xdataDirs !== "" ? xdataDirs : "/usr/local/share:/usr/share"
+    const extra = dataDirs.split(":")
+    for (var i = 0; i < extra.length; i++) {
+      const d = extra[i].trim()
+      if (d !== "") dirs.push(d + "/applications")
+    }
+    dirs.push(home + "/.local/share/flatpak/exports/share/applications")
+    return dirs
+  }
+
+  readonly property var appDirs: _appDirs()
 
   // ── Listar aplicaciones ────────────────────────────────────────────────────
   // Se re-escanea al arrancar, al abrir, cuando lo pide el IPC (hook de pacman
