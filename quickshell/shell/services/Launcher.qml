@@ -206,9 +206,14 @@ Singleton {
   // por eso se perdía: los tres Avahi (icono `network-wired`) no salían nunca
   // porque ese icono vive en `hicolor/48x48/status/`, no en `*/apps/`. Con el
   // tema se acierta en los 24.
+  //
+  // Para RUTAS la convertimos en URL `file://` con los espacios codificados
+  // (`%20`, como hace Notifications.appIconPath): una ruta con espacios sin
+  // codificar queda rota en el `Image` y la app se queda con la inicial en vez
+  // del icono real.
   function _icono(icono: string): string {
     if (icono === undefined || icono === "") return ""
-    if (icono.indexOf("/") >= 0) return "file://" + icono
+    if (icono.indexOf("/") >= 0) return "file://" + icono.replace(/ /g, "%20")
     return Quickshell.iconPath(icono, true)
   }
 
