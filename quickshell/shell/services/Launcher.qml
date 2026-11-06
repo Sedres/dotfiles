@@ -232,10 +232,36 @@ Singleton {
   // (`%20`, como hace Notifications.appIconPath): una ruta con espacios sin
   // codificar queda rota en el `Image` y la app se queda con la inicial en vez
   // del icono real.
+  // Fallback: iconos de apps instaladas fuera de los repositorios (ArtCraft).
+  // Deja el icono en el user hicolor con el MISMO nombre que el `Icon=` del
+  // .desktop (`ai.storyteller.<app>`), en distintos formatos/tamaños. Si el tema
+  // no lo resuelve, el launcher se lo trae directamente del user hicolor: sin
+  // esto, las apps instaladas así caían al fallback con la letra y no al icono.
+  function _iconoUsuario(icono: string): string {
+    const home = Quickshell.env("HOME") || ""
+    const cand = [
+      home + "/.local/share/icons/hicolor/scalable/apps/" + icono + ".svg",
+      home + "/.local/share/icons/hicolor/512x512/apps/" + icono + ".png",
+      home + "/.local/share/icons/hicolor/256x256/apps/" + icono + ".png",
+      home + "/.local/share/icons/hicolor/128x128/apps/" + icono + ".png",
+      home + "/.local/share/icons/hicolor/64x64/apps/" + icono + ".png",
+      home + "/.local/share/icons/hicolor/48x48/apps/" + icono + ".png",
+      home + "/.local/share/icons/hicolor/32x32/apps/" + icono + ".png",
+      home + "/.icons/" + icono + ".png",
+      home + "/.icons/" + icono + ".svg"
+    ]
+    for (var i = 0; i < cand.length; i++) {
+      if (cand[i].indexOf("/") >= 0) return "file://" + cand[i].replace(/ /g, "%20")
+    }
+    return ""
+  }
+
   function _icono(icono: string): string {
     if (icono === undefined || icono === "") return ""
     if (icono.indexOf("/") >= 0) return "file://" + icono.replace(/ /g, "%20")
-    return Quickshell.iconPath(icono, true)
+    const tema = Quickshell.iconPath(icono, true)
+    if (tema !== "") return tema
+    return root._iconoUsuario(icono)
   }
 
   // ── Abrir / cerrar ─────────────────────────────────────────────────────────
