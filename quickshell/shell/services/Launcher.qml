@@ -8,15 +8,21 @@ import qs.services
 import "../util/Shell.js" as Shell
 
 // Lanzador de aplicaciones del island (Mod+Space).
-//  - Lista las aplicaciones instaladas leyendo sus .desktop, re-escaneada al
-//    arrancar, al abrir, tras instalar/quitar paquetes (hook de pacman -> IPC) y
-//    cada 2 minutos mientras el lanzador está abierto:
-//    apps = [{name, icon (source lista para Image o ""), exec, terminal, id}].
-//    El icono sale del TEMA de iconos del sistema (Quickshell.iconPath), que
-//    además sabe de donde el usuario prefiera; si el tema no lo tiene, `icon`
-//    queda vacío y el panel muestra la inicial del nombre.
-//  - Lanzar: `gtk-launch <id>` por el .desktop; las apps con Terminal=true se
-//    abren con Settings.terminalCmd seguido del Exec (sin códigos de campo).
+//
+//  - La lista sale de `Quickshell.DesktopEntries`: Quickshell escanea los
+//    .desktop de XDG y VIGILA esos directorios, así que instalar/quitar una app
+//    se refleja solo. Aquí no hay `find`, ni parser de .desktop, ni timers, ni
+//    listas de apps: solo se normaliza y se deduplica lo que publica el sistema.
+//  - Cada app queda como {id, name, icon, exec, command, terminal, search} y el
+//    panel solo pinta ese array.
+//  - Iconos: nombre de tema -> Quickshell.iconPath(); ruta -> file://; y si el
+//    tema no conoce el nombre (p.ej. un icono instalado después de arrancar la
+//    shell, que QIcon no refresca en caliente) se busca el fichero en los
+//    directorios de iconos XDG. Es genérico: no hay ninguna app ni icono
+//    concreto escrito en el código.
+//  - Lanzar: `entry.command` ya viene parseado del .desktop (comillas y %F
+//    resueltos); se lanza sin pasar por una shell. `Terminal=true` usa
+//    Settings.terminalForApps.
 //  - "Lo último gana": abrir el launcher descarta todo lo demás (ver
 //    services/Surfaces.qml, que tiene la tabla entera).
 Singleton {
@@ -25,243 +31,197 @@ Singleton {
   property bool menuActive: false
   readonly property bool isOpen: menuActive
 
-  // Aplicaciones instaladas: array de {name, icon, exec, terminal, id}.
+  // Apps listas para el panel. Ver `_rebuild()`.
   property var apps: []
 
-  // Directorios de .desktop, en orden de PRIORIDAD: el del usuario primero, para
-  // que su fichero gane sobre el del sistema con el mismo id, y luego los del
-  // sistema en el orden de XDG. Flatpak va el último porque sus exporting suelen
-  // repetir la app del sistema con el mismo id.
-  //
-  // Se leen las variables XDG reales (XDG_DATA_HOME / XDG_DATA_DIRS) con su valor
-  // por defecto: el usuario puede tenerlas apuntadas a otro sitio (p.ej. un
-  // directorio personal como ~/.config/sistema) y ahí es donde Instalan las apps
-  // que uno mismo pone (ArtCraft y su launcher). Con el directorio "hardcodeado" en
-  // ~/.local/share el launcher no veía esas apps ni sus iconos.
-  function _appDirs(): var {
+  // ── Iconos ────────────────────────────────────────────────────────────────
+  // Índice nombre -> ruta de fichero, solo para los iconos que el tema no
+  // conoce. Se llena con un único `find` por tanda de nombres desconocidos.
+  property var iconIndex: ({})
+  property var iconPending: ({})
+  property var iconTried: ({})
+  property bool iconScanning: false
+
+  // Directorios estándar de iconos, calculados desde XDG. No hay ningún
+  // directorio "hardcodeado" a una app ni a un tema: si mañana se añade otro
+  // directorio (flatpak, XDG_DATA_HOME distinto...) entra por aquí.
+  function _iconDirs(): var {
     const home = Quickshell.env("HOME") || ""
-    const xdataHome = Quickshell.env("XDG_DATA_HOME") || ""
-    const dataHome = xdataHome !== "" ? xdataHome : (home + "/.local/share")
-    const dirs = [
-      dataHome + "/applications",
-      "/usr/local/share/applications",
-      "/usr/share/applications",
-      "/var/lib/flatpak/exports/share/applications"
-    ]
-    const xdataDirs = Quickshell.env("XDG_DATA_DIRS") || ""
-    const dataDirs = xdataDirs !== "" ? xdataDirs : "/usr/local/share:/usr/share"
-    const extra = dataDirs.split(":")
-    for (var i = 0; i < extra.length; i++) {
-      const d = extra[i].trim()
-      if (d !== "") dirs.push(d + "/applications")
+    const out = []
+
+    const dataHome = Quickshell.env("XDG_DATA_HOME") || ""
+    out.push((dataHome !== "" ? dataHome : home + "/.local/share") + "/icons")
+
+    const dataDirs = Quickshell.env("XDG_DATA_DIRS") || "/usr/local/share:/usr/share"
+    const parts = dataDirs.split(":")
+    for (var i = 0; i < parts.length; i++) {
+      const d = parts[i].trim()
+      if (d !== "" && out.indexOf(d + "/icons") < 0) out.push(d + "/icons")
     }
-    dirs.push(home + "/.local/share/flatpak/exports/share/applications")
-    return dirs
+
+    // Rutas legacy y exportaciones de flatpak que XDG_DATA_DIRS no siempre trae.
+    const extra = [
+      home + "/.icons",
+      "/usr/share/pixmaps",
+      "/var/lib/flatpak/exports/share/icons",
+      home + "/.local/share/flatpak/exports/share/icons"
+    ]
+    for (var j = 0; j < extra.length; j++) {
+      if (out.indexOf(extra[j]) < 0) out.push(extra[j])
+    }
+    return out
   }
 
-  readonly property var appDirs: _appDirs()
+  // `Image.source` a partir de una ruta local. Los espacios van codificados
+  // (`%20`), como en Notifications.appIconPath: una ruta con espacios sin
+  // codificar deja el Image roto y la app se queda con la inicial.
+  function _fileUrl(path: string): string {
+    return "file://" + path.replace(/ /g, "%20")
+  }
 
-  // ── Listar aplicaciones ────────────────────────────────────────────────────
-  // Se re-escanea al arrancar, al abrir, cuando lo pide el IPC (hook de pacman
-  // tras instalar/quitar paquetes) y con el Timer de abajo. El panel lee `apps`
-  // en caliente. El guard evita lanzar dos re-escaneos a la vez (el proceso
-  // tardaría en solaparse y duplicaría el trabajo).
-  function refresh(): void {
-    if (listProcess.running) return
-    listProcess.running = true
+  // Puntúa una variante de icono para quedarse con la mejor: SVG manda; si no,
+  // el PNG de mayor tamaño (el panel pinta a 38 px, así que 128/256 sobran y
+  // 16 se nota).
+  function _iconScore(path: string): int {
+    if (path.indexOf("/scalable/") !== -1) return 1000
+    const m = path.match(/\/(\d+)x(\d+)(?:@\d+)?\//)
+    return m !== null ? parseInt(m[1], 10) : 0
+  }
+
+  function _iconFor(icon: string): string {
+    if (icon === undefined || icon === "") return ""
+    // Ruta en el propio .desktop: se usa tal cual. Los nombres de tema no
+    // llevan barra, así que esto también cubre rutas relativas raras.
+    if (icon.indexOf("/") >= 0) return root._fileUrl(icon)
+    // Nombre de tema: lo normal y lo más barato.
+    if (Quickshell.hasThemeIcon(icon)) return Quickshell.iconPath(icon)
+    // El tema no lo ve (típico: icono instalado con la shell ya arrancada).
+    const cached = root.iconIndex[icon]
+    return cached !== undefined ? root._fileUrl(cached) : ""
+  }
+
+  // Pide al `find` las rutas de los nombres que el tema no ha resuelto.
+  function _requestIcons(names: var): void {
+    var added = false
+    for (var i = 0; i < names.length; i++) {
+      const n = names[i]
+      if (n === "" || root.iconTried[n] || root.iconPending[n]) continue
+      root.iconPending[n] = true
+      added = true
+    }
+    if (added && !root.iconScanning) root._startIconScan()
+  }
+
+  function _startIconScan(): void {
+    const names = Object.keys(root.iconPending)
+    if (names.length === 0) return
+
+    // Se vacía antes de lanzar y se marcan como probados: si un icono no
+    // existe de verdad, no se reintenta en bucle. Al abrir el launcher o al
+    // cambiar la lista de apps se limpian las marcas y se vuelve a probar.
+    root.iconPending = ({})
+    for (var i = 0; i < names.length; i++) root.iconTried[names[i]] = true
+
+    const preds = []
+    const exts = [".png", ".svg", ".xpm"]
+    for (var j = 0; j < names.length; j++) {
+      for (var k = 0; k < exts.length; k++) {
+        preds.push("-name " + Shell.shq(names[j] + exts[k]))
+      }
+    }
+
+    const dirs = root._iconDirs().map(d => Shell.shq(d)).join(" ")
+    iconScan.command = ["sh", "-c",
+      "find " + dirs + " -maxdepth 4 -type f \\( "
+        + preds.join(" -o ") + " \\) 2>/dev/null"]
+    root.iconScanning = true
+    iconScan.running = true
+  }
+
+  function _mergeIcons(out: string): void {
+    for (const line of String(out).split("\n")) {
+      if (line === "") continue
+      const base = line.slice(line.lastIndexOf("/") + 1).replace(/\.(png|svg|xpm)$/i, "")
+      const prev = root.iconIndex[base]
+      if (prev === undefined || root._iconScore(line) > root._iconScore(prev)) {
+        root.iconIndex[base] = line
+      }
+    }
+  }
+
+  function _afterIconScan(): void {
+    root.iconScanning = false
+    if (Object.keys(root.iconPending).length > 0) root._startIconScan()
+    // Repinta con las rutas nuevas. Los nombres ya probados no se piden otra
+    // vez, así que esto no puede entrar en bucle.
+    root._rebuild(false)
   }
 
   Process {
-    id: listProcess
-    // Lo ÚNICO de todo el escaneo que todavía necesita una shell es enumerar los
-    // directorios: en Quickshell 0.3.1 no hay `FileSystemView` (el módulo Io solo
-    // trae `FileView`), así que pedirle la lista de rutas a `find` es lo más
-    // corto. Lo que venía después —leer cada .desktop, filtrarlo, quitar
-    // duplicados y resolver los iconos— lo hace `_onListed()` en JS, contra un
-    // `FileView` reutilizado, sin un solo subproceso por aplicación.
-    //
-    // `-maxdepth 1` porque solo valen los .desktop sueltos. Los directorios que
-    // no existan (aquí hay tres de los cinco) se avisan por stderr y se saltan;
-    // `find` sale con código 1 en ese caso y sigue con el resto, así que el
-    // código de salida no se mira. `2>/dev/null` es solo para que ese aviso no
-    // llene el log de la shell.
-    command: ["sh", "-c",
-      "find " + root.appDirs.map(d => Shell.shq(d)).join(" ")
-        + " -maxdepth 1 -type f -name '*.desktop' 2>/dev/null"]
-    stdout: StdioCollector {
-      onStreamFinished: root._onListed(this.text)
+    id: iconScan
+    stdout: StdioCollector { id: iconOut }
+    onExited: (code, status) => {
+      root._mergeIcons(iconOut.text)
+      root._afterIconScan()
     }
   }
 
-  // El mismo `FileView` para todos los .desktop, cambiado de ruta en cada lectura.
-  // Con `blockLoading` el `text()` es síncrono, que es lo que hace falta para
-  // recorrer la lista en un bucle. `printErrors` va activado: si algún .desktop
-  // desaparece entre el `find` y su lectura, avisa en vez de callar.
-  FileView {
-    id: desktopFile
-    blockLoading: true
-    printErrors: true
-  }
-
-  // Lee un fichero de forma SÍNCRONA, que es lo que hace falta para recorrer una
-  // lista en un bucle.
-  //
-  // El paso por la cadena vacía no es cosmético. `text()` reasigna `__path` al
-  // valor que ya tenía —lo había puesto `onPathChanged`—, así que poner la ruta
-  // nueva NO cambia la propiedad y no dispara nada: `text()` devolvería el
-  // contenido del fichero ANTERIOR. Pasar por `""` obliga a que la propiedad
-  // cambie dos veces, y el segundo `text()` sí lee el fichero nuevo. Sin esto la
-  // lista entera salía con el contenido del primer .desktop.
-  function _leer(ruta: string): string {
-    desktopFile.path = ""
-    desktopFile.path = ruta
-    return desktopFile.text()
-  }
-
-  // Traduce la salida del `find` (una ruta por línea) a la lista de apps.
-  function _onListed(out: string): void {
-    const porId = new Set()
-    const porNombre = new Set()
-    const lista = []
-    for (const ruta of String(out).split("\n")) {
-      if (ruta === "") continue
-      const app = _parse(ruta)
-      if (app === null) continue
-      // Duplicados por id (el mismo .desktop en varios directorios) y por NOMBRE
-      // (dos .desktop distintos con el mismo Name: el del paquete y el hecho a
-      // mano, o el `zathura-pdf-mupdf` que repite «Zathura»). Se queda el
-      // primero, que por el orden de `appDirs` es el del usuario o el del
-      // sistema. La comparación es EXACTA a propósito: el script anterior
-      // comparaba con un `case` de shell sobre la cadena de nombres ya vistos, y
-      // eso descartaba de más —con «Zathura PDF» en la lista, «Zathura» no
-      // aparecía nunca en el lanzador.
-      if (porId.has(app.id) || porNombre.has(app.name)) continue
-      porId.add(app.id)
-      porNombre.add(app.name)
-      lista.push(app)
+  // ── Lista de aplicaciones ─────────────────────────────────────────────────
+  // `DesktopEntries.applications` ya excluye NoDisplay/Hidden y resuelve las
+  // colisiones de id entre directorios (gana el del usuario). Aquí solo se
+  // deduplica por id y por nombre y se prepara el texto de búsqueda.
+  function _rebuild(retryIcons: bool): void {
+    if (retryIcons) {
+      root.iconTried = ({})
+      root.iconPending = ({})
     }
-    root.apps = lista
-  }
 
-  // Lee un .desktop y devuelve {name, icon, exec, terminal, id}, o null si no es
-  // una aplicación visible y lanzable.
-  function _parse(ruta: string): var {
-    const id = ruta.slice(ruta.lastIndexOf("/") + 1).slice(0, -".desktop".length)
-    const campos = _entrada(_leer(ruta))
-    if (campos === null) return null
-    // Ocultas y plantillas fuera. El script anterior las buscaba con un `grep` por
-    // todo el fichero, así que un `Hidden=true` en `[Desktop Action]` también
-    // ocultaba la entrada; aquí solo cuenta dentro de `[Desktop Entry]`, que es lo
-    // que dice la especificación. Nota: el `grep` viejo era sensible a
-    // mayúsculas (`NoDisplay=True` no ocultaba nada) y este `_bool()` no lo es.
-    if (_bool(campos, "NoDisplay") || _bool(campos, "Hidden")) return null
-    const exec = _sinCampos(campos["Exec"])
-    if (exec === "") return null
-    let name = campos["Name"]
-    if (name === undefined || name === "") name = id
-    return {
-      name: name,
-      icon: _icono(campos["Icon"]),
-      exec: exec,
-      terminal: _bool(campos, "Terminal"),
-      id: id
-    }
-  }
+    const entries = DesktopEntries.applications.values
+    const seenIds = new Set()
+    const seenNames = new Set()
+    const list = []
+    const unknown = []
 
-  // Los campos del grupo [Desktop Entry] de un .desktop, ya sin los escapes de la
-  // especificación (\s espacio, \n, \t, \\, \"...). Valen null si el fichero no
-  // tiene ese grupo, que es lo que distingue a una entrada de una plantilla.
-  //
-  // Las claves van en un objeto SIN prototipo (`Object.create(null)`): los
-  // nombres de campo de un .desktop los pone quien lo escribe, y en un `{}` normal
-  // un campo llamado `constructor` o `__proto__` se colaría en el prototipo en
-  // vez de aparecer como clave.
-  function _entrada(texto: string): var {
-    const campos = Object.create(null)
-    let dentro = false
-    for (const linea of String(texto).split("\n")) {
-      const s = linea.trim()
-      if (s === "" || s[0] === "#") continue
-      if (s[0] === "[") {
-        // Solo el grupo principal; `[Desktop Action ...]` y compañía no mandan.
-        dentro = s === "[Desktop Entry]"
-        continue
+    for (var i = 0; i < entries.length; i++) {
+      const entry = entries[i]
+      if (entry === null || entry === undefined) continue
+
+      const id = entry.id
+      const name = entry.name !== "" ? entry.name : id
+      if (seenIds.has(id) || seenNames.has(name)) continue
+
+      // Sin Exec no hay nada que lanzar (algunos .desktop solo traen acciones).
+      const command = entry.command
+      if (command === undefined || command === null || command.length === 0) continue
+
+      seenIds.add(id)
+      seenNames.add(name)
+
+      const icon = root._iconFor(entry.icon)
+      if (icon === "" && entry.icon !== "" && entry.icon.indexOf("/") < 0
+          && !root.iconTried[entry.icon]) {
+        unknown.push(entry.icon)
       }
-      if (!dentro) continue
-      const eq = s.indexOf("=")
-      if (eq < 0) continue
-      const clave = s.slice(0, eq).trim()
-      // El primero gana: `Name` está localizado con `Name[es]`, y la clave base
-      // sola puede salir más de una vez en un grupo.
-      if (clave === "" || clave in campos) continue
-      campos[clave] = s.slice(eq + 1).trim()
-        // Los escapes de la especificación. `\s` va aparte y ANTES que el resto:
-        // un `\\s` de verdad (una barra invertida literal seguida de una «s»)
-        // se comería la barra si se deshaciera en el mismo paso.
-        .replace(/\\s/g, " ")
-        .replace(/\\([\\"'nrt])/g, "$1")
+
+      const generic = entry.genericName !== undefined ? entry.genericName : ""
+      const keywords = entry.keywords !== undefined ? entry.keywords.join(" ") : ""
+      list.push({
+        id: id,
+        name: name,
+        icon: icon,
+        exec: entry.execString,
+        command: command,
+        terminal: entry.runInTerminal,
+        // Texto ya en minúsculas para que el filtro del panel sea una sola
+        // comparación por app en cada tecla.
+        search: (name + " " + generic + " " + entry.execString + " " + keywords).toLowerCase()
+      })
     }
-    return Object.keys(campos).length > 0 ? campos : null
-  }
 
-  // Un campo booleano del .desktop, sin distinguir mayúsculas, como el `sed -n
-  // 's/^Terminal[[:space:]]*=[[:space:]]*true/1/Ip'` del script anterior.
-  function _bool(campos: var, clave: string): bool {
-    const v = campos[clave]
-    return v !== undefined && v.toLowerCase() === "true"
-  }
+    list.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
+    root.apps = list
 
-  // El Exec de la vía terminal, sin los códigos de campo (%f, %U, %i...) que el
-  // lanzador no puede rellenar, y sin el espacio de más que deja al quitarlos.
-  function _sinCampos(exec: string): string {
-    if (exec === undefined || exec === "") return ""
-    return exec.replace(/%[fFuUdDnNickvm]/g, "").replace(/\s+/g, " ").trim()
-  }
-
-  // `source` lista para un `Image`: "" si el tema de iconos no tiene ese icono.
-  //
-  // El `Icon=` de un .desktop puede ser un NOMBRE de icono (lo normal) o una
-  // RUTA, con o sin barra; las rutas se usan tal cual. Los nombres se preguntan al
-  // tema con `iconPath(nombre, true)`, que devuelve "" si no lo tiene. El script
-  // anterior buscaba a mano en una lista fija de directorios de cinco temas, y
-  // por eso se perdía: los tres Avahi (icono `network-wired`) no salían nunca
-  // porque ese icono vive en `hicolor/48x48/status/`, no en `*/apps/`. Con el
-  // tema se acierta en los 24.
-  //
-  // Para RUTAS la convertimos en URL `file://` con los espacios codificados
-  // (`%20`, como hace Notifications.appIconPath): una ruta con espacios sin
-  // codificar queda rota en el `Image` y la app se queda con la inicial en vez
-  // del icono real.
-  // Fallback: iconos de apps instaladas fuera de los repositorios (ArtCraft).
-  // Deja el icono en el user hicolor con el MISMO nombre que el `Icon=` del
-  // .desktop (`ai.storyteller.<app>`), en distintos formatos/tamaños. Si el tema
-  // no lo resuelve, el launcher se lo trae directamente del user hicolor: sin
-  // esto, las apps instaladas así caían al fallback con la letra y no al icono.
-  function _iconoUsuario(icono: string): string {
-    const home = Quickshell.env("HOME") || ""
-    const cand = [
-      home + "/.local/share/icons/hicolor/scalable/apps/" + icono + ".svg",
-      home + "/.local/share/icons/hicolor/512x512/apps/" + icono + ".png",
-      home + "/.local/share/icons/hicolor/256x256/apps/" + icono + ".png",
-      home + "/.local/share/icons/hicolor/128x128/apps/" + icono + ".png",
-      home + "/.local/share/icons/hicolor/64x64/apps/" + icono + ".png",
-      home + "/.local/share/icons/hicolor/48x48/apps/" + icono + ".png",
-      home + "/.local/share/icons/hicolor/32x32/apps/" + icono + ".png",
-      home + "/.icons/" + icono + ".png",
-      home + "/.icons/" + icono + ".svg"
-    ]
-    for (var i = 0; i < cand.length; i++) {
-      if (cand[i].indexOf("/") >= 0) return "file://" + cand[i].replace(/ /g, "%20")
-    }
-    return ""
-  }
-
-  function _icono(icono: string): string {
-    if (icono === undefined || icono === "") return ""
-    if (icono.indexOf("/") >= 0) return "file://" + icono.replace(/ /g, "%20")
-    const tema = Quickshell.iconPath(icono, true)
-    if (tema !== "") return tema
-    return root._iconoUsuario(icono)
+    if (unknown.length > 0) root._requestIcons(unknown)
   }
 
   // ── Abrir / cerrar ─────────────────────────────────────────────────────────
@@ -269,11 +229,10 @@ Singleton {
     // "Lo último gana" (services/Surfaces.qml, que tiene la tabla entera).
     Surfaces.open("launcher")
     root.menuActive = true
-    // Re-escaneo al abrir: la lista que se lee es la de este momento. Antes
-    // solo se refrescaba al arrancar la shell y cada 2 min, así que una app
-    // instalada durante la sesión podía no aparecer hasta que se cumpliera el
-    // ciclo (y con la isla cerrada no aparecía nunca a tiempo).
-    root.refresh()
+    root.lastError = ""
+    // Al abrir se reintentan los iconos que faltaban: si los instalaste con la
+    // shell ya en marcha, aparecen sin reiniciar nada.
+    root._rebuild(true)
   }
 
   function close(): void {
@@ -285,31 +244,55 @@ Singleton {
     else root.open()
   }
 
+  // Compatibilidad con el IPC (`qs -c shell ipc call shell launcher refresh`).
+  // DesktopEntries ya vigila los directorios; esto solo refresca la vista y
+  // reintenta los iconos desconocidos.
+  function refresh(): void {
+    root._rebuild(true)
+  }
+
   // ── Lanzar una aplicación y cerrar el launcher ─────────────────────────────
   function launch(app: var): void {
     if (app === undefined || app === null) return
     root.lastError = ""
-    root.menuActive = false
+
+    const command = app.command
+    if (command === undefined || command === null || command.length === 0) return
+
     if (app.terminal) {
-      // `Settings.terminalForApps` es el ajuste del usuario si lo hay, y si no la
-      // terminal detectada al arrancar (ver services/Settings.qml). Si no hay
-      // ninguna de las dos, se avisa y se deja el launcher abierto, en vez de
-      // lanzar `sh -c "foot -e vim"` contra un binario que no está: el comando
-      // se perdería en silencio y parecería que el launcher va roto.
       const term = Settings.terminalForApps
-      if (term === "") {
+      if (term === undefined || term === "") {
         root.lastError = Lang.tr("launch.err.noTerm")
         root.menuActive = true
         return
       }
-      Quickshell.execDetached(["sh", "-c", "env -u DISPLAY " + term + " " + app.exec])
+      root.menuActive = false
+      const quoted = []
+      for (var i = 0; i < command.length; i++) quoted.push(Shell.shq(command[i]))
+      Quickshell.execDetached(["sh", "-c", "env -u DISPLAY " + term + " " + quoted.join(" ")])
     } else {
-      // `env -u DISPLAY`: las Craft Apps y demás apps nativas wayland (winit)
-      // caen al backend X11 cuando DISPLAY está en el entorno, y entonces el
-      // cursor lo pinta Xwayland como el por defecto de X11. Sin DISPLAY winit
-      // elige wayland y el cursor de la sesión (Vision-Black) se ve bien.
-      Quickshell.execDetached(["sh", "-c", "env -u DISPLAY gtk-launch " + app.id])
+      root.menuActive = false
+      // Se pasa el argv tal cual, sin shell: ni quoting ni inyección.
+      // `env -u DISPLAY`: las apps nativas wayland (winit) caen al backend X11
+      // cuando DISPLAY está en el entorno y el cursor lo pinta Xwayland.
+      const cmd = ["env", "-u", "DISPLAY"]
+      for (var j = 0; j < command.length; j++) cmd.push(command[j])
+      Quickshell.execDetached(cmd)
     }
+  }
+
+  // Ejecuta una orden escrita a mano en el buscador (`!comando`) dentro de la
+  // terminal configurada. Va por `sh -c` para que pipes/redirecciones funcionen.
+  function runInTerminal(command: string): void {
+    const term = Settings.terminalForApps
+    if (term === undefined || term === "") {
+      root.lastError = Lang.tr("launch.err.noTerm")
+      root.menuActive = true
+      return
+    }
+    root.menuActive = false
+    Quickshell.execDetached(["sh", "-c",
+      "env -u DISPLAY " + term + " sh -c " + Shell.shq(command)])
   }
 
   // Aviso de la última app que no se pudo lanzar. Vacío = nada que avisar. El
@@ -317,20 +300,12 @@ Singleton {
   // app, así que no se queda pegado.
   property string lastError: ""
 
-  // Re-escaneo periódico: cubre instalaciones fuera de pacman (flatpak,
-  // .desktop hechos a mano en ~/.local) que un hook de pacman no puede ver.
-  //
-  // SOLO corre con el lanzador abierto. Antes era `running: true` y disparaba
-  // cada 2 min durante toda la sesión, con la isla cerrada y sin que nadie
-  // pudiera ver el resultado: un `sh` más ~30 subprocesos cada 120 s para nada.
-  // Ahora la frescura está donde se ve: `open()` re-escanea al abrir (la lista
-  // que vas a leer es la del momento) y este Timer solo la mantiene al día
-  // mientras la estás mirando, por si instalas algo sin cerrar el panel.
-  Timer {
-    interval: 120000
-    repeat: true
-    running: root.menuActive
-    onTriggered: root.refresh()
+  // La lista de apps vive en Quickshell.DesktopEntries, que vigila los
+  // directorios XDG: cada alta/baja dispara applicationsChanged. No hay timer
+  // ni re-escaneo manual.
+  Connections {
+    target: DesktopEntries
+    function onApplicationsChanged(): void { root.refresh() }
   }
 
   Component.onCompleted: root.refresh()

@@ -33,18 +33,19 @@ Item {
   readonly property int scrollMargin: 1
 
   property string query: ""
-  property var appList: []        // apps que pasan el filtro (recortadas)
-  property var displayList: []    // lista unificada: acciones especiales + apps
-  property int count: displayList.length
-  property int cursor: -1         // índice dentro de displayList
+  // Lista única que pinta el ListView y recorre el cursor: acciones especiales
+  // + apps que pasan el filtro. Un solo array evita mantener dos copias.
+  property var items: []
+  property int count: items.length
+  property int cursor: -1         // índice dentro de items
 
-  // ── Filtro: coincide con el nombre o el Exec (a minúsculas) ───────────────
-  // `mantenerCursor` solo lo usa el re-escaneo de la lista de apps: al cambiar
-  // `apps` (cada 2 min con el panel abierto) el cursor se queda EN LA MISMA app
-  // en vez de saltar al principio. Sin eso, instalar algo con el launcher abierto
-  // te devolvía el cursor al primer resultado a los 2 minutos de mirar.
-  // Si esa app ya no está en la lista (o el filtro la excluye), al principio, que
-  // es lo único razonable.
+  // ── Filtro: coincide con el texto de búsqueda de cada app ─────────────────
+  // `Launcher` prepara `search` (nombre + nombre genérico + Exec + keywords, ya
+  // en minúsculas), así que aquí basta una comparación por app.
+  // `mantenerCursor` solo lo usa el refresco de la lista de apps: al cambiar
+  // `apps` (instalar/quitar una app con el panel abierto) el cursor se queda EN
+  // LA MISMA app en vez de saltar al principio. Si esa app ya no está en la
+  // lista (o el filtro la excluye), al principio, que es lo único razonable.
   // Construye la lista de acciones especiales según la consulta. Devuelve un
   // array de objetos {kind:"action", title, subtitle, glyph, action}.
   function buildSpecials(qRaw: string): var {
@@ -129,15 +130,13 @@ Item {
     for (var s = 0; s < specials.length; s++) out.push(specials[s])
     for (var i = 0; i < Launcher.apps.length; i++) {
       var app = Launcher.apps[i]
-      if (q === "" || app.name.toLowerCase().indexOf(q) != -1
-          || app.exec.toLowerCase().indexOf(q) != -1) {
+      if (q === "" || app.search.indexOf(q) != -1) {
         out.push({kind:"app", app:app})
       }
     }
-    var previa = (mantenerCursor && root.cursor >= 0 && root.cursor < root.displayList.length)
-      ? (root.displayList[root.cursor].kind === "app" ? root.displayList[root.cursor].app.id : root.displayList[root.cursor].action) : null
-    root.appList = out  // se mantiene por compatibilidad (no usado por el modelo)
-    root.displayList = out
+    var previa = (mantenerCursor && root.cursor >= 0 && root.cursor < root.items.length)
+      ? (root.items[root.cursor].kind === "app" ? root.items[root.cursor].app.id : root.items[root.cursor].action) : null
+    root.items = out
     root.cursor = out.length > 0 ? 0 : -1
     if (previa !== null) {
       for (var j = 0; j < out.length; j++) {
@@ -180,10 +179,10 @@ Item {
 
   function launchCurrent(): void {
     if (root.cursor < 0 || root.cursor >= root.count) return
-    root.launchItem(root.displayList[root.cursor])
+    root.launchItem(root.items[root.cursor])
   }
 
-  // Ejecuta un elemento de displayList (app o acción especial).
+  // Ejecuta un elemento de la lista (app o acción especial).
   function launchItem(item: var): void {
     if (item === undefined || item === null) return
     if (item.kind === "app") {
@@ -226,8 +225,7 @@ Item {
       Calculator.expr = expr
       Calculator.open()
     } else if (a.indexOf("run:") === 0) {
-      var cmd = a.slice(4)
-      Quickshell.execDetached(["sh", "-c", Settings.terminalCmd + " -e " + cmd])
+      Launcher.runInTerminal(a.slice(4))
     }
   }
 
@@ -406,7 +404,7 @@ Item {
     anchors.rightMargin: root.pad
     anchors.bottom: parent.bottom
     anchors.bottomMargin: root.pad
-    model: root.appList
+    model: root.items
     spacing: root.rowGap
     clip: true
     boundsBehavior: Flickable.StopAtBounds
