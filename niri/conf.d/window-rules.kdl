@@ -7,7 +7,7 @@
 
 // ── Esquinas redondeadas para TODAS las ventanas ─────────────────────────────
 window-rule {
-    geometry-corner-radius 20
+    geometry-corner-radius 10
     clip-to-geometry true
 
     // Activa blur para cualquier aplicación que use un fondo transparente.
@@ -20,19 +20,6 @@ window-rule {
 
 // Ajusta el radio según tu gusto (5-16 suele verse bien).
 // Quita clip-to-geometry si alguna app muestra contenido cortado.
-
-// ── Foot: cristal real sobre lo que queda debajo ──────────────────────────────
-// Foot pide blur él mismo con blur=yes en su config (blur nativo por el
-// protocolo ext-background-effect). La regla de niri se queda como respaldo
-// para que el efecto siga al recargar el config sin reabrir foot.
-window-rule {
-    match app-id=r#"^foot$"#
-
-    background-effect {
-        blur true
-        xray false   // incluye las ventanas de debajo, no solo el wallpaper
-    }
-}
 
 // ── Kitty: cristal pero barato (xray=true = solo difumina el wallpaper) ──────
 // xray=true: Niri precalcula el blur sobre el wallpaper (prácticamente gratis).
@@ -59,19 +46,18 @@ window-rule {
     open-floating true
 }
 
-// ── Thunar: opaco, como la TUI del terminal ──────────────────────────────────
-// El cristal anterior lo aportaba esta opacidad; ahora el tema GTK ya es
-// monocromo opaco (#0A0A0A / #141414), así que aquí se deja a 1.0.
-// (Si algún día quieres cristal, baja el alfa en gtk.css Y pon esto a ~0.9.)
+// ── Nemo: opaco ─────────────────────────────────────────────────────────────
+// Nemo es GTK3, así que hereda gtk-3.0/gtk.css. Se deja a opacidad 1.0 para
+// que el blur de niri no tenga nada que difuminar.
 window-rule {
-    match app-id=r#"^thunar$"#
+    match app-id=r#"^nemo$"#
     opacity 1.0
 }
 
 // ── Selector de archivos / diálogos GTK3 del portal ──────────────────────────
 // «Seleccionar archivo» (web, apps...) NO lo dibuja la app: lo abre el portal
 // xdg-desktop-portal-gtk, así que su ventana tiene app-id "xdg-desktop-portal-gtk".
-// Mismo tratamiento que Thunar para que el diálogo sea coherente.
+// Mismo tratamiento que Nemo para que el diálogo sea coherente.
 window-rule {
     match app-id=r#"^xdg-desktop-portal-gtk$"#
     opacity 1.0

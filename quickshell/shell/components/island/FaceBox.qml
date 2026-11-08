@@ -21,9 +21,9 @@ Item {
   width: parent.width
   height: root.barMode ? parent.height : Settings.surfaceSizes.collapsed.height
   opacity: root.barMode ? 1
-    : (island.door && (island.osd || island.wsIndicator || island.power || island.wallpaper || island.launcherMorph || island.clipboard || island.emoji || island.calc || island.timer || island.record || island.keybinds) ? 0 : 1)
+    : (island.door && (island.osd || island.wsIndicator || island.power || island.wallpaper || island.launcherMorph || island.clipboard || island.emoji || island.calc || island.timer || island.record || island.keybinds || island.system) ? 0 : 1)
   scale: root.barMode ? 1
-    : (island.door && (island.osd || island.wsIndicator || island.power || island.wallpaper || island.launcherMorph || island.clipboard || island.emoji || island.calc || island.timer || island.record) ? 0.7 : 1)
+    : (island.door && (island.osd || island.wsIndicator || island.power || island.wallpaper || island.launcherMorph || island.clipboard || island.emoji || island.calc || island.timer || island.record || island.system) ? 0.7 : 1)
   Behavior on opacity { NumberAnimation { duration: 140 } }
   Behavior on scale { NumberAnimation { duration: 140 } }
 

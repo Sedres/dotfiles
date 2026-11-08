@@ -109,7 +109,7 @@ Singleton {
     : root.active === "panel" || root.active === "media"
       || root.active === "today" || root.active === "chrono" || root.active === "record"
       || root.active === "clipboard" || root.active === "calc"
-      || root.active === "keybinds"
+      || root.active === "keybinds" || root.active === "system"
 
   // ── Abrir ──────────────────────────────────────────────────────────────────
   // "Lo último gana": se descarta cualquier OSD o banner abierto (para que la
@@ -154,7 +154,6 @@ Singleton {
   function dismissToasts(): void {
     Audio.osdActive = false
     Brightness.osdActive = false
-    KeyboardLocks.osdActive = false
     Notifications.closeCurrent()
     root.toastClearToken++
   }

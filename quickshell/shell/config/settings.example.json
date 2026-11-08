@@ -44,7 +44,7 @@
   "wallpaper": "",
   "wallpaperDir": "",
 
-  "terminalCmd": "foot -e",
+  "terminalCmd": "kitty --single-instance",
   "notifMuted": false,
   "btPower": false
 }

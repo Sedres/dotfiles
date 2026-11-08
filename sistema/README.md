@@ -7,7 +7,7 @@ Lo que **no** vive dentro de `~/.config`, en el mismo repo (el repo es
   `.gitconfig`, `.npmrc`, `.face.icon`, `.nvidia-settings-rc` y `.icons/`
   (temas de cursor Vision-Black/White).
 - `local-bin/` — **scripts** de `~/.local/bin` (el pipeline de temas
-  `paleta-matugen.py`, `kitty-matugen.sh`, `foot-matugen.sh`,
+  `paleta-matugen.py`, `kitty-matugen.sh`,
   `accent-system.sh`, `gtk-accent.sh`, `papirus-accent.sh`,
   `install-vision-cursor` y los `screenshot-*.sh`). Los **binarios**
   (`artcraft-launcher`, `matugen`, `starship`) y los enlaces (`npm`, `npx`) NO

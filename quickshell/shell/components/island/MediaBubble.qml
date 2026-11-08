@@ -54,6 +54,23 @@ Item {
   Keys.onEscapePressed: {
     if (root.expanded) { e.accepted = true; root.collapse() }
   }
+  // Atajos mientras la tarjeta tiene el foco: espacio reproduce/pausa y las
+  // flechas buscan ±5 s, como en cualquier reproductor de escritorio.
+  Keys.onSpacePressed: {
+    if (root.expanded) { e.accepted = true; Media.playPause() }
+  }
+  Keys.onLeftPressed: {
+    if (root.expanded && Media.lengthMs > 0) {
+      e.accepted = true
+      Media.seekTo(Math.max(0, Media.elapsedMs - 5000))
+    }
+  }
+  Keys.onRightPressed: {
+    if (root.expanded && Media.lengthMs > 0) {
+      e.accepted = true
+      Media.seekTo(Math.min(Media.lengthMs, Media.elapsedMs + 5000))
+    }
+  }
 
   // ── Silueta: disco en reposo, panel al expandir (morph como el pill) ────────
   Rectangle {

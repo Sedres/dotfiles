@@ -34,7 +34,7 @@
 #    kitty/foot porque starship no tiene proceso al que avisar: relee su
 #    configuración en cada prompt, y el color nuevo sale en el siguiente Enter.
 #
-#  Lo llama kitty-matugen.sh / foot-matugen.sh, y accent-system.sh con `all`.
+#  Lo llama kitty-matugen.sh, y accent-system.sh con `all`.
 #
 #  Para probar sin tocar lo real:
 #    PALETA_SETTINGS=/ruta/settings.json   (fichero de ajustes a usar)

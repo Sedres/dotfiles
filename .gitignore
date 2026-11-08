@@ -45,6 +45,10 @@
 /wordcraft/logs/
 /photocraft/logs/
 
+# ── OpenRGB y estado en tiempo de ejecución ──────────────────────────────────
+/OpenRGB/logs/
+/msi-kb/cycle-index
+
 # ── Copias y temporales ──────────────────────────────────────────────────────
 *.bak
 *.bak-*

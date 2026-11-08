@@ -1,11 +1,11 @@
 /* >>> MATUGEN (bloque generado por gtk-accent.sh; NO editar a mano) >>> */
-@define-color accent       #ffb4a8;
-@define-color accent-tint  #473432;
-@define-color accent-fg    #ffddd8;
-@define-color accent-ring  rgba(255, 180, 168, 0.35);
-@define-color accent-dim   #9e7068;
-@define-color fg           #f1dfdc;
-@define-color fg-dim       #a08c89;
+@define-color accent       #8ccff1;
+@define-color accent-tint  #2a3b44;
+@define-color accent-fg    #cbe9f9;
+@define-color accent-ring  rgba(140, 207, 241, 0.35);
+@define-color accent-dim   #578095;
+@define-color fg           #dfe3e7;
+@define-color fg-dim       #8a9297;
 /* <<< MATUGEN <<< */
 
 /* ============================================================================
@@ -741,4 +741,49 @@ rubberband, .rubberband {
 :drop(active) {
     border-color: @accent;
     box-shadow: inset 0 0 0 1px @accent;
+}
+
+/* ============================================================================
+   NEMO (2026-11-05) — ajustes mínimos sobre el tema GTK3
+   ----------------------------------------------------------------------------
+   Nemo no trae tema propio para la ventana principal (su CSS solo pinta los
+   iconos del escritorio y el panel inactivo del split view), así que hereda
+   casi todo el bloque de arriba. Aquí solo se corrigen los pocos sitios donde
+   Nemo usa colores de tema genéricos (@theme_*) que no forman parte de esta
+   paleta, más el panel lateral.
+   Selectores verificados en el binario: nemo-window, nemo-window-pane,
+   nemo-places-sidebar, nemo-inactive-pane, nemo-cluebar-label.
+   ========================================================================== */
+
+/* Panel lateral: mismo gris de panel que el resto de la shell */
+.nemo-window .nemo-places-sidebar,
+.nemo-window .sidebar {
+    background-color: @surface;
+    border-right: 1px solid @border;
+}
+
+/* Filas del panel lateral con la paleta del tema */
+.nemo-window .nemo-places-sidebar .view:selected,
+.nemo-window .nemo-places-sidebar row:selected {
+    background-color: @accent-tint;
+    color: @accent-fg;
+}
+
+/* Panel inactivo del split view (F3): atenuado, no negro puro */
+.nemo-window .nemo-inactive-pane .view:not(:selected),
+.nemo-window .nemo-inactive-pane iconview {
+    background-color: #0E0E0E;
+    color: @fg-dim;
+}
+
+/* Caja de renombrado: evita los @theme_* por defecto */
+.nemo-window .nemo-window-pane widget.entry {
+    color: @fg;
+    background-color: @surface;
+    border-color: @border;
+}
+
+/* Barra de pistas (cluebar) */
+.nemo-window .nemo-cluebar-label {
+    color: @fg-dim;
 }

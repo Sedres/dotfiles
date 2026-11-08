@@ -11,6 +11,8 @@
 #                  papeles de Material con los que el prompt se pinta)
 #    2. Papirus-Dark -> el color de sus carpetas (el tema de iconos activo)
 #    3. GTK3/4  -> el bloque de paleta de gtk.css (acento, texto, atenuado)
+#    4. refresca el tema de iconos en las apps GTK abiertas (Thunar cachea
+#       los iconos en memoria y, sin esto, sigue mostrando los antiguos)
 #
 #  Existe para que niri-palette.sh tenga UNA llamada y no sepa de detalles.
 #
@@ -47,3 +49,20 @@ pkill -USR1 -x kitty 2>/dev/null || true
 fg="$(python3 -c "import json,sys;print(json.load(open('$sett',encoding='utf-8')).get('foreground',''))" 2>/dev/null || true)"
 mu="$(python3 -c "import json,sys;print(json.load(open('$sett',encoding='utf-8')).get('muted',''))" 2>/dev/null || true)"
 "$bin/gtk-accent.sh" "$color" ${fg:+"$fg"} ${mu:+"$mu"} || echo "gtk-accent.sh falló" >&2
+
+# 4) GTK guarda en memoria el tema de iconos y el CSS. Cambiar el nombre del
+#    tema y volver al original dispara `icon-theme-changed`, así que las
+#    ventanas ya abiertas (Thunar) repintan las carpetas con el acento nuevo
+#    sin necesidad de cerrarlas. Se hace para GTK3 y GTK4.
+refresh_gtk_theme() {
+  local ini="$1" cur alt
+  [ -f "$ini" ] || return 0
+  cur="$(sed -n 's/^gtk-icon-theme-name=//p' "$ini" | head -n1)"
+  [ -n "$cur" ] || return 0
+  if [ "$cur" = "Adwaita" ]; then alt="Papirus-Dark"; else alt="Adwaita"; fi
+  sed -i "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$alt/" "$ini"
+  sleep 0.4
+  sed -i "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$cur/" "$ini"
+}
+refresh_gtk_theme "$HOME/.config/gtk-3.0/settings.ini"
+refresh_gtk_theme "$HOME/.config/gtk-4.0/settings.ini"

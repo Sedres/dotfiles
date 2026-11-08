@@ -264,19 +264,13 @@ Item {
   // Los mismos valores que Island.qml calcula para el OSD de la isla. Se
   // repiten aquí porque en extendido la isla está apagada (barMode) y este es
   // el único consumidor de OsdContent.
-  readonly property string osdIconKind: KeyboardLocks.osdActive
-    ? (KeyboardLocks.osdKind === "caps" ? "caps" : "num")
-    : (Audio.osdActive
-        ? (Audio.osdMuted || Audio.osdLevel <= 0 ? "muted" : "volume")
-        : "brightness")
-  readonly property color osdColor: KeyboardLocks.osdActive
-    ? (KeyboardLocks.osdOn ? Settings.accent : Settings.muted)
-    : (Audio.osdActive && (Audio.osdMuted || Audio.osdLevel <= 0)
-        ? Theme.danger
-        : Settings.accent)
-  readonly property int osdLevel: KeyboardLocks.osdActive
-    ? (KeyboardLocks.osdOn ? 100 : 0)
-    : (Audio.osdActive ? Audio.osdLevel : Brightness.osdLevel)
+  readonly property string osdIconKind: Audio.osdActive
+    ? (Audio.osdMuted || Audio.osdLevel <= 0 ? "muted" : "volume")
+    : "brightness"
+  readonly property color osdColor: Audio.osdActive && (Audio.osdMuted || Audio.osdLevel <= 0)
+    ? Theme.danger
+    : Settings.accent
+  readonly property int osdLevel: Audio.osdActive ? Audio.osdLevel : Brightness.osdLevel
 
   Connections {
     target: Notifications
@@ -292,10 +286,6 @@ Item {
   } }
   Connections { target: Brightness; function onOsdActiveChanged(): void {
     if (Brightness.osdActive) root.pushToast("osd")
-    else root.removeToastsByKind("osd")
-  } }
-  Connections { target: KeyboardLocks; function onOsdActiveChanged(): void {
-    if (KeyboardLocks.osdActive) root.pushToast("osd")
     else root.removeToastsByKind("osd")
   } }
   Connections { target: Surfaces; function onActiveChanged(): void {
@@ -322,8 +312,8 @@ Item {
           property string toastKind: model.kind
           property int toastDuration: model.duration
           // El banner de notificación se retira solo con su cuenta atrás. El OSD
-          // NO: lo gestiona el flag de cada servicio (Audio/Brightness/KeyboardLocks
-          // → Delayer → onOsdActiveChanged → removeToastsByKind), y ese flag se
+          // NO: lo gestiona el flag de cada servicio (Audio/Brightness →
+          // Delayer → onOsdActiveChanged → removeToastsByKind), y ese flag se
           // REINICIA en cada actualización (cada paso de volumen/brillo). Un Timer
           // aquí fijo se quedaba sin reiniciar y retiraba el toast a mitad de una
           // bajada/subida sostenida, con el flag aun en "OSD puesto": el aviso se
@@ -396,7 +386,6 @@ Item {
             } else {
               Audio.osdActive = false
               Brightness.osdActive = false
-              KeyboardLocks.osdActive = false
               root.removeToast(toastId)
             }
           }

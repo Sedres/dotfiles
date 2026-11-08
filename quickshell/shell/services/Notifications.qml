@@ -106,13 +106,6 @@ Singleton {
       if (!Brightness.osdActive) root.resumeIfInterrupted()
     }
   }
-  Connections {
-    target: KeyboardLocks
-    function onOsdActiveChanged(): void {
-      if (!KeyboardLocks.osdActive) root.resumeIfInterrupted()
-    }
-  }
-
   // ── Auto-cierre ────────────────────────────────────────────────────────────
   Delayer {
     id: hideTimer
@@ -339,7 +332,7 @@ Singleton {
   function resumeIfInterrupted(): void {
     if (!root.interrupted)
       return
-    if (Audio.osdActive || Brightness.osdActive || KeyboardLocks.osdActive)
+    if (Audio.osdActive || Brightness.osdActive)
       return
     root.interrupted = false
     root.osdActive = true

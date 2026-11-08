@@ -271,7 +271,8 @@ Singleton {
 
 
   // Lanzador de aplicaciones (Mod+Space): panel abajo centrado con buscador +
-  // rejilla de apps. Terminal p.ej. "foot -e" para abrir apps con Terminal=true.
+  // rejilla de apps. Terminal p.ej. "kitty --single-instance" para abrir apps
+  // con Terminal=true.
   readonly property int defaultIslandLauncherWidth: 760
   readonly property int defaultIslandLauncherHeight: 560
   // Historial del portapapeles
@@ -290,22 +291,20 @@ Singleton {
 
   // Terminal para las apps con `Terminal=true` del lanzador.
   //
-  // Antes era la cadena fija "foot -e", que en otra máquina sin foot dejaba las
+  // Antes era una cadena fija, que en otra máquina sin esa terminal dejaba las
   // apps de terminal sin poder abrir y sin avisar de por qué. Ahora se busca la
   // primera que exista de una lista de las habituales, en el orden en que se
-  // listan aquí. La lista NO se recorre en runtime: `command -v` se resuelve una
-  // vez al arrancar y el resultado se guarda en `_termCmd`; el ajuste del usuario
+  // listan aquí. El sondeo se resuelve una vez al arrancar con `command -v` y el
+  // resultado se guarda en `detectedTerminal`; el ajuste del usuario
   // (`terminalCmd`) manda siempre sobre esto, así que poner la terminal a mano en
   // el panel sigue teniendo prioridad.
-  readonly property string defaultTerminalCmd: "foot -e"
-  // Candidatas con el flag que abre un comando. El orden importa: lo primero es
-  // lo que se "usa por costumbre" en niri/Arch; lo último, xterm, está siempre
-  // presente y por eso va el final como red de seguridad.
+  readonly property string defaultTerminalCmd: "kitty --single-instance"
+  // Candidatas con el flag que abre un comando. El orden importa: la primera es
+  // la que se usa en este equipo; la última, xterm, está siempre presente y por
+  // eso va al final como red de seguridad.
   readonly property var terminalCandidates: [
-    "foot -e",
-    "footclient -e",
-    "alacritty -e",
     "kitty --single-instance",
+    "alacritty -e",
     "wezterm start --",
     "gnome-terminal --",
     "konsole -e",
@@ -319,9 +318,9 @@ Singleton {
   property bool terminalProbed: false
   // ¿El usuario ha fijado la terminal a mano? Lo marca `applyObject` al leer un
   // `settings.json` que traiga la clave, y `set()`. Es lo que decide si manda su
-  // ajuste o el sondeo. Comparar contra el default ("¿es distinto de foot -e?")
-  // no vale: con eso no se puede distinguir "no lo ha tocado" de "ha puesto foot a
-  // propósito", y en un equipo sin foot el segundo caso se perdería.
+  // ajuste o el sondeo. Comparar contra el default no vale: con eso no se puede
+  // distinguir "no lo ha tocado" de "ha puesto otra terminal a propósito", y en
+  // un equipo sin la del default el segundo caso se perdería.
   property bool terminalPinned: false
 
   // Brillo: mínimo para que la pantalla no se apague (0 = off). Por defecto 0:

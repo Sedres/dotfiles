@@ -40,11 +40,12 @@ Singleton {
   property string selectedPlayer: ""    // nombre D-Bus del elegido
 
   // Dimensiones del panel expandido (morph de la burbuja de medios):
-  // mini-player compacto horizontal (380×192). El alto cuenta con la barra de
-  // progreso a la altura del resto del sistema (`Theme.sliderThumbH`), los
-  // tiempos a los lados y los controles debajo.
+  // mini-player compacto horizontal (380×204). El alto cuenta con la cabecera,
+  // la carátula de 54, la etiqueta de fuente, el título/artista, el espectro,
+  // la barra de progreso a la altura del resto del sistema
+  // (`Theme.sliderThumbH`), los tiempos a los lados y los controles debajo.
   readonly property int panelWidth: 380
-  readonly property int panelHeight: 192
+  readonly property int panelHeight: 204
 
   // ── Acceso al reproductor elegido (reactivo al selector y al bus) ──────────
   property int _selectedIndex: -1

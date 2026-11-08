@@ -979,8 +979,7 @@ respuesta visible) y los avisos de PAM (error de contraseña, cuenta bloqueada p
 Los iconos de la barra lateral de Thunar (Lugares, Dispositivos, Red) se
 unifican en un tema derivado `Papirus-Uniform` que hereda de `Papirus-Dark` y
 recolorea los iconos relevantes a `ColorScheme-Text` (un solo tono). El tema
-vive en `~/.local/share/icons/Papirus-Uniform` y se refresca con
-`~/.config/sistema/recolor-thunar-icons.sh`. Tras restaurar el repo en otra
+vive en `~/.local/share/icons/Papirus-Uniform`. Tras restaurar el repo en otra
 máquina, copia `sistema/icons/Papirus-Uniform` a `~/.local/share/icons/` y
 deja `gtk-icon-theme-name=Papirus-Uniform` en `gtk-3.0/settings.ini`.
 

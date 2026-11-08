@@ -144,7 +144,7 @@ Singleton {
   // sustituye al OSD y viceversa sin cerrar la superficie que esté abierta. El
   // orden deja ganar a la notificación si por un fotograma hubiera las dos.
   readonly property string toastKind: Notifications.osdActive ? "notif"
-    : ((Audio.osdActive || Brightness.osdActive || KeyboardLocks.osdActive) ? "osd" : "")
+    : ((Audio.osdActive || Brightness.osdActive) ? "osd" : "")
   function toastGeometry(kind: string, screenWidth: real, screenHeight: real): var {
     var w = kind === "notif"
       ? Settings.islandNotificationWidth : 250

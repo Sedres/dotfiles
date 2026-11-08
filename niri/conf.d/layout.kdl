@@ -27,8 +27,8 @@ layout {
     // 2 px y azul casi opaco se distinguen del fondo incluso en 1 segundo.
     focus-ring {
         width 1
-        active-color "#ffb4a8d9"
-        inactive-color "#ffb4a814"
+        active-color "#8ccff1d9"
+        inactive-color "#8ccff114"
 
         // Gradiente en lugar de color sólido (opcional):
         // active-gradient from="#80c8ff" to="#c7ff7f" angle=45
@@ -38,8 +38,8 @@ layout {
     border {
         // on
         width 1
-        active-color "#ffb4a840"
-        inactive-color "#ffb4a81a"
+        active-color "#8ccff140"
+        inactive-color "#8ccff11a"
         urgent-color "#ff8fa3b3" // ventanas que piden atención
     }
 

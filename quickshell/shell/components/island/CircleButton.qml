@@ -18,9 +18,18 @@ Item {
   // "" para los que son un signo de texto y no un icono de Phosphor (↺ ✕ ✓) —
   // así no se relyan de la sustitución de glifos de la fuente de iconos.
   property string fontFamily: Theme.fontPhosphor
+  // Crecimiento opcional al pasar el ratón. Apagado por defecto: los botones
+  // de los paneles no cambian; el reproductor lo enciende para dar vida a los
+  // controles sin mover el layout (scale no ocupa sitio).
+  property bool grow: false
+  property real growScale: 1.06
 
   implicitWidth: root.diameter
   implicitHeight: root.diameter
+  scale: root.grow && hoverArea.containsMouse ? root.growScale : 1
+  Behavior on scale {
+    NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+  }
 
   Rectangle {
     anchors.fill: parent

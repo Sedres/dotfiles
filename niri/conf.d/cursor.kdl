@@ -9,7 +9,7 @@ cursor {
     // los procesos hijos, para que las apps muestren el mismo cursor que el
     // compositor.
     xcursor-theme "Vision-Black"
-    xcursor-size 20
+    xcursor-size 16
 }
 
 // ── OJO al cambiar esto ──────────────────────────────────────────────────────

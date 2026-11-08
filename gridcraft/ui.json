@@ -4,8 +4,12 @@
   "ribbonTab": "Home",
   "ribbonCollapsed": false,
   "formulaBarExpanded": false,
+  "formulaBarLines": 5,
   "statusBar": true,
   "animations": true,
+  "autocomplete": true,
+  "highlightActiveRow": false,
+  "autosave": false,
   "recent": [],
   "language": "es",
   "interfaceScale": 100

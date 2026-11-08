@@ -29,7 +29,7 @@ Item {
   property bool barMode: false
 
   readonly property bool osd: !root.barMode
-    && (Audio.osdActive || Brightness.osdActive || Notifications.osdActive || KeyboardLocks.osdActive)
+    && (Audio.osdActive || Brightness.osdActive || Notifications.osdActive)
   readonly property bool osdAudio: !root.barMode && Audio.osdActive
   readonly property bool notif: !root.barMode && Notifications.osdActive
 
@@ -166,7 +166,7 @@ Item {
   // justo cuando el panel empieza a crecer (transición pill→launcher) para que
   // el contenido solo aparezca entonces, no durante el vuelo de las mitades.
   property bool panelOpen: false
-  readonly property int osdLevel: KeyboardLocks.osdActive ? (KeyboardLocks.osdOn ? 100 : 0) : (Audio.osdActive ? Audio.osdLevel : Brightness.osdLevel)
+  readonly property int osdLevel: Audio.osdActive ? Audio.osdLevel : Brightness.osdLevel
 
   // Offset del auto-ocultado de la capa (lo escribe IslandWindow): 0 con la pill
   // a la vista, negativo mientras está escondida. De aquí sale `root.door` (ver
@@ -363,16 +363,12 @@ Item {
     else if (e.key === Qt.Key_N) { Today.openNew(); e.accepted = true }
     else if (e.key === Qt.Key_T) { Today.goToday(); e.accepted = true }
   }
-  readonly property string osdIconKind: KeyboardLocks.osdActive
-    ? (KeyboardLocks.osdKind === "caps" ? "caps" : "num")
-    : (Audio.osdActive
-        ? (Audio.osdMuted || Audio.osdLevel <= 0 ? "muted" : "volume")
-        : "brightness")
-  readonly property color osdColor: KeyboardLocks.osdActive
-    ? (KeyboardLocks.osdOn ? Settings.accent : Settings.muted)
-    : (Audio.osdActive && (Audio.osdMuted || Audio.osdLevel <= 0)
-        ? Theme.danger
-        : Settings.accent)
+  readonly property string osdIconKind: Audio.osdActive
+    ? (Audio.osdMuted || Audio.osdLevel <= 0 ? "muted" : "volume")
+    : "brightness"
+  readonly property color osdColor: Audio.osdActive && (Audio.osdMuted || Audio.osdLevel <= 0)
+    ? Theme.danger
+    : Settings.accent
 
   width: Settings.surfaceSizes.collapsed.width
   height: Settings.surfaceSizes.collapsed.height
@@ -841,7 +837,8 @@ Item {
       // mientras la píldora emerge, aunque ya haya una superficie pedida. Con
       // la puerta abierta decide el resto de la expresión, como siempre.
       when: !root.door || (!root.wsOn && !root.osd && !root.notif && !root.power && !root.wallpaper
-        && !root.launcherMorph && !root.clipboard && !root.emoji && !root.calc && !root.today && !root.timer && !root.record && !root.keybinds)
+        && !root.launcherMorph && !root.clipboard && !root.emoji && !root.calc && !root.today && !root.timer && !root.record && !root.keybinds
+        && !root.system)
       PropertyChanges {
         target: root
         width: Settings.surfaceSizes.collapsed.width
@@ -2916,6 +2913,35 @@ Item {
     },
     Transition {
       from: "keybinds"
+      to: "pill"
+      NumberAnimation {
+        properties: "width,height"
+        duration: Theme.durClose
+        easing.type: Easing.OutCubic
+      }
+    },
+    // Monitor de recursos (Ctrl+Shift+Esc): mismo morph liso que el resto de
+    // superficies del pill. Sin esta transición el estado entraba igual, pero
+    // el tamaño cambiaba de golpe.
+    Transition {
+      from: "pill"
+      to: "system"
+      ParallelAnimation {
+        PropertyAction { target: root; property: "descend"; value: false }
+        PropertyAction { target: root; property: "yAnimated"; value: true }
+        PropertyAction { target: root; property: "panelOpen"; value: false }
+        PropertyAction { target: root; property: "splitOffset"; value: 0 }
+        PropertyAction { target: root; property: "splitOpacity"; value: 0 }
+        PropertyAction { target: capsule; property: "opacity"; value: 1 }
+        NumberAnimation {
+          properties: "width,height"
+          duration: Settings.osdMorphDuration
+          easing.type: Easing.OutCubic
+        }
+      }
+    },
+    Transition {
+      from: "system"
       to: "pill"
       NumberAnimation {
         properties: "width,height"

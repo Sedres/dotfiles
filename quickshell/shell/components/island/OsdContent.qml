@@ -42,7 +42,6 @@ Item {
       fontFamily: Settings.osdIconFont
       iconSet: Settings.osdIconSet
       snap: island.snapContent
-      visible: !KeyboardLocks.osdActive
     }
 
     // La MISMA barra que los sliders de brillo, volumen y luz nocturna, y
@@ -59,7 +58,6 @@ Item {
       barColor: island.osdColor
       interactive: false
       snap: island.snapContent
-      visible: !KeyboardLocks.osdActive
     }
 
     Text {
@@ -70,47 +68,6 @@ Item {
       color: Settings.foreground
       font.pixelSize: 12
       font.weight: Font.DemiBold
-      visible: !KeyboardLocks.osdActive
-    }
-
-    // OSD de bloqueos de teclado: icono + etiqueta + estado.
-    RowLayout {
-      Layout.fillWidth: true
-      Layout.alignment: Qt.AlignVCenter
-      spacing: 10
-      visible: KeyboardLocks.osdActive
-
-      Rectangle {
-        width: 32
-        height: 32
-        radius: 8
-        color: KeyboardLocks.osdOn ? Qt.alpha(Settings.accent, 0.25) : Qt.alpha(Settings.foreground, 0.08)
-
-        Text {
-          anchors.centerIn: parent
-          text: KeyboardLocks.osdKind === "caps" ? "\uf023" : "\uf11c"
-          color: KeyboardLocks.osdOn ? Settings.accent : Settings.muted
-          font.family: Theme.fontSymbols
-          font.pixelSize: 16
-        }
-      }
-
-      ColumnLayout {
-        spacing: 0
-        Layout.fillWidth: true
-
-        Text {
-          text: KeyboardLocks.osdKind === "caps" ? "Caps Lock" : "Num Lock"
-          color: Settings.foreground
-          font.pixelSize: 12
-          font.weight: Font.DemiBold
-        }
-        Text {
-          text: KeyboardLocks.osdOn ? "Activado" : "Desactivado"
-          color: KeyboardLocks.osdOn ? Settings.accent : Settings.muted
-          font.pixelSize: 11
-        }
-      }
     }
   }
 }

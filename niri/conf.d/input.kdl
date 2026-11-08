@@ -29,6 +29,10 @@ input {
             // Disposición de teclado
             layout "es"
 
+            // F13-F24 como teclas de función normales (para el boton de color
+            // del teclado, mapeado a F13 via udev hwdb).
+            options "fkeys:basic_13-24"
+
             // Ejemplos útiles:
             // layout "us,es"                      -> conmutar con combo
             // options "grp:win_space_toggle"     -> Win+Espacio cambia layout
