@@ -154,5 +154,43 @@ class TestToggleGamingMode(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
 
 
+class TestNiriDump(unittest.TestCase):
+    def test_dump_runs(self):
+        r = run("python3", os.path.join(SCRIPTS, "niri-dump.py"),
+                os.path.join(os.path.expanduser("~"), ".config", "niri"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        data = json.loads(r.stdout)
+        self.assertIsInstance(data, dict)
+        self.assertGreater(len(data), 0)
+
+
+class TestCursorSync(unittest.TestCase):
+    def test_dry_run(self):
+        home = tempfile.mkdtemp()
+        # minimal cursor.kdl
+        confd = os.path.join(home, ".config", "niri", "conf.d")
+        os.makedirs(confd)
+        with open(os.path.join(confd, "cursor.kdl"), "w") as f:
+            f.write('cursor {\n    xcursor-theme "Adwaita"\n    xcursor-size 24\n}\n')
+        r = run("python3", os.path.join(SCRIPTS, "cursor-sync.py"),
+                "--home", home, "--dry")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        shutil.rmtree(home, ignore_errors=True)
+
+
+class TestSettingsPanelSh(unittest.TestCase):
+    def test_invalid_action_rejected(self):
+        r = run("bash", os.path.join(SCRIPTS, "settings-panel.sh"), "evil")
+        self.assertNotEqual(r.returncode, 0)
+
+
+class TestBluenight(unittest.TestCase):
+    def test_missing_xdg_runtime_dir(self):
+        env = dict(os.environ)
+        env.pop("XDG_RUNTIME_DIR", None)
+        r = run("sh", os.path.join(SHELL_SCRIPTS, "bluenight.sh"), "state", env=env)
+        self.assertNotEqual(r.returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
