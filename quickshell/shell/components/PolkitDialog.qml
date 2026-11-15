@@ -311,7 +311,11 @@ Scope {
               font.pixelSize: 13
               color: Qt.alpha(Settings.accent, 0.8)
               textFormat: Text.PlainText
+              // Solo mientras el diálogo está puesto y esperando: una animación
+              // infinita sin condición mantiene el render de la shell activo
+              // aunque la ventana esté oculta (ver QSG_RENDER_TIMING).
               SequentialAnimation on opacity {
+                running: root.waiting && win.visible
                 loops: Animation.Infinite
                 NumberAnimation { to: 0.25; duration: 600 }
                 NumberAnimation { to: 1.0; duration: 600 }

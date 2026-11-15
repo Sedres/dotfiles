@@ -308,7 +308,7 @@ Item {
               width: badgeText.implicitWidth + 10
               radius: 8
               color: root.appColor(g.appName)
-              border.color: Settings.background
+              border.color: Settings.surface
               border.width: 1.5
 
               Text {

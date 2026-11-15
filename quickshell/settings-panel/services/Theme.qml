@@ -50,6 +50,31 @@ Singleton {
   property color accent: "#6fc2ff"
   property color muted: "#8b95a5"
 
+  // El cristal del tema activo, con las mismas fórmulas que `Settings.qml` de la
+  // shell (`surface`, `glassEdge`, `glassTintColor`): así un menú del panel y
+  // uno de la shell se ven igual con el mismo tema.
+  property bool glass: false
+  property bool glassBlur: true
+  property real glassOpacity: 0.6
+  property real glassBorder: 0.2
+  property real glassHighlight: 0.1
+  property real glassTint: 0.08
+  readonly property color glassSurface: Qt.alpha(root.background, root.glassOpacity)
+  readonly property color glassEdge: Qt.rgba(root.foreground.r, root.foreground.g,
+                                             root.foreground.b, root.glassBorder)
+  readonly property color glassTintColor: Qt.alpha(root.accent, root.glassTint)
+  // Fondo de la ventana del panel: el mismo que el de las superficies de la
+  // shell. Con cristal es translúcido (y niri/Quickshell difuminan lo de detrás);
+  // sin cristal, sólido.
+
+  // Fondo de la ventana del panel. Con cristal, gris neutro: el fondo del tema
+  // (marrón en Liquid glass) no se usa aquí. Clásico no cambia.
+  readonly property color panelFill: glass ? "#121212" : background
+  // Fondo de la ventana del panel con cristal: un tinte oscuro neutro y casi
+  // opaco, para que el texto se lea como en una terminal (kitty) aunque haya
+  // algo luminoso detrás. El blur de niri sigue difuminando lo de atrás.
+  readonly property color windowTint: Qt.alpha("#101418", 0.84)
+
   property int _loadSeq: 0
   property int _wantedSeq: 0
 
@@ -86,6 +111,12 @@ Singleton {
     if (typeof obj.foreground === "string") root.foreground = obj.foreground
     if (typeof obj.accent === "string") root.accent = obj.accent
     if (typeof obj.muted === "string") root.muted = obj.muted
+    if (obj.glass !== undefined) root.glass = !!obj.glass
+    if (obj.glassBlur !== undefined) root.glassBlur = !!obj.glassBlur
+    if (typeof obj.glassOpacity === "number") root.glassOpacity = obj.glassOpacity
+    if (typeof obj.glassBorder === "number") root.glassBorder = obj.glassBorder
+    if (typeof obj.glassHighlight === "number") root.glassHighlight = obj.glassHighlight
+    if (typeof obj.glassTint === "number") root.glassTint = obj.glassTint
   }
 
   // Error y peligro. El MISMO rojo que el `Theme` de la shell, no uno parecido:
@@ -154,8 +185,8 @@ Singleton {
   // es el mismo tono con menos saturación y más claro; aquí sale con
   // alfa, que es lo que permite que funcione con cualquier acento que elija el
   // usuario sin tener que derivar un tono nuevo.
-  readonly property real accentSoft: 0.16   // primaryContainer
-  readonly property real accentMild: 0.28   // pressed / hover de un container
+  readonly property color accentSoft: Qt.alpha(root.accent, 0.16)   // primaryContainer
+  readonly property color accentMild: Qt.alpha(root.accent, 0.28)   // pressed / hover de un container
   readonly property real accentStrong: 0.42 // borde de un control activo
 
   // El "onPrimary": lo que se escribe ENCIMA de un relleno de acento. En un
@@ -267,12 +298,12 @@ Singleton {
   // Alto máximo de un desplegable: ocho filas. Caben en la tarjeta sin tapar el
   // campo que lo abre, y a partir de ahí la lista se desplaza.
   readonly property int dropdownMaxHeight: 8 * 40 + 7 * 2 + 8
-  readonly property int controlWidth: 360
+  readonly property int controlWidth: 320
   // Ancho que se garantiza primero a la etiqueta. Si la ventana se estrecha, el
   // control baja de 360 hasta dejar al texto 180 px; si también se agotaran,
   // prevalece la etiqueta antes que recortar u ocultar el control.
-  readonly property int labelMinWidth: 180
-  readonly property int controlWidthNarrow: 180
+  readonly property int labelMinWidth: 240
+  readonly property int controlWidthNarrow: 200
 
   // ══════════════════════════════════════════════════════════════════════════
   // CAPA DE ESTADO — M3

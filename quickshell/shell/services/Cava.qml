@@ -46,7 +46,8 @@ Singleton {
   function hold(): void { cava.watchers++ }
   function release(): void { cava.watchers = Math.max(0, cava.watchers - 1) }
 
-  readonly property bool active: Media.available && Media.playing
+  // En modo juego no se lanza `cava`: el espectro se queda a cero.
+  readonly property bool active: Media.available && Media.playing && !Settings.gamingMode
     && cava.watchers > 0
 
   readonly property string configFile: Quickshell.shellPath("config/cava.conf")

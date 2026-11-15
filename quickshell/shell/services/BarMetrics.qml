@@ -28,7 +28,7 @@ Singleton {
   // borde superior (y = 0) y el ajuste `islandTopMargin` no se aplica; en isla
   // se usa el ajuste de siempre. Toda la geometría vertical (barra, toasts,
   // popovers, posición de la isla) sale por aquí.
-  readonly property int top: Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin
+  readonly property int top: Settings.islandTopMargin
 
   // Aire horizontal interior: los módulos no tocan el borde redondeado.
   readonly property int inset: 14

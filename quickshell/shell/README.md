@@ -68,6 +68,54 @@ suavemente.
    Codifica en la GPU con `wf-recorder` (`h264_vaapi`), sin pasar por CPU —y una
    **ventana** la captura niri y la sigue (ver «Grabar una ventana»).
 
+## Temas
+
+Hay dos temas, y los dos **eligen sus colores igual**. El tema decide el modo
+visual (cristal o no) y el fondo; la paleta de texto, acento y atenuado la decide
+el interruptor **«Seguir al fondo»** del panel de ajustes (`colorsFromWallpaper`):
+
+| Tema | Cristal | Fondo | Colores de texto, acento y atenuado |
+| ---- | ------- | ----- | ------------------------------------ |
+| `default` (Clásico) | no | `#000000` | con «Seguir al fondo»: de la imagen. Sin él: la paleta fija (`#6fc2ff`…) |
+| `glass` (Liquid glass) | sí | `#18120e` | con «Seguir al fondo»: de la imagen. Sin él: los que tengas puestos a mano |
+
+Al encender «Seguir al fondo» la paleta se calcula en el acto, y luego se
+recalcula sola al cambiar de fondo. Si llega otra petición mientras matugen
+está calculando, se atiende en cuanto termina (no se pierde). El catálogo vive en
+`services/Themes.qml` y el tema activo se guarda en `config/settings.json`.
+
+```bash
+tema                 # muestra el tema y cuál está puesto
+tema glass           # aplica el tema (recalcula los colores si «Seguir al fondo» está puesto)
+tema current         # dice el tema actual
+```
+
+`tema` es un ejecutable de `~/.local/bin` que habla con el IPC de la shell; lo
+mismo se puede hacer sin él:
+
+```bash
+qs -c shell ipc call shell theme list
+qs -c shell ipc call shell theme glass
+```
+
+El panel de ajustes ofrece el mismo catálogo en **Apariencia → Temas**. Lo lee
+con `qs -c shell ipc call shell themes` (JSON) y aplica con el mismo verbo
+`theme`, así que no hay una segunda lista de temas que mantener: añadir uno en
+`Themes.qml` lo hace aparecer también en el panel.
+
+El cristal usa `components/widgets/GlassOverlay.qml`: fondo
+translúcido, degradado de luz, filos de 1 px y un reflejo radial que sigue al
+ratón. El blur real lo aporta niri por `ext-background-effect-v1`
+(`Settings.glassBlur`), recortado a la silueta del pill para que no difumine el
+escritorio entero.
+
+Los mandos del cristal se pueden tocar por separado sin cambiar de tema:
+
+```bash
+qs -c shell ipc call settings setValue glassOpacity 0.55
+qs -c shell ipc call settings setValue glassBlur false
+```
+
 ## Estructura
 
 ```
@@ -784,12 +832,6 @@ y se actualiza al vuelo).
 | `accent`                | Color del acento (barra e icono del OSD).          |
 | `muted`                 | Texto secundario.                                             |
 | `islandRadius`          | Radio del pill (px).                                          |
-| `islandShape`           | Forma del pill: `pill` (cápsula suelta con las cuatro        |
-|                         | esquinas redondeadas, por defecto) o `notch` (pegada al borde |
-|                         | superior, con forma de copa: los lados se abren hacia fuera   |
-|                         | al subir —más ancho pegado al borde y estrechándose hacia     |
-|                         | abajo— y las esquinas de abajo redondeadas; el margen         |
-|                         | superior no se aplica).                                       |
 | `islandPositionX`       | Posición horizontal del pill (0-100, % de ancho).             |
 | `islandTopMargin`       | Separación del borde superior (px).                           |
 | `islandBottomMargin`    | Banda reservada debajo del pill (px).                         |

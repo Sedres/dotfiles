@@ -114,11 +114,13 @@ Singleton {
   readonly property int winLeftX: root.winGap
 
   function islandZone(): int {
-    // En notch la isla se pega al borde superior (margen superior 0); en isla
-    // se usa el ajuste. Misma regla que la geometría del island (ver
-    // IslandWindow.topMargin / BarMetrics.top).
-    return (Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin)
-      + Settings.surfaceSizes.collapsed.height + Settings.islandBottomMargin;
+    // Lo mismo que reserva la capa del island (ver IslandWindow.pillZone): con
+    // «Ocultar sola» no reserva nada, y niri pone las ventanas desde arriba. Si
+    // aquí se sumara la banda, el marco del selector caería más abajo que la
+    // ventana real. En extendido la banda es la barra entera.
+    if (Settings.islandAutoHide) return 0;
+    var h = Settings.extendedBar ? BarMetrics.height : Settings.surfaceSizes.collapsed.height;
+    return BarMetrics.top + h + Settings.islandBottomMargin;
   }
 
   // Workspace activo directo desde `niri msg --json workspaces`: primero el

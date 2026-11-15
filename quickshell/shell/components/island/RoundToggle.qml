@@ -51,11 +51,19 @@ Item {
   property int textRightMargin: 12
 
   readonly property bool on: root.active
+  // Fila de ancho completo (Modo juego, Ethernet): ahí la flecha va centrada a la
+  // derecha y el texto deja sitio para ella. En los mosaicos de media anchura
+  // sigue en la esquina de siempre.
+  readonly property bool wideRow: root.width > 220
   readonly property bool usesMoon: root.kind === "night"
 
   // Los glifos viven en Glyphs: bluetooth y wifi los pintan también
   // BluetoothGlyph, NetIcon y QuickSettingsPanel, y el rayo StatusBubble.
+  // Un glifo propio para este tile (p. ej. el mando del modo juego), que gana a
+  // los del tipo. Vacío = el del tipo, como siempre.
+  property string glyphOverride: ""
   readonly property string glyph: {
+    if (root.glyphOverride !== "") return root.glyphOverride
     if (root.kind === "bluetooth")
       return root.connected ? Glyphs.bluetoothConnected : Glyphs.bluetooth
     if (root.kind === "ethernet") return Glyphs.ethernet
@@ -156,7 +164,7 @@ Item {
     anchors.left: bubble.right
     anchors.leftMargin: 12
     anchors.right: parent.right
-    anchors.rightMargin: root.textRightMargin
+    anchors.rightMargin: root.wideRow ? 44 : root.textRightMargin
     anchors.verticalCenter: parent.verticalCenter
     spacing: 2
 
@@ -193,10 +201,11 @@ Item {
   // siempre.
   Rectangle {
     id: chevronBadge
-    anchors.top: parent.top
+    anchors.top: root.wideRow ? undefined : parent.top
     anchors.topMargin: 10
+    anchors.verticalCenter: root.wideRow ? parent.verticalCenter : undefined
     anchors.right: parent.right
-    anchors.rightMargin: 10
+    anchors.rightMargin: root.wideRow ? 14 : 10
     width: 22
     height: 22
     radius: 11

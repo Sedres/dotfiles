@@ -229,11 +229,11 @@ Singleton {
     root.requestUpdate()
   }
 
-  // Red de seguridad: repregunta el estado cada 5 s (si nada ha cambiado,
+  // Red de seguridad: repregunta el estado cada 30 s (si nada ha cambiado,
   // `recompute` no publica nada y no hay coste). La reviviscencia del stream
   // vive en NiriEvents.
   Timer {
-    interval: 5000
+    interval: 30000
     running: true
     repeat: true
     onTriggered: root.requestUpdate()

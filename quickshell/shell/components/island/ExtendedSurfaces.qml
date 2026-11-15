@@ -1,5 +1,6 @@
 import QtQuick
 
+import qs.components.widgets
 import qs.services
 
 // Capa flotante del estilo EXTENDIDO: popovers, modales y toasts.
@@ -21,7 +22,7 @@ Item {
 
   property string outputName: ""
 
-  readonly property bool activeStyle: Settings.shellStyle === "extended"
+  readonly property bool activeStyle: Settings.extendedBar
   // Todas las pantallas tienen barra, pero popovers, modales y toasts solo se
   // dibujan en la salida activa.
   readonly property bool onThisOutput: BarLayout.activeOutput === root.outputName
@@ -169,9 +170,13 @@ Item {
       id: cardBg
       anchors.fill: parent
       radius: Math.min(BarMetrics.cardRadius, height / 2)
-      color: Settings.background
-      border.color: Theme.silhouette(Settings.foreground)
+      color: Settings.surface
+      border.color: Settings.glassActive ? Settings.glassEdge : Theme.silhouette(Settings.foreground)
       border.width: 1
+      GlassOverlay {
+        anchors.fill: parent
+        cornerRadius: Math.min(BarMetrics.cardRadius, parent.height / 2)
+      }
     }
 
     Item {
@@ -218,7 +223,7 @@ Item {
     if (toastModel.count >= 4) {
       var oldest = toastModel.get(toastModel.count - 1)
       toastModel.remove(toastModel.count - 1)
-      if (oldest.kind === "notif" && Settings.shellStyle === "extended"
+      if (oldest.kind === "notif" && Settings.extendedBar
           && Notifications.unreadCount > 0)
         Notifications.unreadCount--
     }
@@ -310,7 +315,7 @@ Item {
         Timer {
           property int toastId: model.id
           property string toastKind: model.kind
-          property int toastDuration: model.duration
+          property int toastDuration: model.duration ?? 0
           // El banner de notificación se retira solo con su cuenta atrás. El OSD
           // NO: lo gestiona el flag de cada servicio (Audio/Brightness →
           // Delayer → onOsdActiveChanged → removeToastsByKind), y ese flag se
@@ -325,7 +330,7 @@ Item {
               Notifications.closeCurrent()
             else {
               root.removeToast(toastId)
-              if (toastKind === "notif" && Settings.shellStyle === "extended"
+              if (toastKind === "notif" && Settings.extendedBar
                   && Notifications.unreadCount > 0)
                 Notifications.unreadCount--
             }
@@ -335,9 +340,13 @@ Item {
         Rectangle {
           anchors.fill: parent
           radius: Math.min(BarMetrics.cardRadius, height / 2)
-          color: Settings.background
-          border.color: Theme.silhouette(Settings.foreground)
+          color: Settings.surface
+          border.color: Settings.glassActive ? Settings.glassEdge : Theme.silhouette(Settings.foreground)
           border.width: 1
+          GlassOverlay {
+            anchors.fill: parent
+            cornerRadius: Math.min(BarMetrics.cardRadius, parent.height / 2)
+          }
         }
 
         OsdContent {
@@ -360,16 +369,18 @@ Item {
           anchors.fill: parent
           shown: model.kind === "notif"
           fadeDuration: 0
-          appName: model.appName
-          appIcon: model.appIcon
-          appIconPath: model.appIconPath
-          summary: model.summary
-          body: model.body
-          urgency: model.urgency
-          stripeColor: model.stripeColor
+          // Los toasts OSD no traen datos de notificación: se rellenan con valores
+          // neutros para que las propiedades tipadas no reciban `undefined`.
+          appName: model.appName ?? ""
+          appIcon: model.appIcon ?? ""
+          appIconPath: model.appIconPath ?? ""
+          summary: model.summary ?? ""
+          body: model.body ?? ""
+          urgency: model.urgency ?? 0
+          stripeColor: model.stripeColor ?? Settings.accent
           bannerProgress: 1
           selfProgress: true
-          duration: model.duration
+          duration: model.duration ?? 0
         }
 
         MouseArea {

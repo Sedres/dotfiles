@@ -1,4 +1,5 @@
 import QtQuick
+import Qt5Compat.GraphicalEffects
 import qs.services
 
 // Banner/toast de una notificación.
@@ -84,41 +85,15 @@ Item {
         sourceSize.height: 80
         fillMode: Image.PreserveAspectCrop
         visible: source !== "" && status === Image.Ready
-      }
-
-      // Recortado a círculo pintando las esquinas con el color del fondo (el
-      // `clip` de Rectangle no recorta al radio y los Shape/ShapePath no trazan
-      // bien en esta build de Qt — ver NotifRing, que por eso usa Canvas). La
-      // máscara pinta SIEMPRE: sobre la cápsula es invisible, sobre el icono
-      // pinta las esquinas. Rectángulo 42×42 con agujero circular de radio 20
-      // (relleno evenodd, 1 px más grande que el icono). Sin gate de
-      // visibilidad: un Canvas creado oculto no repinta al mostrarse.
-      Canvas {
-        id: appIconMask
-        anchors.centerIn: parent
-        x: -1; y: -1
-        width: 42; height: 42
-        antialiasing: true
-        onPaint: {
-          var ctx = getContext("2d")
-          ctx.clearRect(0, 0, 42, 42)
-          ctx.beginPath()
-          ctx.rect(0, 0, 42, 42)
-          ctx.moveTo(41, 21)
-          ctx.arc(21, 21, 20, 0, Math.PI * 2, false)
-          ctx.fillStyle = Settings.background
-          ctx.fill("evenodd")
-        }
-      }
-
-      // Un Canvas solo repinta cuando alguien se lo pide, y su `onPaint` lee
-      // `Settings.background`. Sin esto, cambiar el fondo en caliente dejaba la
-      // máscara recortando contra el color viejo (halo claro alrededor).
-      Connections {
-        target: Settings
-        ignoreUnknownSignals: true
-        function onBackgroundChanged() {
-          appIconMask.requestPaint()
+        // Recorte circular por máscara de capa: no pinta nada sobre la cápsula,
+        // así que no aparece ningún cuadro translúcido alrededor del icono.
+        layer.enabled: true
+        layer.effect: OpacityMask {
+          maskSource: Rectangle {
+            width: 40
+            height: 40
+            radius: 20
+          }
         }
       }
 

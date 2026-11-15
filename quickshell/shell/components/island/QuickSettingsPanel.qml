@@ -42,6 +42,12 @@ Item {
   // edita SU IP sin necesidad de estar conectado a ella.
   property string redProfile: ""
 
+  // Modo juego: el mosaico y la hoja pasan por aquí, para que hagan lo mismo.
+  // El script de niri lo lanza Settings al cambiar `gamingMode`.
+  function setGaming(on: bool): void {
+    Settings.set("gamingMode", on)
+  }
+
   // ── Tamaños de la vista "toggles" CALCULADOS, nunca a mano ────────────────
   // La altura total sale del contenido real de `togglesCol` (la cuadrícula de
   // tiles y las dos filas de slider): si cualquier pieza cambia de tamaño, la
@@ -198,15 +204,13 @@ Item {
         anchors.right: parent.right
         height: 64
         kind: "power"
+        glyphOverride: Glyphs.gameController
         active: Settings.gamingMode
         tint: Settings.gamingMode ? Theme.danger : Settings.accent
         label: "Modo juego"
         status: Settings.gamingMode ? "Activado" : "Desactivado"
-        onToggled: {
-            var nv = !Settings.gamingMode
-            Settings.set("gamingMode", nv)
-            Quickshell.execDetached(["sh", "-c", "~/.config/quickshell/shell/scripts/toggle_gaming_mode.sh " + (nv ? "on" : "off")])
-        }
+        onToggled: panel.setGaming(!Settings.gamingMode)
+        onSettingsRequested: panel.host.setView("juego")
       }
 
       // Ethernet aparece como una fila completa solo con el cable enchufado.
@@ -882,9 +886,14 @@ Item {
           }
 
           // ── Zona superior (60 px): señal + nombre + acción ─────────────────
+          // Anclado ARRIBA y con altura fija: si se usara `anchors.fill`, al
+          // desplegar la fila (116/146 px) esta zona crecería con ella y la
+          // señal/nombre se centrarían verticalmente sobre el campo de
+          // contraseña, solapándolo. Por eso solo se ancla a los lados y arriba.
           Item {
-            anchors.fill: parent
-            anchors.topMargin: 0
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
             height: 60
 
             MouseArea {
@@ -2079,6 +2088,82 @@ Item {
   // ═══════════════════════════════════════════════════════════════════════════
   //  VISTA: Rendimiento (hoja del clic derecho en el tile)
   // ═══════════════════════════════════════════════════════════════════════════
+  // ═══════════════════════════════════════════════════════════════════════════
+  //  VISTA: Modo juego (clic derecho en el mosaico)
+  //  Interruptor y lo que se apaga mientras está puesto. Las dos cosas que
+  //  cuestan de verdad son el cristal (blur y degradados) y el espectro de la
+  //  música; las animaciones se paran en niri y en la shell.
+  // ═══════════════════════════════════════════════════════════════════════════
+  Item {
+    anchors.fill: parent
+    visible: panel.view === "juego"
+
+    PanelHeader {
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.top: parent.top
+      title: "Modo juego"
+      showClose: true
+      onBack: () => panel.host.setView("toggles")
+      onClose: panel.host.collapse()
+    }
+
+    SheetHero {
+      anchors.top: parent.top
+      anchors.topMargin: 56
+      anchors.leftMargin: 16
+      anchors.rightMargin: 16
+      glyph: Glyphs.gameController
+      glyphFont: Theme.fontPhosphor
+      on: Settings.gamingMode
+      tint: Theme.danger
+      title: "Modo juego"
+      subtitle: Settings.gamingMode ? "Activado" : "Desactivado"
+      showSwitch: true
+      switchChecked: Settings.gamingMode
+      onToggled: panel.setGaming(!Settings.gamingMode)
+    }
+
+    SheetGroup {
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.top: parent.top
+      anchors.topMargin: 136
+      anchors.leftMargin: 16
+      anchors.rightMargin: 16
+      label: "Mientras está puesto"
+
+      Column {
+        width: parent.width
+        spacing: 8
+        Text {
+          width: parent.width
+          wrapMode: Text.WordWrap
+          text: "· Sin cristal ni desenfoque: la píldora y las superficies quedan sólidas"
+          textFormat: Text.PlainText
+          color: Settings.foreground
+          font.pixelSize: 12
+        }
+        Text {
+          width: parent.width
+          wrapMode: Text.WordWrap
+          text: "· Sin espectro de la música: no se lanza cava"
+          textFormat: Text.PlainText
+          color: Settings.foreground
+          font.pixelSize: 12
+        }
+        Text {
+          width: parent.width
+          wrapMode: Text.WordWrap
+          text: "· Sin animaciones, en niri y en la shell"
+          textFormat: Text.PlainText
+          color: Settings.foreground
+          font.pixelSize: 12
+        }
+      }
+    }
+  }
+
   Item {
     anchors.fill: parent
     visible: panel.view === "power"

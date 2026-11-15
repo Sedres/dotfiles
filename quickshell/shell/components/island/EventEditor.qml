@@ -184,11 +184,13 @@ Item {
   // ── Fondo de la hoja ─────────────────────────────────────────────────────
   Rectangle {
     anchors.fill: parent
-    color: Settings.background
+    color: Settings.surface
     radius: 16
     // Un pelo más alta que la tarjeta para que su borde de 1 px no se asome
     // por debajo al pintar encima.
     anchors.margins: 1
+    border.color: Settings.glassActive ? Settings.glassEdge : "transparent"
+    border.width: Settings.glassActive ? 1 : 0
   }
 
   // Come los clics que caen sobre la hoja para que no lleguen a la agenda de

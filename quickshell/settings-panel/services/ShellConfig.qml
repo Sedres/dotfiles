@@ -55,6 +55,20 @@ Singleton {
   //           activada, siempre.
   // ---------------------------------------------------------------------------
   property var defs: [
+    // ── Tema de la shell ──
+    // No guarda una clave suelta: aplica la paleta y el cristal enteros, así
+    // que este ajuste se manda al verbo `theme` de la shell (ver setValue) en
+    // vez de a `settings setValue`. El valor que se lee y se pinta es `theme`,
+    // la misma clave que usa la terminal (`tema`).
+    //
+    // `optionsFrom: "temas"` pide el catálogo por IPC a la shell, que es donde
+    // vive (shell/services/Themes.qml): añadir un tema allí lo hace aparecer
+    // aquí sin duplicar la lista en el panel.
+    { id: "theme", type: "enum", control: "dropdown", optionsFrom: "temas",
+      default: "default",
+      label: Lang.tr("set.theme"),
+      desc: Lang.tr("set.theme.d"),
+      section: "shell-themes" },
     // ── Generación de color a partir del fondo ──
     { id: "colores-del-fondo", type: "action", action: "colores-del-fondo",
       button: Lang.tr("set.colores-del-fondo.b"),
@@ -101,6 +115,23 @@ Singleton {
       label: Lang.tr("set.niriColorsFromWallpaper"),
       desc: Lang.tr("set.niriColorsFromWallpaper.d"),
       section: "shell-appearance" },
+    // Ajustes del cristal (los fija el tema, pero se pueden afinar aquí). `glass`
+    // en sí no tiene fila: lo decide el tema elegido arriba.
+    { id: "glassOpacity", type: "float", min: 0, max: 1, step: 0.05, decimals: 2,
+      label: Lang.tr("set.glassOpacity"), desc: Lang.tr("set.glassOpacity.d"),
+      section: "shell-appearance" },
+    { id: "glassTint", type: "float", min: 0, max: 1, step: 0.01, decimals: 2,
+      label: Lang.tr("set.glassTint"), desc: Lang.tr("set.glassTint.d"),
+      section: "shell-appearance" },
+    { id: "glassHighlight", type: "float", min: 0, max: 1, step: 0.01, decimals: 2,
+      label: Lang.tr("set.glassHighlight"), desc: Lang.tr("set.glassHighlight.d"),
+      section: "shell-appearance" },
+    { id: "glassBorder", type: "float", min: 0, max: 1, step: 0.01, decimals: 2,
+      label: Lang.tr("set.glassBorder"), desc: Lang.tr("set.glassBorder.d"),
+      section: "shell-appearance" },
+    { id: "glassBlur", type: "bool",
+      label: Lang.tr("set.glassBlur"), desc: Lang.tr("set.glassBlur.d"),
+      section: "shell-appearance" },
     // Intensidad recordada de la luz nocturna (0 = apagada). Se aplica al
     // instante al cambiarla y se propone al encender desde el panel rápido.
     { id: "nightIntensity", type: "int", min: 0, max: 100, step: 1,
@@ -125,45 +156,29 @@ Singleton {
       desc: "Desactiva animaciones de niri y notificaciones para máximo rendimiento.",
       section: "general" },
 
-    // ── Barra superior: aspecto ──
+    // ── Barra superior: estilo ──
     // Estilo de la barra superior: la píldora flotante de siempre o una barra
     // a todo el ancho. El alto solo se usa en la extendida; el pill se centra
     // dentro de ella y sigue midiendo lo que diga «Alto en reposo».
-    { id: "shellStyle", type: "enum", options: ["island", "extended"],
-      labels: [Lang.tr("set.shellStyle.o0"), Lang.tr("set.shellStyle.o1")],
+    { id: "shellStyle", type: "enum", options: ["island", "extended", "compact"],
+      labels: [Lang.tr("set.shellStyle.o0"), Lang.tr("set.shellStyle.o1"), Lang.tr("set.shellStyle.o2")],
       label: Lang.tr("set.shellStyle"),
       desc: Lang.tr("set.shellStyle.d"),
       section: "shell-island" },
-    // Forma y redondeo primero, que es lo que cambia el aspecto de la píldora.
-    { id: "islandShape", type: "enum", options: ["pill", "notch"],
-      labels: [Lang.tr("set.islandShape.o0"), Lang.tr("set.islandShape.o1")],
-      label: Lang.tr("set.islandShape"),
-      desc: Lang.tr("set.islandShape.d"),
-      section: "shell-island" },
-    { id: "islandRadius", type: "int", min: 0, max: 40, step: 1, label: Lang.tr("set.islandRadius"), subtitle: "px", section: "shell-island" },
-    // Colores de la barra y las superficies.
-    { id: "background", type: "color", uso: "fondo", label: Lang.tr("set.background"), desc: Lang.tr("set.background.d"), section: "shell-island" },
-    { id: "foreground", type: "color", uso: "texto", label: Lang.tr("set.foreground"), desc: Lang.tr("set.foreground.d"), section: "shell-island" },
-    { id: "accent",    type: "color", uso: "borde", label: Lang.tr("set.accent"), desc: Lang.tr("set.accent.d"), section: "shell-island" },
-    { id: "muted",     type: "color", uso: "texto", label: Lang.tr("set.muted"), desc: Lang.tr("set.muted.d"), section: "shell-island" },
-    // Cómo se ve la HORA en la píldora. Vive aquí, en la sección de la barra, y
-    // no en la del temporizador: la hora es la cara de la píldora, un ajuste de
-    // aspecto; el temporizador es una herramienta, y tenerla allí mezclaba el
-    // «cómo se ve» con el «qué hace».
-    { id: "clockFormat", type: "enum",
-      options: ["hh:mm", "hh:mm:ss", "HH:mm", "HH:mm:ss"],
-      label: Lang.tr("set.clockFormat"), desc: Lang.tr("set.clockFormat.d"), section: "shell-island" },
-    // Geometría: posición, márgenes y tamaños en reposo y desplegado (abajo, que se tocan menos).
-    { id: "islandPositionX", type: "int", min: 0, max: 100, step: 1, label: Lang.tr("set.islandPositionX"), subtitle: "%", desc: Lang.tr("set.islandPositionX.d"), section: "shell-island" },
-    { id: "islandTopMargin", type: "int", min: 0, max: 200, step: 1, label: Lang.tr("set.islandTopMargin"), subtitle: "px", section: "shell-island" },
-    { id: "islandBottomMargin", type: "int", min: 0, max: 200, step: 1, label: Lang.tr("set.islandBottomMargin"), subtitle: "px", desc: Lang.tr("set.islandBottomMargin.d"), section: "shell-island" },
-    { id: "islandCollapsedWidth", type: "int", min: 80, max: 400, step: 2, label: Lang.tr("set.islandCollapsedWidth"), subtitle: "px", section: "shell-island" },
-    { id: "islandCollapsedHeight", type: "int", min: 20, max: 80, step: 1, label: Lang.tr("set.islandCollapsedHeight"), subtitle: "px", section: "shell-island" },
-    { id: "islandExpandedWidth", type: "int", min: 120, max: 600, step: 5, label: Lang.tr("set.islandExpandedWidth"), subtitle: "px", section: "shell-island" },
-    { id: "islandExpandedHeight", type: "int", min: 44, max: 140, step: 2, label: Lang.tr("set.islandExpandedHeight"), subtitle: "px", desc: Lang.tr("set.islandExpandedHeight.d"), section: "shell-island" },
     { id: "extendedBarHeight", type: "int", min: 28, max: 80, step: 1, default: 38,
       label: Lang.tr("set.extendedBarHeight"), subtitle: "px",
       desc: Lang.tr("set.extendedBarHeight.d"),
+      section: "shell-island" },
+    // ── Barra superior: cuándo aparece ──
+    { id: "islandAutoHide", type: "bool",
+      label: Lang.tr("set.islandAutoHide"),
+      desc: Lang.tr("set.islandAutoHide.d"),
+      section: "shell-island" },
+    // Con la auto-ocultación, la isla se sube por encima de una ventana que cubre
+    // la pantalla (maximizada o a pantalla completa). Apagado, se esconde.
+    { id: "islandOverCover", type: "bool",
+      label: Lang.tr("set.islandOverCover"),
+      desc: Lang.tr("set.islandOverCover.d"),
       section: "shell-island" },
     // Las dos burbujas laterales del pill. Cada una con su modo, porque no
     // tienen por qué ir a la par: la de estado suele querer estar siempre y la
@@ -191,10 +206,29 @@ Singleton {
       desc: Lang.tr("set.islandWorkspaces.d"),
       section: "shell-island" },
     { id: "islandWorkspacesDuration", type: "int", min: 400, max: 5000, step: 100, label: Lang.tr("set.islandWorkspacesDuration"), subtitle: "ms", desc: Lang.tr("set.islandWorkspacesDuration.d"), section: "shell-island" },
-    { id: "islandAutoHide", type: "bool",
-      label: Lang.tr("set.islandAutoHide"),
-      desc: Lang.tr("set.islandAutoHide.d"),
-      section: "shell-island" },
+    // ── Barra superior: aspecto ──
+    // Redondeo de la píldora.
+    { id: "islandRadius", type: "int", min: 0, max: 40, step: 1, label: Lang.tr("set.islandRadius"), subtitle: "px", section: "shell-island" },
+    // Colores de la barra y las superficies.
+    { id: "background", type: "color", uso: "fondo", label: Lang.tr("set.background"), desc: Lang.tr("set.background.d"), section: "shell-island" },
+    { id: "foreground", type: "color", uso: "texto", label: Lang.tr("set.foreground"), desc: Lang.tr("set.foreground.d"), section: "shell-island" },
+    { id: "accent",    type: "color", uso: "borde", label: Lang.tr("set.accent"), desc: Lang.tr("set.accent.d"), section: "shell-island" },
+    { id: "muted",     type: "color", uso: "texto", label: Lang.tr("set.muted"), desc: Lang.tr("set.muted.d"), section: "shell-island" },
+    // Cómo se ve la HORA en la píldora. Vive aquí, en la sección de la barra, y
+    // no en la del temporizador: la hora es la cara de la píldora, un ajuste de
+    // aspecto; el temporizador es una herramienta, y tenerla allí mezclaba el
+    // «cómo se ve» con el «qué hace».
+    { id: "clockFormat", type: "enum",
+      options: ["hh:mm", "hh:mm:ss", "HH:mm", "HH:mm:ss"],
+      label: Lang.tr("set.clockFormat"), desc: Lang.tr("set.clockFormat.d"), section: "shell-island" },
+    // Geometría: posición, márgenes y tamaños en reposo y desplegado (abajo, que se tocan menos).
+    { id: "islandPositionX", type: "int", min: 0, max: 100, step: 1, label: Lang.tr("set.islandPositionX"), subtitle: "%", desc: Lang.tr("set.islandPositionX.d"), section: "shell-island" },
+    { id: "islandTopMargin", type: "int", min: 0, max: 200, step: 1, label: Lang.tr("set.islandTopMargin"), subtitle: "px", section: "shell-island" },
+    { id: "islandBottomMargin", type: "int", min: 0, max: 200, step: 1, label: Lang.tr("set.islandBottomMargin"), subtitle: "px", desc: Lang.tr("set.islandBottomMargin.d"), section: "shell-island" },
+    { id: "islandCollapsedWidth", type: "int", min: 80, max: 400, step: 2, label: Lang.tr("set.islandCollapsedWidth"), subtitle: "px", section: "shell-island" },
+    { id: "islandCollapsedHeight", type: "int", min: 20, max: 80, step: 1, label: Lang.tr("set.islandCollapsedHeight"), subtitle: "px", section: "shell-island" },
+    { id: "islandExpandedWidth", type: "int", min: 120, max: 600, step: 5, label: Lang.tr("set.islandExpandedWidth"), subtitle: "px", section: "shell-island" },
+    { id: "islandExpandedHeight", type: "int", min: 44, max: 140, step: 2, label: Lang.tr("set.islandExpandedHeight"), subtitle: "px", desc: Lang.tr("set.islandExpandedHeight.d"), section: "shell-island" },
     // ── Fondos ──
     { id: "wallpaperDir", type: "string", picker: "dir", label: Lang.tr("set.wallpaperDir"), desc: Lang.tr("set.wallpaperDir.d"), section: "shell-wallpapers" },
     { id: "islandWallpaperWidth", type: "int", min: 480, max: 1000, step: 20, label: Lang.tr("set.islandWallpaperWidth"), subtitle: "px", section: "shell-wallpapers" },
@@ -359,8 +393,12 @@ Singleton {
   // conectado a ellos, así que ponerles un control sería ofrecer un interruptor
   // que no hace nada.
   property var nav: [
+    { id: "shell-home", title: Lang.tr("sec.home.t"), icon: "squares-four",
+      desc: Lang.tr("sec.home.d") },
     { id: "general", title: Lang.tr("sec.general.t"), icon: "sliders-horizontal",
       desc: Lang.tr("sec.general.d") },
+    { id: "shell-themes", title: Lang.tr("sec.themes.t"), icon: "sparkle",
+      desc: Lang.tr("sec.themes.d") },
     { id: "shell-island", title: Lang.tr("sec.island.t"), icon: "pill",
       desc: Lang.tr("sec.island.d") },
     { id: "shell-appearance", title: Lang.tr("sec.appearance.t"), icon: "palette",
@@ -451,7 +489,16 @@ Singleton {
     return null
   }
 
+  // Inicio no es dueña de ningún ajuste: muestra una selección de los que más
+  // se tocan, que siguen viviendo en su página. Los valores son los mismos, así
+  // que cambiar uno aquí se refleja en su página y al revés.
+  readonly property var homeIds: [
+    "shellStyle", "islandAutoHide", "islandStatusBubbles", "islandMediaBubbles",
+    "osdDuration", "notifyDuration"
+  ]
+
   function defsOf(sectionId: string): var {
+    if (sectionId === "shell-home") return root.homeIds.slice()
     var out = []
     for (var i = 0; i < root.defs.length; i++)
       if (root.defs[i].section === sectionId) out.push(root.defs[i].id)
@@ -490,14 +537,33 @@ Singleton {
     // La shell convierte el tipo por su cuenta; se le pasa SIEMPRE texto.
     var v = String(value)
     if (v === "" && (d.type === "int" || d.type === "float")) return
-    // Reflejo optimista: la fila se repinta al instante y la lectura de
-    // confirmación llega un instante después.
-    root.values = Object.assign({}, root.values, { [id]: _typed(d, v) })
+
+    // El tema no es una clave suelta: `theme` solo es el nombre, y aplicarlo
+    // toca siete campos (paleta + cristal). Se manda al verbo `theme`, que los
+    // escribe de una vez con `Settings.setMany`; con `settings setValue` la
+    // paleta se quedaría como estaba y solo cambiaría la etiqueta.
+    if (id === "theme") {
+      if (v === "") return
+      root._refleja(id, v)
+      Quickshell.execDetached(["qs", "-c", "shell", "ipc", "call",
+                               "shell", "theme", v])
+      return
+    }
+
+    root._refleja(id, _typed(d, v))
+    Quickshell.execDetached(["qs", "-c", "shell", "ipc", "call",
+                             "settings", "setValue", id, v])
+  }
+
+  // Reflejo optimista (la fila se repinta al instante), marca de escritura
+  // propia y relectura de confirmación. Lo comparten el camino normal
+  // (`settings setValue`) y el del tema (`theme`), que escriben por vías
+  // distintas pero confirman igual: leyendo el archivo que dejó la shell.
+  function _refleja(id: string, value: var): void {
+    root.values = Object.assign({}, root.values, { [id]: value })
     var pend = Object.assign({}, root._ownPending)
     pend[id] = Date.now()
     root._ownPending = pend
-    Quickshell.execDetached(["qs", "-c", "shell", "ipc", "call",
-                             "settings", "setValue", id, v])
     // La shell escribe con tmp+mv; a los ~200 ms el archivo ya es el nuevo.
     confirmTimer.restart()
   }

@@ -14,7 +14,7 @@ Item {
   property var environment: undefined
 
   // true mientras el proceso está vivo.
-  readonly property bool running: proc.running
+  readonly property bool running: proc.running === true
 
   // Señal con el stdout completo (con saltos de línea) al terminar.
   signal finished(string output, int exitCode)

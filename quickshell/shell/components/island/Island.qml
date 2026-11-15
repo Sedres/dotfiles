@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 
 import qs.components.widgets
@@ -27,6 +28,8 @@ Item {
   // isla sí se ve en el estilo isla). `barMode` es la parte del contrato que
   // le toca a este fichero.
   property bool barMode: false
+
+  readonly property bool compact: Settings.shellStyle === "compact"
 
   readonly property bool osd: !root.barMode
     && (Audio.osdActive || Brightness.osdActive || Notifications.osdActive)
@@ -278,7 +281,7 @@ Item {
     // En la barra extendida los espacios están SIEMPRE a la vista: el aviso
     // transitorio sobra y, además, encenderlo apagaría la barra un momento en
     // cada cambio de workspace.
-    if (Settings.shellStyle === "extended") return
+    if (Settings.extendedBar) return
     var n = Workspaces.forOutput(root.outputName).length
     if (Settings.islandWorkspaces === "off") return
     if (Settings.islandWorkspaces === "auto" && n <= 1) return
@@ -370,7 +373,21 @@ Item {
     ? Theme.danger
     : Settings.accent
 
-  width: Settings.surfaceSizes.collapsed.width
+  // Ancho del pill en reposo: el de serie, o el que pida el contenido compacto
+  // (en compacta el pill se ajusta exacto al contenido).
+  readonly property real pillWidth: root.compact
+    ? faceBox.compactMinWidth
+    : Settings.surfaceSizes.collapsed.width
+  onPillWidthChanged: if (root.compact) Settings.compactPillWidth = root.pillWidth
+  Component.onCompleted: if (root.compact) Settings.compactPillWidth = root.pillWidth
+
+  width: root.pillWidth
+  // En compacta el ancho cambia al empezar o parar la música (espectro frente a
+  // estado separado): se anima en reposo para que no salte.
+  Behavior on width {
+    enabled: root.compact && root.state === "pill"
+    NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+  }
   height: Settings.surfaceSizes.collapsed.height
 
   // ¿El ratón está encima del island? Lo leen las burbujas laterales en su
@@ -412,54 +429,35 @@ Item {
   // lee siempre como `root.capsuleRadius`: estando declarado DENTRO de la cámara
   // `capsule` la referencia `root.` apuntaba al item raíz, no a la cámara, así que
   // la radio salía `undefined` y las esquinas que se fijaban por defecto quedaban
-  // sin redondear: en pill la cápsula se veía cuadrada y en notch (radio 0 en las
-  // esquinas de arriba) las de abajo nunca se redondeaban → ni modo notch ni pill,
-  // y encima se quedaba cuadrado.
+  // sin redondear: la cápsula se veía cuadrada.
   readonly property int capsuleRadius: root.door && (root.notif || root.power || root.wallpaper || root.launcherMorph || root.clipboard || root.emoji || root.calc || root.timer || root.record)
     ? Settings.islandNotifRadius : Settings.islandRadius
 
-  // Path Bézier de la silueta del notch (copa/gota): borde superior plano (la
-  // copa se pega al borde superior) y fondo redondeado en el tramo inferior,
-  // estrechándose hacia abajo como una gota. Se dibuja con curvas Bézier
-  // (Shape + ShapePath + PathSvg) al estilo del Convex del repo Minflair, que
-  // es la referencia de forma «orgánica» de esta shell.
-  function islandNotchPath(w: real, h: real): string {
-    if (w <= 0 || h <= 0) return ""
-    const r = Math.min(capsuleRadius, h / 2)
-    const k = r * 0.5523
-    const W = w
-    const H = h
-    // Gota: `a` estrecha el fondo respecto del borde superior (el cuerpo se
-    // estrecha hacia abajo). 0 = copa plana, >0 = gota que se afina hacia abajo.
-    const a = Math.min(10, W * 0.06)
-    const Wr = W - a
-    return [
-      "M 0 0",
-      "L " + W + " 0",
-      "L " + Wr + " " + (H - r),
-      "C " + Wr + " " + (H - k) + " " + (Wr - k) + " " + H + " " + (Wr - r) + " " + H,
-      "L " + (a + r) + " " + H,
-      "C " + (a + k) + " " + H + " " + a + " " + (H - k) + " " + a + " " + (H - r),
-      "Z"
-    ].join(" ")
-  }
 
   Rectangle {
     id: capsule
     anchors.fill: parent
-    topLeftRadius: Settings.islandShape === "notch" ? 0 : root.capsuleRadius
-    topRightRadius: Settings.islandShape === "notch" ? 0 : root.capsuleRadius
+    topLeftRadius: root.capsuleRadius
+    topRightRadius: root.capsuleRadius
     bottomLeftRadius: root.capsuleRadius
     bottomRightRadius: root.capsuleRadius
-    color: root.flat ? "transparent" : Settings.background
-    // En notch la silueta la pinta el Shape de abajo (path Bézier al estilo
-    // Convex del repo minflair); el borde pasa a su stroke y aquí queda neutro.
-    border.color: root.flat || Settings.islandShape === "notch"
+    color: root.flat ? "transparent" : Settings.surface
+    border.color: root.flat
       ? "transparent"
-      : (Notifications.unreadCount > 0 ? Settings.accent : Theme.silhouette(Settings.foreground))
-    border.width: root.flat || Settings.islandShape === "notch" ? 0
+      : (Notifications.unreadCount > 0
+          ? Settings.accent
+          : (Settings.glassActive ? Settings.glassEdge : Theme.silhouette(Settings.foreground)))
+    border.width: root.flat ? 0
       : (Notifications.unreadCount > 0 ? 2 : 1)
     clip: true
+
+    // Cristal líquido: degradado, filos y reflejo del ratón. Va el PRIMERO
+    // para quedar debajo del contenido del pill (las caras, los hosts y los
+    // morphs se declaran después).
+    GlassOverlay {
+      anchors.fill: parent
+      cornerRadius: root.capsuleRadius
+    }
     // El contenido de cada morph se recorta a la cápsula (clip: true).
     Behavior on topLeftRadius {
       NumberAnimation { duration: Settings.osdMorphDuration; easing.type: Easing.OutCubic }
@@ -472,27 +470,6 @@ Item {
     }
     Behavior on bottomRightRadius {
       NumberAnimation { duration: Settings.osdMorphDuration; easing.type: Easing.OutCubic }
-    }
-
-    // ── Silueta del notch: path Bézier al estilo Convex del repo minflair ───
-    // La copa se dibuja con Shape + ShapePath + PathSvg (igual que el Convex:
-    // «organic curved frames») y no con radios de esquina. Mientras el shape sea
-    // notch, el borde lo lleva este stroke y el fondo el fill; el Rectangle queda
-    // neutro en el borde (ver arriba) y solo aporta fondo y clip.
-    Shape {
-      id: notchSilhouette
-      anchors.fill: parent
-      visible: Settings.islandShape === "notch"
-      preferredRendererType: Shape.CurveRenderer
-      ShapePath {
-        fillColor: root.flat ? "transparent" : Settings.background
-        strokeWidth: root.flat ? 0 : (Notifications.unreadCount > 0 ? 2 : 1)
-        strokeColor: root.flat ? "transparent"
-          : (Notifications.unreadCount > 0 ? Settings.accent : Theme.silhouette(Settings.foreground))
-        PathSvg {
-          path: root.islandNotchPath(capsule.width, capsule.height)
-        }
-      }
     }
 
     // ── Estado pill: las DOS caras (la hora y la grabación) ──────────────────
@@ -508,8 +485,10 @@ Item {
     // por medio—, no antes: al abrir con la pill escondida la píldora emerge con
     // su hora puesta y las caras no se apagan hasta que el morph empieza (ver la
     // PUERTA arriba y en los `states`).
-    FaceBox {
-      island: root
+     FaceBox {
+       id: faceBox
+       island: root
+       compact: root.compact
     }
 
     // Clic en el pill (estado pill): abre la vista "hoy". Solo cuando no hay
@@ -769,8 +748,8 @@ Item {
     width: Settings.surfaceSizes.collapsed.width / 2
     height: Settings.surfaceSizes.collapsed.height
     radius: Settings.islandRadius
-    color: Settings.background
-    border.color: Theme.silhouette(Settings.foreground)
+    color: Settings.surface
+    border.color: Settings.glassActive ? Settings.glassEdge : Theme.silhouette(Settings.foreground)
     border.width: 1
     x: root.width / 2 - width - root.splitOffset * root.splitTravel
     y: (root.height - height) / 2
@@ -781,8 +760,8 @@ Item {
     width: Settings.surfaceSizes.collapsed.width / 2
     height: Settings.surfaceSizes.collapsed.height
     radius: Settings.islandRadius
-    color: Settings.background
-    border.color: Theme.silhouette(Settings.foreground)
+    color: Settings.surface
+    border.color: Settings.glassActive ? Settings.glassEdge : Theme.silhouette(Settings.foreground)
     border.width: 1
     x: root.width / 2 + root.splitOffset * root.splitTravel
     y: (root.height - height) / 2
@@ -841,7 +820,7 @@ Item {
         && !root.system)
       PropertyChanges {
         target: root
-        width: Settings.surfaceSizes.collapsed.width
+        width: root.pillWidth
         height: Settings.surfaceSizes.collapsed.height
       }
     },

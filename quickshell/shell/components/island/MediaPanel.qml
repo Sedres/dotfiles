@@ -148,9 +148,10 @@ Item {
     }
 
     // Velo oscuro translúcido: la portada se intuye pero el contenido respira.
+    // Con cristal el velo es más ligero: si tapa casi todo, el cristal no se ve.
     Rectangle {
       anchors.fill: parent
-      color: Qt.alpha(Settings.background, 0.72)
+      color: Qt.alpha(Settings.background, Settings.glassActive ? 0.45 : 0.72)
     }
     // Oscurecido hacia la derecha, donde viven el título y el artista: la
     // portada se ve a la izquierda y el texto se lee sobre cualquier imagen.

@@ -46,7 +46,7 @@ Singleton {
 
   Process {
     id: stream
-    command: ["niri", "msg", "--json", "event-stream"]
+    command: ["setpriv", "--pdeathsig", "TERM", "--", "niri", "msg", "--json", "event-stream"]
     // `running` hay que pedirlo expresamente: en Quickshell un Process no
     // arranca solo.
     running: true

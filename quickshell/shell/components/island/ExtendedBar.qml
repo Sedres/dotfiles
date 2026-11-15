@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Shapes
+import qs.components.widgets
 import qs.services
 
 // Fondo y piezas de la barra EXTENDIDA: una sola cápsula a todo el ancho de la
@@ -37,21 +39,23 @@ Item {
     id: bg
     anchors.fill: parent
     // Mismo lenguaje que la cápsula del island: el radio del ajuste, acotado a
-    // media altura para que una barra baja siga leyéndose como una píldora. En
-    // notch las esquinas de arriba se pegan al borde (radio 0) y solo las de
-    // abajo se redondean, igual que la cápsula del island con forma de copa.
+    // media altura para que una barra baja siga leyéndose como una píldora.
     readonly property int barRadius: Math.min(Settings.islandRadius, height / 2)
-    topLeftRadius: Settings.islandShape === "notch" ? 0 : barRadius
-    topRightRadius: Settings.islandShape === "notch" ? 0 : barRadius
+    topLeftRadius: barRadius
+    topRightRadius: barRadius
     bottomLeftRadius: barRadius
     bottomRightRadius: barRadius
-    color: Settings.background
+    color: Settings.surface
     // El borde se queda neutro: el aviso de notificaciones sin leer ya no
     // recorre toda la barra (demasiado aparatoso en una barra persistente) y
     // se reduce a un punto de acento anclado al reloj, que es quien abre
     // «Hoy» y donde se limpia el contador.
-    border.color: Theme.silhouette(Settings.foreground)
+    border.color: Settings.glassActive ? Settings.glassEdge : Theme.silhouette(Settings.foreground)
     border.width: 1
+    GlassOverlay {
+      anchors.fill: parent
+      cornerRadius: bg.barRadius
+    }
     opacity: root.shown ? 1 : 0
     visible: opacity > 0.01
     Behavior on opacity {

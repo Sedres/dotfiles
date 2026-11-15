@@ -1,5 +1,6 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
+import qs.components.widgets
 import qs.services
 
 // Burbuja de medios (espejo IZQUIERDO de la burbuja de estado, junto al pill):
@@ -27,13 +28,13 @@ Item {
 
   Behavior on width {
     NumberAnimation {
-      duration: 380
+      duration: Settings.osdMorphDuration
       easing.type: Easing.OutCubic
     }
   }
   Behavior on height {
     NumberAnimation {
-      duration: 380
+      duration: Settings.osdMorphDuration
       easing.type: Easing.OutCubic
     }
   }
@@ -72,18 +73,27 @@ Item {
     }
   }
 
+  // Radio real de la silueta (disco en reposo, panel al expandir). La máscara
+  // de blur de IslandWindow lo lee: si no coincide con el dibujo, el blur se
+  // sale de las esquinas o se queda como elipse.
+  readonly property real silhouetteRadius: shell.radius
+
   // ── Silueta: disco en reposo, panel al expandir (morph como el pill) ────────
   Rectangle {
     id: shell
     anchors.fill: parent
     radius: root.expanded ? 32 : width / 2
-    color: Settings.background
-    border.color: Theme.silhouette(Settings.foreground)
+    color: Settings.surface
+    border.color: Settings.glassActive ? Settings.glassEdge : Theme.silhouette(Settings.foreground)
     border.width: 1
     clip: true
+    GlassOverlay {
+      anchors.fill: parent
+      cornerRadius: shell.radius
+    }
     Behavior on radius {
       NumberAnimation {
-        duration: 380
+        duration: Settings.osdMorphDuration
         easing.type: Easing.OutCubic
       }
     }

@@ -4,7 +4,7 @@
 - `shell.qml`: punto de entrada, IpcHandler, integración de superficies.
 - `components/island/`: UI del pill y sus superficies (PowerMenu, WallpaperMenu, LauncherMenu, ...).
 - `components/widgets/`: widgets reutilizables (StdioProcess, LevelBar, ...).
-- `services/`: singletons (Settings, Theme, Surfaces, Audio, ...).
+- `services/`: singletons (Settings, Theme, Themes, Surfaces, Audio, ...).
 - `scripts/`: binarios y scripts auxiliares (bluenight, system_usage.sh, smoke_test.sh).
 
 ## Convenciones
@@ -14,6 +14,13 @@
 - Dimensiones del pill por superficie: `Settings.surfaceSizes.<nombre>.{width,height}`.
 - Procesos cortos: usar `components/widgets/StdioProcess.qml`.
 - Colores/fuentes no configurables: `Theme.qml`. Configurables: `Settings.qml`.
+- Temas: `Themes.qml` es solo el catálogo (paleta + cristal). El tema activo y sus
+  valores se guardan en `Settings`; los componentes leen `Settings.surface`,
+  `Settings.glassEdge`, etc., nunca `Settings.background` a pelo, para que el
+  mismo widget sirva en modo opaco y en modo cristal.
+- El cristal decorativo vive en `components/widgets/GlassOverlay.qml`; el blur
+  real (opcional) se pide en `IslandWindow.qml` con `BackgroundEffect.blurRegion`.
+- Cambiar de tema: `qs -c shell ipc call shell theme <nombre>` (o `tema <nombre>`).
 
 ## Smoke test
 Ejecutar `shell/scripts/smoke_test.sh` (arranca la shell 6 s y comprueba que no se cae).

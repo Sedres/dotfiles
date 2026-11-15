@@ -272,10 +272,12 @@ Singleton {
       Quickshell.execDetached(["sh", "-c", "env -u DISPLAY " + term + " " + quoted.join(" ")])
     } else {
       root.menuActive = false
-      // Se pasa el argv tal cual, sin shell: ni quoting ni inyección.
-      // `env -u DISPLAY`: las apps nativas wayland (winit) caen al backend X11
-      // cuando DISPLAY está en el entorno y el cursor lo pinta Xwayland.
-      const cmd = ["env", "-u", "DISPLAY"]
+      // Stremio es Qt5/X11: necesita DISPLAY para conectar con Xwayland.
+      // Para el resto se quita DISPLAY para que las apps wayland nativas no
+      // caigan al backend X11 (y el cursor no lo pinte Xwayland).
+      const needsDisplay = String(command[0] || "").toLowerCase().indexOf("stremio") !== -1
+      // Stremio es Qt5/X11: necesita DISPLAY=:1 (Xwayland) para arrancar.
+      const cmd = needsDisplay ? ["env", "DISPLAY=:1"] : ["env", "-u", "DISPLAY"]
       for (var j = 0; j < command.length; j++) cmd.push(command[j])
       Quickshell.execDetached(cmd)
     }

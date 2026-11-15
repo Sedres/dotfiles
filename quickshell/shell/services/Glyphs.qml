@@ -49,6 +49,7 @@ Singleton {
   // la isla no puedan divergir.
   readonly property string ethernet: String.fromCodePoint(0xF0317)        // md-lan
   readonly property string lightning: String.fromCodePoint(0xE2DE)        // ph-lightning
+  readonly property string gameController: String.fromCodePoint(0xE26E)   // ph-game-controller
   readonly property string mic: String.fromCodePoint(0xE326)              // ph-microphone
   readonly property string micOff: String.fromCodePoint(0xE328)           // ph-microphone-slash
   // Pantalla/monitor: md-monitor. Lo usan la card de monitor de la hoja

@@ -1,9 +1,0 @@
-*.log
-/tmp/
-
-# Sondas de depuración temporales: se quedan en disco, pero no en el repo.
-probe-*.qml
-
-# Caché de bytecode de Python. Sin esto el repo lleva dentro un .pyc atado a
-# la versión local de CPython, que no sirve para nada y ensucia cada diff.
-__pycache__/

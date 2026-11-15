@@ -1,4 +1,5 @@
 import QtQuick
+import qs.components.widgets
 import qs.services
 
 // Burbuja de estado satélite (estilo "status circle" del iPhone Duo) que se
@@ -28,8 +29,10 @@ Item {
   width: root.expanded ? Panel.panelWidth : 36
   height: root.expanded ? Panel.expandedHeight : 36
 
-  Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-  Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+  // Misma duración y curva que la forma de la isla (ver Island `radius`): la
+  // burbuja y la isla se transforman a la vez, no cada una a su ritmo.
+  Behavior on width { NumberAnimation { duration: Settings.osdMorphDuration; easing.type: Easing.OutCubic } }
+  Behavior on height { NumberAnimation { duration: Settings.osdMorphDuration; easing.type: Easing.OutCubic } }
 
   // ── API ────────────────────────────────────────────────────────────────────
   function open(initialView: string): void {
@@ -55,16 +58,25 @@ Item {
     root.collapse()
   }
 
+  // Radio real de la silueta (disco en reposo, panel al expandir). La máscara
+  // de blur de IslandWindow lo lee: si no coincide con el dibujo, el blur se
+  // sale de las esquinas o se queda como elipse.
+  readonly property real silhouetteRadius: shell.radius
+
   // ── Silueta: disco en reposo, panel al expandir (morph como el pill) ────────
   Rectangle {
     id: shell
     anchors.fill: parent
     radius: root.expanded ? Settings.islandNotifRadius : width / 2
-    color: Settings.background
-    border.color: Theme.silhouette(Settings.foreground)
+    color: Settings.surface
+    border.color: Settings.glassActive ? Settings.glassEdge : Theme.silhouette(Settings.foreground)
     border.width: 1
     clip: true
-    Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    GlassOverlay {
+      anchors.fill: parent
+      cornerRadius: shell.radius
+    }
+    Behavior on radius { NumberAnimation { duration: Settings.osdMorphDuration; easing.type: Easing.OutCubic } }
   }
 
   // ── Capa círculo (reposo) ───────────────────────────────────────────────────
@@ -171,7 +183,9 @@ Item {
       width: Panel.panelWidth
       height: Panel.expandedHeight
       anchors.top: parent.top
-      anchors.left: parent.left
+      // En compacta la burbuja crece desde el centro del pill: el contenido va
+      // centrado dentro de ella para que no se deslice al crecer.
+      x: Settings.shellStyle === "compact" ? (parent.width - width) / 2 : 0
       host: root
       view: root.view
       opacity: root.expanded ? 1 : 0

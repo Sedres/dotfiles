@@ -7,6 +7,15 @@
   "accent": "#6fc2ff",
   "muted": "#8b95a5",
 
+  "_comentario_tema": "Tema activo del catálogo de services/Themes.qml (default, rosa, frost, noir) y mandos del cristal. Con glass=false no se pinta la capa de cristal y todo queda como antes.",
+  "theme": "default",
+  "glass": false,
+  "glassOpacity": 0.68,
+  "glassBorder": 0.18,
+  "glassHighlight": 0.10,
+  "glassTint": 0.08,
+  "glassBlur": true,
+
   "shellStyle": "island",
   "extendedBarHeight": 38,
   "islandPositionX": 50,

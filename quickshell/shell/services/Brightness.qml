@@ -51,7 +51,7 @@ Singleton {
   // KERNEL por cada cambio real del subsistema backlight.
   Process {
     id: udevProcess
-    command: ["udevadm", "monitor", "--kernel", "--subsystem", "backlight"]
+    command: ["setpriv", "--pdeathsig", "TERM", "--", "udevadm", "monitor", "--kernel", "--subsystem", "backlight"]
     stdout: SplitParser {
       onRead: (data) => brightness.onUdevEvent(data)
     }
@@ -178,7 +178,7 @@ Singleton {
     // (apagar y encender `osdActive` relanzaría el giro del icono en cada
     // paso de brillo); solo se refrescan nivel y temporizador.
     if (!brightness.osdActive) {
-      if (Settings.shellStyle !== "extended") {
+      if (!Settings.extendedBar) {
         if (Notifications.osdActive) Notifications.interrupt()
         else Surfaces.supersede()
         if (Notifications.interrupted) Surfaces.closeAll()

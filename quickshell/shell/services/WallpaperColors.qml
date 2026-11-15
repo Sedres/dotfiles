@@ -206,6 +206,9 @@ Singleton {
   // que es lo único que cambia.
   readonly property string lastError: root._error
   property bool running: false
+  readonly property string matugenTty: Quickshell.env("HOME") + "/.local/bin/matugen-tty"
+  property bool _pendiente: false
+  property bool _pendienteForce: false
   property string _error: ""
   property string _out: ""
 
@@ -224,6 +227,17 @@ Singleton {
   // como tres palabras pegadas.
   property string report: ""
 
+  // Fin de un cálculo, sea con éxito o con error. Si durante el cálculo llegó
+  // otra petición, se lanza ahora con la configuración que haya en ese momento.
+  function _terminar(): void {
+    root.running = false
+    if (!root._pendiente) return
+    var fuerza = root._pendienteForce
+    root._pendiente = false
+    root._pendienteForce = false
+    root.apply(fuerza)
+  }
+
   // ── Aplicar ─────────────────────────────────────────────────────────────────
   // Devuelve enseguida: matugen tarda medio segundo en leer la imagen, y leer un
   // JPEG entero no es cosa de un clic. Quien llama se entera por `running`, por
@@ -233,10 +247,20 @@ Singleton {
   // tenga; el enganche al cambio de fondo pasa sin él y solo se mueve si el
   // interruptor está activo.
   function apply(force: bool): void {
-    if (root.running) return
+    if (root.running) {
+      // Ya hay un cálculo en marcha: se apunta la petición y se atiende al
+      // terminar. Antes se descartaba, y un cambio de fondo o de tema durante
+      // el cálculo dejaba la paleta de la imagen anterior.
+      root._pendiente = true
+      root._pendienteForce = root._pendienteForce || force
+      return
+    }
     if (!force && !Settings.colorsFromWallpaper) return
 
-    var fondo = String(Settings.wallpaper || "")
+    // El fondo que de verdad está en pantalla (swaybg) manda sobre el que
+    // recuerda `Settings`: si no coinciden, la paleta tiene que salir de la
+    // imagen que se ve, no de la última que se persistió.
+    var fondo = String(Wallpapers.current || Settings.wallpaper || "")
     if (fondo === "") {
       root._error = "No hay ningún fondo puesto"
       return
@@ -333,7 +357,7 @@ Singleton {
     id: sonda
     onExited: (code, status) => {
       if (code !== 0) {
-        root.running = false
+        root._terminar()
         root._error = "Matugen no está instalado (sudo pacman -S matugen)"
         return
       }
@@ -342,7 +366,7 @@ Singleton {
       // de si hay color. Si lo hay, `gen` vuelve a correr con el tipo del usuario
       // (ver su `onExited`).
       root._fase = "smart"
-      gen.command = ["/home/sedres/.local/bin/matugen-tty", "image", root.sourceFile,
+      gen.command = [root.matugenTty, "image", root.sourceFile,
                      "--json", "hex",
                      "--mode", "dark",
                      "--type", "scheme-smart"].concat(root._mandoCriterio())
@@ -377,23 +401,23 @@ Singleton {
 
     onExited: (code, status) => {
       if (root._error !== "") {
-        root.running = false
+        root._terminar()
         return
       }
       if (root._out.trim() === "") {
-        root.running = false
+        root._terminar()
         root._error = "Matugen no está instalado (sudo pacman -S matugen)"
         return
       }
       if (code !== 0) {
-        root.running = false
+        root._terminar()
         console.warn("matugen terminó con el código", code)
         root._error = "Matugen ha fallado sin decir por qué"
         return
       }
       var col = root._colores(root._out)
       if (!col) {
-        root.running = false
+        root._terminar()
         return
       }
       if (root._fase === "smart") {
@@ -407,7 +431,7 @@ Singleton {
         // Tiene color: se vuelve a preguntar, ahora con el tipo del usuario.
         root._fase = "tipo"
         root._out = ""
-        gen.command = ["/home/sedres/.local/bin/matugen-tty", "image", root.sourceFile,
+        gen.command = [root.matugenTty, "image", root.sourceFile,
                        "--json", "hex",
                        "--mode", "dark",
                        "--type", "scheme-" + root.tipoSeguro(root.schemeType)]
@@ -436,7 +460,6 @@ Singleton {
       return null
     }
     var c = obj ? obj.colors : null
-    console.warn("DEBUG _colores primary:", c && c.primary ? JSON.stringify(c.primary).substr(0,80) : "NULL")
     if (!c) {
       root._error = "El esquema no trae los papeles de Material"
       return null
@@ -486,7 +509,7 @@ Singleton {
       hechos.push(mapa[i][2] + "=" + String(col))
     }
 
-    root.running = false
+    root._terminar()
     if (hechos.length === 0) {
       root._error = "El esquema no traía los tres colores"
       return

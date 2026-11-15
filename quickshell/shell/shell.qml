@@ -107,6 +107,26 @@ ShellRoot {
       return "ok"
     }
 
+    // Temas de la shell:
+    //   qs -c shell ipc call shell theme list
+    //   qs -c shell ipc call shell theme glass
+    // El catálogo y la aplicación viven en services/Themes.qml; aquí solo se
+    // expone para que la terminal (función `tema`) y cualquier script puedan
+    // cambiarlo sin tocar la shell.
+    function theme(action: string): string {
+      return Themes.apply(action)
+    }
+
+    // Catálogo de temas en JSON, para que el panel de ajustes lo pinte sin
+    // duplicar la lista: añadir un tema en services/Themes.qml lo hace aparecer
+    // allí. `theme` sigue siendo el verbo de aplicación; este solo lee.
+    //   qs -c shell ipc call shell themes
+    function themes(): string {
+      return JSON.stringify(Themes.catalog.map(function(t) {
+        return { id: t.id, label: t.label, hint: t.hint, glass: t.glass }
+      }))
+    }
+
     // Pantalla de bloqueo de la shell:
     //   qs -c shell ipc call shell lock lock | unlock | toggle | state
     // "unlock" es el desbloqueo animado; "state" no toca nada.

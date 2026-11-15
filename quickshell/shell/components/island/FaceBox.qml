@@ -11,6 +11,20 @@ Item {
   // porque el valor por defecto es false.
   property bool barMode: false
 
+  // Modo compacto: muestra batería, red y espectro musical dentro del pill.
+  property bool compact: false
+
+  // Ancho del contenido compacto: lo que ocupan sus hijos en fila, con 12 px de
+  // aire a cada lado. Sin espectro (no suena nada) la fila es más corta y el
+  // pill se encoge con ella, sin hueco vacío a la izquierda.
+  // Lo que ocupa cada lado del centro: el mayor de los dos grupos.
+  readonly property real compactSide: Math.max(compactSpectrum.visible ? compactSpectrum.width : compactNet.width, compactRight.implicitWidth)
+  // Ancho del pill: la fila compacta con 8 px de aire a cada lado.
+  readonly property int compactStep: Math.max(0, Math.min(10, Math.floor(Battery.level / 10)))
+  readonly property real compactMinWidth: root.compact
+    ? Math.ceil(compactRow.width + 30)
+    : 0
+
   readonly property real faceHeight: root.barMode
     ? root.height : Settings.surfaceSizes.collapsed.height
   readonly property real faceSize: root.barMode
@@ -33,6 +47,7 @@ Item {
   // hacen más altos y esta y los recentra; sin el Behavior darían un salto.
   Text {
     id: clock
+    visible: !root.compact
     anchors.horizontalCenter: parent.horizontalCenter
     y: (root.faceHeight - height) / 2
     text: Time.time
@@ -44,6 +59,128 @@ Item {
     Behavior on y { NumberAnimation { duration: Theme.durMorph; easing.type: Easing.OutCubic } }
     Behavior on opacity { NumberAnimation { duration: 130 } }
     Behavior on scale { NumberAnimation { duration: Theme.durMorph; easing.type: Easing.OutCubic } }
+  }
+
+  // ── Modo compacto ───────────────────────────────────────────────────────
+  // La hora va en el centro exacto del pill. A la izquierda, el espectro cuando
+  // suena música. A la derecha, el mismo conjunto que la burbuja de estado: el
+  // wifi dentro de un anillo que marca la batería, y el porcentaje al lado.
+  Item {
+    id: compactRow
+    visible: root.compact && !island.faceOn
+    anchors.centerIn: parent
+    height: root.faceHeight
+    width: root.compactSide * 2 + compactClock.implicitWidth + 36
+
+    // Sin música, el wifi va a la izquierda y la batería a la derecha. Con
+    // música, la izquierda es el espectro y la derecha el conjunto del anillo.
+    NetIcon {
+      id: compactNet
+      opacity: !Media.available ? 1 : 0
+      scale: !Media.available ? 1 : 0.5
+      visible: opacity > 0.01
+      Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+      Behavior on scale { NumberAnimation { duration: 460; easing.type: Easing.OutBack } }
+      anchors.right: compactClock.left
+      anchors.rightMargin: 18
+      anchors.verticalCenter: parent.verticalCenter
+      width: 16
+      height: 16
+    }
+
+    MediaSpectrum {
+      id: compactSpectrum
+      opacity: Media.available ? 1 : 0
+      scale: Media.available ? 1 : 0.5
+      visible: opacity > 0.01
+      Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+      Behavior on scale { NumberAnimation { duration: 460; easing.type: Easing.OutBack } }
+      anchors.right: compactClock.left
+      anchors.rightMargin: 18
+      anchors.verticalCenter: parent.verticalCenter
+      width: 22
+      height: 14
+      tint: Settings.accent
+      active: Media.available
+      live: true
+      count: 4
+      from: 1
+      to: 8
+    }
+
+    Text {
+      id: compactClock
+      anchors.centerIn: parent
+      text: Time.time
+      color: Settings.foreground
+      font.pixelSize: 15
+      font.letterSpacing: 0.4
+      font.weight: Font.DemiBold
+      textFormat: Text.PlainText
+    }
+
+    Row {
+      id: compactRight
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      height: 26
+      spacing: 5
+
+      // Sin música: solo la batería (el wifi ya está a la izquierda).
+      Text {
+        opacity: !Media.available ? 1 : 0
+        scale: !Media.available ? 1 : 0.5
+        visible: opacity > 0.01
+        Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 460; easing.type: Easing.OutBack } }
+        height: parent.height
+        verticalAlignment: Text.AlignVCenter
+        text: Battery.charging || Battery.acOnline
+          ? Glyphs.mdBatteryCharging[root.compactStep]
+          : Glyphs.mdBattery[root.compactStep]
+        font.family: Theme.fontSymbols
+        font.pixelSize: 16
+        color: Battery.level < 20 ? Theme.danger : Settings.foreground
+        textFormat: Text.PlainText
+      }
+
+      Item {
+        opacity: Media.available ? 1 : 0
+        scale: Media.available ? 1 : 0.5
+        visible: opacity > 0.01
+        Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 460; easing.type: Easing.OutBack } }
+        width: 28
+        height: 28
+
+        BatteryArc {
+          anchors.fill: parent
+        }
+
+        // El glifo del NetIcon es de 16 px fijos: se reduce con `scale` para
+        // que quepa dentro del anillo sin sobresalir.
+        NetIcon {
+          anchors.centerIn: parent
+          width: 16
+          height: 16
+          scale: 0.8
+        }
+
+        // Rayo de carga en el hueco del anillo, igual que en la burbuja.
+        Text {
+          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.bottom: parent.bottom
+          font.family: Theme.fontPhosphor
+          font.pixelSize: 8
+          text: Glyphs.lightning
+          color: Settings.foreground
+          z: 3
+          opacity: (Battery.acOnline || Battery.charging) ? 1 : 0
+          Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+          textFormat: Text.PlainText
+        }
+      }
+    }
   }
 
   // (Badge eliminado: ahora el pill muestra un borde de acento cuando hay

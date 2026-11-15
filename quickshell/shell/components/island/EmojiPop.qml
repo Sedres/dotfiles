@@ -92,12 +92,13 @@ Item {
     grid.positionViewAtIndex(grid.currentIndex, GridView.Contain)
   }
 
-  // ── Fondo opaco + traga-clics ──────────────────────────────────────────────
+  // ── Fondo del tema + traga-clics ───────────────────────────────────────────
+  // `Settings.surface` es translúcido con cristal y opaco sin él.
   Rectangle {
     anchors.fill: parent
     radius: 12
-    color: Settings.background
-    border.color: Qt.alpha(Settings.foreground, 0.12)
+    color: Settings.surface
+    border.color: Settings.glassActive ? Settings.glassEdge : Qt.alpha(Settings.foreground, 0.12)
     border.width: 1
     MouseArea { anchors.fill: parent }
   }

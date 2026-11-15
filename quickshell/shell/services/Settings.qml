@@ -50,6 +50,25 @@ Singleton {
   // del acento, no solo su intensidad.
   readonly property string defaultColorSchemePrefer: "dominant"
 
+  // ── Tema y cristal ────────────────────────────────────────────────────────
+  // `theme` es el nombre del tema activo (ver services/Themes.qml). Es lo que
+  // permite volver a aplicarlo al arrancar y saber cuál está puesto sin
+  // comparar colores. Los temas están en services/Themes.qml.
+  readonly property string defaultTheme: "default"
+  // `glass` enciende la capa de cristal líquido (fondo translúcido + brillo +
+  // borde claro). Los demás valores son los mandos del cristal:
+  //   opacity    cuánto tapa el fondo (0 = invisible, 1 = opaco)
+  //   border     alfa del filo claro
+  //   highlight  alfa del brillo superior
+  //   tint       alfa del tinte del acento que se mezcla en el cristal
+  //   blur       pide blur real al compositor (ext-background-effect-v1)
+  readonly property bool defaultGlass: false
+  readonly property real defaultGlassOpacity: 0.68
+  readonly property real defaultGlassBorder: 0.18
+  readonly property real defaultGlassHighlight: 0.10
+  readonly property real defaultGlassTint: 0.08
+  readonly property bool defaultGlassBlur: true
+
   // OJO: aquí NO viven los colores ni las fuentes de la shell. Los `default*` de
   // arriba son solo los valores de partida de lo que el usuario puede tocar, y
   // su copia ya guardada manda sobre ellos. Lo que NO es configurable (el rojo de
@@ -75,7 +94,6 @@ Singleton {
   readonly property int defaultIslandCollapsedHeight: 36
   readonly property int defaultIslandBottomMargin: 2
   readonly property int defaultIslandRadius: 18
-  readonly property string defaultIslandShape: "pill"
   // Burbujas laterales del island (la de estado a la derecha, la de medios a
   // la izquierda), cada una con su modo:
   //   "auto"   la de estado se enseña si hay red o batería; la de medios, solo
@@ -100,6 +118,7 @@ Singleton {
   // ratón a su franja. Mientras está escondida deja de reservar su banda, así
   // que las ventanas suben y usan todo el alto. Apagado, está siempre.
   readonly property bool defaultIslandAutoHide: false
+  readonly property bool defaultIslandOverCover: true
 
   // OSD (estado expandido)
   //
@@ -349,6 +368,32 @@ Singleton {
   property color foreground: settings.defaultForeground
   property color accent: settings.defaultAccent
   property color muted: settings.defaultMuted
+  // Tema activo y mandos del cristal. Ver services/Themes.qml para el catálogo
+  // y la sección «Tema y cristal» de arriba para el significado de cada mando.
+  property string theme: settings.defaultTheme
+  property bool glass: settings.defaultGlass
+  // El cristal que se PINTA: el de la preferencia, apagado en modo juego. La
+  // preferencia (`glass`) no cambia, así que al salir del modo juego vuelve.
+  readonly property bool glassActive: glass && !gamingMode
+  property real glassOpacity: settings.defaultGlassOpacity
+  property real glassBorder: settings.defaultGlassBorder
+  property real glassHighlight: settings.defaultGlassHighlight
+  property real glassTint: settings.defaultGlassTint
+  property bool glassBlur: settings.defaultGlassBlur
+
+  // ── Colores derivados del cristal ─────────────────────────────────────────
+  // Las superficies que hacen de «cristal» leen SIEMPRE de aquí, no de
+  // `background` a pelo: así el mismo componente sirve para el tema opaco y
+  // para el translúcido sin saber cuál está puesto. `surface` es el relleno;
+  // `glassEdge` es el filo y `glassTintColor` el tinte del acento, que salen
+  // del foreground/acento para que un tema claro también funcione.
+  readonly property color surface: glassActive
+    ? Qt.alpha(settings.background, settings.glassOpacity)
+    : settings.background
+  readonly property color glassEdge: Qt.rgba(settings.foreground.r,
+    settings.foreground.g, settings.foreground.b, settings.glassBorder)
+  readonly property color glassTintColor: Qt.alpha(settings.accent,
+    settings.glassTint)
   // Cuando está activo, cambiar de fondo vuelve a calcular los tres colores de
   // arriba desde la imagen nueva (WallpaperColors). El fondo NO se toca: el
   // negro puro es una decisión tuya, no un papel que la imagen pueda saber.
@@ -362,6 +407,11 @@ Singleton {
   property string colorSchemePrefer: settings.defaultColorSchemePrefer
 
   property string shellStyle: settings.defaultShellStyle
+  // La barra a todo el ancho (Extendida).
+  readonly property bool extendedBar: shellStyle === "extended"
+  // Ancho real del pill en modo compacto (lo publica el island; lo leen los
+  // catchers para situar los paneles que salen centrados sobre él).
+  property real compactPillWidth: 150
   property int extendedBarHeight: settings.defaultExtendedBarHeight
   property int islandPositionX: settings.defaultIslandPositionX
   property int islandTopMargin: settings.defaultIslandTopMargin
@@ -369,12 +419,14 @@ Singleton {
   property int islandCollapsedHeight: settings.defaultIslandCollapsedHeight
   property int islandBottomMargin: settings.defaultIslandBottomMargin
   property int islandRadius: settings.defaultIslandRadius
-  property string islandShape: settings.defaultIslandShape
   property string islandStatusBubbles: settings.defaultIslandStatusBubbles
   property string islandMediaBubbles: settings.defaultIslandMediaBubbles
   property string islandWorkspaces: settings.defaultIslandWorkspaces
   property int islandWorkspacesDuration: settings.defaultIslandWorkspacesDuration
   property bool islandAutoHide: settings.defaultIslandAutoHide
+  // Con auto-ocultación y una ventana que cubre la pantalla, la isla se sube a la
+  // capa overlay (ver IslandWindow, `raisedOverCover`). Apagado, se esconde como antes.
+  property bool islandOverCover: settings.defaultIslandOverCover
 
   property int islandExpandedWidth: settings.defaultIslandExpandedWidth
   property int islandExpandedHeight: settings.defaultIslandExpandedHeight
@@ -493,6 +545,18 @@ Singleton {
     settings.save()
   }
 
+  // Aplica varios valores y guarda UNA vez. Lo usa `Themes.apply()`: cambiar de
+  // tema toca siete campos (paleta + cristal) y persistirlos de uno en uno
+  // escribiría el JSON ocho veces, con el FileView releyéndolo en mitad del
+  // cambio y el tema aplicándose a medias.
+  function setMany(values: var): void {
+    if (values === null || values === undefined) return
+    for (var key in values) {
+      if (settings[key] !== undefined) settings[key] = values[key]
+    }
+    settings.save()
+  }
+
   // ---------------------------------------------------------------------------
   // Persistencia
   // ---------------------------------------------------------------------------
@@ -504,6 +568,13 @@ Singleton {
       foreground: settings.foreground.toString(),
       accent: settings.accent.toString(),
       muted: settings.muted.toString(),
+      theme: settings.theme,
+      glass: settings.glass,
+      glassOpacity: settings.glassOpacity,
+      glassBorder: settings.glassBorder,
+      glassHighlight: settings.glassHighlight,
+      glassTint: settings.glassTint,
+      glassBlur: settings.glassBlur,
       shellStyle: settings.shellStyle,
       extendedBarHeight: settings.extendedBarHeight,
       islandPositionX: settings.islandPositionX,
@@ -512,12 +583,12 @@ Singleton {
       islandCollapsedHeight: settings.islandCollapsedHeight,
       islandBottomMargin: settings.islandBottomMargin,
       islandRadius: settings.islandRadius,
-      islandShape: settings.islandShape,
       islandStatusBubbles: settings.islandStatusBubbles,
       islandMediaBubbles: settings.islandMediaBubbles,
       islandWorkspaces: settings.islandWorkspaces,
       islandWorkspacesDuration: settings.islandWorkspacesDuration,
       islandAutoHide: settings.islandAutoHide,
+      islandOverCover: settings.islandOverCover,
       islandExpandedWidth: settings.islandExpandedWidth,
       islandExpandedHeight: settings.islandExpandedHeight,
       osdDuration: settings.osdDuration,
@@ -592,6 +663,13 @@ Singleton {
     if (obj.foreground !== undefined) settings.foreground = obj.foreground
     if (obj.accent !== undefined) settings.accent = obj.accent
     if (obj.muted !== undefined) settings.muted = obj.muted
+    if (obj.theme !== undefined) settings.theme = String(obj.theme)
+    if (obj.glass !== undefined) settings.glass = !!obj.glass
+    if (obj.glassOpacity !== undefined) settings.glassOpacity = Math.max(0, Math.min(1, Number(obj.glassOpacity)))
+    if (obj.glassBorder !== undefined) settings.glassBorder = Math.max(0, Math.min(1, Number(obj.glassBorder)))
+    if (obj.glassHighlight !== undefined) settings.glassHighlight = Math.max(0, Math.min(1, Number(obj.glassHighlight)))
+    if (obj.glassTint !== undefined) settings.glassTint = Math.max(0, Math.min(1, Number(obj.glassTint)))
+    if (obj.glassBlur !== undefined) settings.glassBlur = !!obj.glassBlur
     if (obj.shellStyle !== undefined) settings.shellStyle = String(obj.shellStyle)
     if (obj.extendedBarHeight !== undefined) settings.extendedBarHeight = obj.extendedBarHeight
     if (obj.islandPositionX !== undefined) settings.islandPositionX = obj.islandPositionX
@@ -600,12 +678,12 @@ Singleton {
     if (obj.islandCollapsedHeight !== undefined) settings.islandCollapsedHeight = obj.islandCollapsedHeight
     if (obj.islandBottomMargin !== undefined) settings.islandBottomMargin = obj.islandBottomMargin
     if (obj.islandRadius !== undefined) settings.islandRadius = obj.islandRadius
-    if (obj.islandShape !== undefined) settings.islandShape = String(obj.islandShape)
     if (obj.islandStatusBubbles !== undefined) settings.islandStatusBubbles = String(obj.islandStatusBubbles)
     if (obj.islandMediaBubbles !== undefined) settings.islandMediaBubbles = String(obj.islandMediaBubbles)
     if (obj.islandWorkspaces !== undefined) settings.islandWorkspaces = String(obj.islandWorkspaces)
     if (obj.islandWorkspacesDuration !== undefined) settings.islandWorkspacesDuration = obj.islandWorkspacesDuration
     if (obj.islandAutoHide !== undefined) settings.islandAutoHide = !!obj.islandAutoHide
+    if (obj.islandOverCover !== undefined) settings.islandOverCover = !!obj.islandOverCover
     if (obj.islandExpandedWidth !== undefined) settings.islandExpandedWidth = obj.islandExpandedWidth
     if (obj.islandExpandedHeight !== undefined) settings.islandExpandedHeight = obj.islandExpandedHeight
     if (obj.osdDuration !== undefined) settings.osdDuration = obj.osdDuration

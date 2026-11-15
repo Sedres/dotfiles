@@ -46,6 +46,26 @@ Singleton {
   // Búsqueda. Vacía = sin filtro. Con texto, el nav se reconstruye para dejar
   // solo las secciones que tienen alguna fila que case, y se dicen cuántas.
   property string query: ""
+  // Modo avanzado: por defecto oculto, para no abrumar. Cuando está apagado
+  // solo se muestran los ajustes "simples" (los que un usuario normal toca).
+  property bool advancedMode: false
+  // Secciones consideradas avanzadas (sus ajustes se ocultan en modo simple).
+  //
+  // OJO con las secciones de niri: NO van aquí. «Ventanas» y «Teclado» se
+  // componen SOLO de secciones de niri (layout/decor/navigation y
+  // kb/mouse/touchpad), así que ocultarlas dejaba esos dos apartados visibles en
+  // la barra pero sin una sola sección dentro: se abría el galón y no aparecía
+  // nada, y la página se quedaba en la sección anterior. El modo simple esconde
+  // páginas secundarias de la shell, no los ajustes de escritorio de todos los
+  // días; una fila suelta que sí sea avanzada puede marcarse con `advanced:
+  // true` y `visibleDefs` la filtra.
+  readonly property var advancedSections: ["shell-binds", "shell-power",
+    "niri-startup", "fx", "shell-record", "shell-shots", "shell-panels"]
+  property var collapsedGroups: ({})
+  property var _undoStack: []
+  property bool _undoing: false
+  property var _redoStack: []
+  property bool _redoing: false
 
   // Filtro "solo los que he cambiado". Nace de que ya existe el ↺ por fila: sin
   // este filtro, una sesión con doce ajustes tocados y cuarenta sin tocar obliga
@@ -149,13 +169,19 @@ Singleton {
       id: "apariencia",
       title: Lang.tr("nav.apariencia"),
       icon: "palette",
-      secciones: ["shell-appearance", "shell-island", "shell-wallpapers", "fx"]
+      secciones: ["shell-themes", "shell-appearance", "shell-wallpapers"]
+    },
+    {
+      id: "barra",
+      title: Lang.tr("nav.barra"),
+      icon: "pill",
+      secciones: ["shell-island", "shell-panels"]
     },
     {
       id: "ventanas",
       title: Lang.tr("nav.ventanas"),
       icon: "app-window",
-      secciones: ["layout", "decor", "navigation"]
+      secciones: ["layout", "decor", "fx", "navigation", "niri-monitors"]
     },
     {
       id: "teclado",
@@ -173,7 +199,7 @@ Singleton {
       id: "herramientas",
       title: Lang.tr("nav.herramientas"),
       icon: "toolbox",
-      secciones: ["shell-launcher", "shell-panels", "shell-time", "shell-record", "shell-shots"]
+      secciones: ["shell-launcher", "shell-time", "shell-record", "shell-shots"]
     },
     {
       id: "sistema",
@@ -263,7 +289,13 @@ Singleton {
       if (grp.id !== groupId) continue
       for (var s = 0; s < grp.sections.length; s++) {
         var sec = grp.sections[s]
-        if (!root.searching && !root.onlyModified) { out.push(sec); continue }
+        if (!root.searching && !root.onlyModified) {
+          // En modo simple se ocultan las secciones avanzadas para que no
+          // aparezcan vacías (el botón "Mostrar avanzados" las reactiva).
+          if (root.advancedMode || root.advancedSections.indexOf(sec.id) < 0)
+            out.push(sec)
+          continue
+        }
         var ids = root.defsOf(sec.id)
         for (var i = 0; i < ids.length; i++) {
           var d = root.defById(ids[i])
@@ -314,6 +346,19 @@ Singleton {
         out.push(ids[i])
       }
     }
+    // Modo simple: ocultar ajustes avanzados (a menos que se busque, para
+    // que sigan encontrándose por nombre).
+    if (!root.advancedMode && !root.searching) {
+      var filtered = []
+      var advSec = root.advancedSections.indexOf(sectionId) >= 0
+      for (var k = 0; k < out.length; k++) {
+        var d = root.defById(out[k])
+        if (advSec) continue
+        if (d && d.advanced === true) continue
+        filtered.push(out[k])
+      }
+      out = filtered
+    }
     return out
   }
 
@@ -361,6 +406,16 @@ Singleton {
       members: ["language", "nightIntensity"]
     },
 
+    "bar-style": {
+      title: Lang.tr("card.bar-style"), icon: "pill", slider: false, link: false,
+      desc: Lang.tr("card.bar-style.d"),
+      members: ["shellStyle", "extendedBarHeight"]
+    },
+    "island-behave": {
+      title: Lang.tr("card.island-behave"), icon: "pill", slider: false, link: false,
+      desc: Lang.tr("card.island-behave.d"),
+      members: ["islandAutoHide", "islandOverCover", "islandStatusBubbles", "islandMediaBubbles", "islandWorkspaces", "islandWorkspacesDuration"]
+    },
     "palette": {
       title: Lang.tr("card.palette"), icon: "palette", slider: false, link: false,
       desc: Lang.tr("card.palette.d"),
@@ -373,14 +428,10 @@ Singleton {
     "island-look": {
       title: Lang.tr("card.island-look"), icon: "pill", slider: false, link: false,
       desc: Lang.tr("card.island-look.d"),
-      // Forma + radio + formato: TODO es "cómo se ve", y la forma nueva
-      // (`islandShape`) se sube aquí junto al radio en vez de ir de paso como
-      // fila suelta — arriba, junto a lo que cambia la silueta, y los tamaños
-      // (island-rest / island-open) siguen abajo, que son lo que se toca menos.
-      members: ["islandShape", "islandRadius", "clockFormat"]
+      // Radio + formato de la hora: TODO es "cómo se ve".
+      members: ["islandRadius", "clockFormat"]
     },
-    // Posición y márgenes: dónde se pinta la isla y el hueco que deja abajo
-    // (el "arriba y abajo" del ajuste: superior en notch = 0, inferior = banda).
+    // Posición y márgenes: dónde se pinta la isla y el hueco que deja abajo.
     "island-place": {
       title: Lang.tr("card.island-place"), icon: "pill", slider: false, link: false,
       desc: Lang.tr("card.island-place.d"),
@@ -396,11 +447,6 @@ Singleton {
       title: Lang.tr("card.island-open"), icon: "arrows-out", slider: true, link: true,
       desc: Lang.tr("card.island-open.d"),
       members: ["islandExpandedWidth", "islandExpandedHeight"]
-    },
-    "island-behave": {
-      title: Lang.tr("card.island-behave"), icon: "pill", slider: false, link: false,
-      desc: Lang.tr("card.island-behave.d"),
-      members: ["islandAutoHide", "islandStatusBubbles", "islandMediaBubbles", "islandWorkspaces", "islandWorkspacesDuration"]
     },
     "launcher": {
       title: Lang.tr("card.launcher"), icon: "squares-four", slider: true, link: true,
@@ -603,8 +649,11 @@ Singleton {
     var width = availableWidth > 0 ? availableWidth : Theme.controlWidth
     var seg = Math.floor((width - 8) / d.options.length)
     var budget = Math.floor((seg - 12) / 8.4)
-    for (var i = 0; i < d.options.length; i++)
-      if (String(d.options[i]).length > budget) return false
+    for (var i = 0; i < d.options.length; i++) {
+      var lab = (d.labels && d.labels[i] !== undefined) ? d.labels[i] : d.options[i]
+      // Medir la etiqueta real, no el valor crudo (que puede ser más corto).
+      if (String(lab).length > budget) return false
+    }
     return true
   }
 
@@ -631,6 +680,12 @@ Singleton {
         if (d.section !== sectionId) continue
         if (root.onlyModified && !root.isModified(id)) continue
         if (root.searching && !root._matches(d, sectionId)) continue
+        // Modo simple: saltar avanzados.
+        if (!root.advancedMode && !root.searching) {
+          var advSec = root.advancedSections.indexOf(sectionId) >= 0
+          if (advSec) continue
+          if (d.advanced === true) continue
+        }
         live.push(id)
       }
       // Un grupo al que le queda un solo miembro se disuelve: el sentido de la
@@ -924,6 +979,17 @@ Singleton {
   // que se ha borrado debe seguir leyéndose, aunque no se pueda elegir otra vez.
   function optionsOf(d: var): var {
     if (d === null || d === undefined) return []
+    // El catálogo de temas viene de la shell y conserva SU orden. Si la clave
+    // guardada no está en la lista (catálogo cambiado a mano), se añade al
+    // final para que el desplegable pueda enseñar el valor actual en vez de
+    // quedarse en blanco; el rótulo cae al propio id porque no hay uno para
+    // esa posición.
+    if (d.optionsFrom === "temas") {
+      var ids = Catalogos.temas
+      var actual = String(root.storedValueOf(d.id) || "")
+      if (actual !== "" && ids.indexOf(actual) < 0) return ids.concat([actual])
+      return ids
+    }
     if (d.options !== undefined) return d.options
     if (d.optionsFrom === undefined) return []
     var lista = Catalogos[d.optionsFrom] || []
@@ -941,6 +1007,9 @@ Singleton {
   function labelsOf(d: var): var {
     if (d === null || d === undefined) return []
     if (d.labels !== undefined) return d.labels
+    // Los temas traen su rótulo de la shell en paralelo a los ids; las demás
+    // listas vivas (fuentes, cursores, terminales) se leen bien solas.
+    if (d.optionsFrom === "temas") return Catalogos.temasRotulos
     // Las listas vivas no traen rótulo: son nombres de fuente, de tema o de
     // terminal, que se leen bien solos.
     return []
@@ -957,11 +1026,40 @@ Singleton {
     return root._flipped(root.defById(id), root.storedValueOf(id))
   }
 
+  // Escribe un valor ya en forma ALMACENADA (sin invertir). Lo usan deshacer,
+  // rehacer y restaurar, que trabajan con valores del archivo, no de la UI.
+  function _setStored(id: string, storedValue: var): void {
+    if (root._isShell(id)) ShellConfig.setValue(id, storedValue)
+    else NiriConfig.setValue(id, storedValue)
+  }
+
   function setValue(id: string, value: var): void {
     var d = root.defById(id)
+    if (!d) return
+    // Validación en la frontera: rechazar claves desconocidas, valores no
+    // finitos, enums fuera de opciones y rangos fuera de min/max.
+    if (d.type === "int" || d.type === "float") {
+      var n = Number(value)
+      if (!isFinite(n)) return
+      if (d.min !== undefined && n < d.min) return
+      if (d.max !== undefined && n > d.max) return
+    }
+    if (d.type === "enum" && d.options !== undefined) {
+      if (d.options.indexOf(String(value)) < 0) return
+    }
     var v = root._flipped(d, value)
-    if (root._isShell(id)) ShellConfig.setValue(id, v)
-    else NiriConfig.setValue(id, v)
+    if (!root._undoing && !root._redoing) {
+      var prev = root.storedValueOf(id)
+      if (String(prev) !== String(v)) {
+        var stack = root._undoStack.slice()
+        stack.push({ id: id, prev: prev })
+        if (stack.length > 50) stack.shift()
+        root._undoStack = stack
+        // Un cambio nuevo invalida el rehacer.
+        root._redoStack = []
+      }
+    }
+    root._setStored(id, v)
 
     // `after`: la acción que este ajuste dispara al escribirse, y solo con el
     // valor que diga `afterOn` (por defecto, encenderlo). Es lo que hace que el
@@ -977,6 +1075,45 @@ Singleton {
         && String(value) === String(d.afterOn !== undefined ? d.afterOn : true)) {
       root.runAction(d.after)
     }
+  }
+
+  function undo(): bool {
+    if (root._undoStack.length === 0) return false
+    var stack = root._undoStack.slice()
+    var last = stack.pop()
+    root._undoStack = stack
+    // Guardar el valor actual para poder rehacer.
+    var redoStack = root._redoStack.slice()
+    redoStack.push({ id: last.id, value: root.storedValueOf(last.id) })
+    if (redoStack.length > 50) redoStack.shift()
+    root._redoStack = redoStack
+    root._undoing = true
+    root._setStored(last.id, last.prev)
+    root._undoing = false
+    return true
+  }
+
+  function redo(): bool {
+    if (root._redoStack.length === 0) return false
+    var stack = root._redoStack.slice()
+    var last = stack.pop()
+    root._redoStack = stack
+    root._redoing = true
+    root._setStored(last.id, last.value)
+    root._redoing = false
+    return true
+  }
+
+  readonly property int undoCount: root._undoStack.length
+  readonly property int redoCount: root._redoStack.length
+
+  function isCollapsed(id: string): bool {
+    return !!root.collapsedGroups[id]
+  }
+  function setCollapsed(id: string, val: bool): void {
+    var cg = Object.assign({}, root.collapsedGroups)
+    cg[id] = !!val
+    root.collapsedGroups = cg
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -1409,7 +1546,7 @@ Singleton {
 
   function restore(id: string): void {
     if (!(id in root.baseline)) return
-    root.setValue(id, root.baseline[id])
+    root._setStored(id, root.baseline[id])
   }
 
   // Botón ↺ a nivel de sección: devuelve toda la sección a la foto. Devuelve
@@ -1429,11 +1566,40 @@ Singleton {
       if (root.isModified(ids[i])) root.restore(ids[i])
   }
 
+  // Lista de lo tocado, con su valor de inicio y el actual, para el listado de
+  // cambios. Recorre las secciones en el mismo orden que el panel.
+  function modifiedList(): var {
+    var out = []
+    for (var g = 0; g < root.groups.length; g++)
+      for (var s = 0; s < root.groups[g].sections.length; s++) {
+        var sec = root.groups[g].sections[s]
+        if (sec.id === "shell-home") continue
+        var ids = root.defsOf(sec.id)
+        for (var i = 0; i < ids.length; i++) {
+          if (!root.isModified(ids[i])) continue
+          var d = root.defById(ids[i])
+          out.push({ id: ids[i], label: d ? (d.label || ids[i]) : ids[i],
+                     section: sec.title,
+                     from: String(root._flipped(d, root.baseline[ids[i]])),
+                     to: String(root.valueOf(ids[i])) })
+        }
+      }
+    return out
+  }
+
+  function restoreAll(): void {
+    for (var g = 0; g < root.groups.length; g++)
+      for (var s = 0; s < root.groups[g].sections.length; s++)
+        if (root.groups[g].sections[s].id !== "shell-home")
+          root.restoreSection(root.groups[g].sections[s].id)
+  }
+
   function modifiedTotal(): int {
     var n = 0
     for (var g = 0; g < root.groups.length; g++)
       for (var s = 0; s < root.groups[g].sections.length; s++)
-        n += root.modifiedIn(root.groups[g].sections[s].id)
+        if (root.groups[g].sections[s].id !== "shell-home")
+          n += root.modifiedIn(root.groups[g].sections[s].id)
     return n
   }
 

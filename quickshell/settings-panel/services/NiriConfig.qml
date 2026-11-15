@@ -128,8 +128,6 @@ Singleton {
     { id: "clipToGeometry", file: "window-rules.kdl", block: "window-rule", key: "clip-to-geometry", type: "bool", label: Lang.tr("nset.clipToGeometry"), desc: Lang.tr("nset.clipToGeometry.d"), section: "decor" },
 
     // input → kb
-    { id: "xcursorTheme", file: "cursor.kdl", block: "cursor", key: "xcursor-theme", type: "string", label: "Tema del cursor", section: "kb" },
-    { id: "xcursorSize", file: "cursor.kdl", block: "cursor", key: "xcursor-size", type: "int", min: 16, max: 64, step: 2, label: "Tamaño del cursor", subtitle: "px", section: "kb" },
     { id: "xkbLayout", file: "input.kdl", block: "input/keyboard/xkb", key: "layout", type: "string", label: Lang.tr("nset.xkbLayout"), subtitle: "layout", section: "kb" },
     { id: "numlock", file: "input.kdl", block: "input/keyboard", key: "numlock", type: "bool", special: "flag", label: Lang.tr("nset.numlock"), section: "kb" },
     { id: "xkbSwitchOptions", file: "input.kdl", block: "input/keyboard/xkb", key: "options", type: "string", label: Lang.tr("nset.xkbSwitchOptions"), subtitle: "options", section: "kb" },
@@ -304,7 +302,7 @@ Singleton {
       { id: "touchpad", title: Lang.tr("sec.touchpad.t"), icon: "hand",     desc: Lang.tr("sec.touchpad.d") },
       { id: "mouse",    title: Lang.tr("sec.mouse.t"), icon: "mouse",    desc: Lang.tr("sec.mouse.d") },
       { id: "navigation", title: Lang.tr("sec.navigation.t"), icon: "arrows-out", desc: Lang.tr("sec.navigation.d") },
-      { id: "niri-monitors", title: "Monitores", icon: "monitor", desc: "Escala y refresco del monitor principal" },
+      { id: "niri-monitors", title: Lang.tr("sec.monitors.t"), icon: "monitor", desc: Lang.tr("sec.monitors.d") },
       { id: "niri-startup", title: Lang.tr("sec.startup.t"), icon: "gear", desc: Lang.tr("sec.startup.d") }
     ]}
   ]
@@ -426,6 +424,16 @@ Singleton {
   function setValue(id: string, v: var): void {
     var d = root.defById(id)
     if (!d) return
+    // Validación en la frontera de escritura.
+    if (d.type === "int" || d.type === "float") {
+      var n = Number(v)
+      if (!isFinite(n)) return
+      if (d.min !== undefined && n < d.min) return
+      if (d.max !== undefined && n > d.max) return
+    }
+    if (d.type === "enum" && d.options !== undefined) {
+      if (d.options.indexOf(String(v)) < 0) return
+    }
 
     var token = root._token(d, v)
     if (token === null) return
@@ -448,8 +456,10 @@ Singleton {
     // Y a la cola. La clave se guarda con su token YA calculado para que dos
     // cambios seguidos de la MISMA clave no se pisen al recomputar.
     root.lastError = ""
-    // Que escribe el panel, para qué es. Mira `externalChange`.
-    root._selfWrote[id] = token
+    // Que escribe el panel, para qué es. Mira `externalChange`. Se guarda el
+    // valor tipado (no el token crudo) para comparar en el mismo espacio que
+    // el dump al detectar cambios externos.
+    root._selfWrote[id] = root._typed(d, v)
     root._pending = Object.assign({}, root._pending, { [id]: token })
     root._pump()
   }
@@ -529,7 +539,15 @@ Singleton {
   }
 
   function _quote(s: string): string {
-    return '"' + String(s).replace(/"/g, '\\"') + '"'
+    // Escapado KDL seguro: barras invertidas, comillas y controles. Evita que
+    // un valor cierre la cadena y altere la línea escrita en el .kdl.
+    var t = String(s)
+      .replace(/\\/g, "\\\\")
+      .replace(/"/g, '\\"')
+      .replace(/\n/g, "\\n")
+      .replace(/\r/g, "\\r")
+      .replace(/\t/g, "\\t")
+    return '"' + t + '"'
   }
 
   // Misma razón que en `_boolOf`: un bool llega como texto desde el IPC y
@@ -610,6 +628,18 @@ Singleton {
     stdout: StdioCollector {
       onStreamFinished: root._applyDump(this.text)
     }
+    stderr: StdioCollector {
+      onStreamFinished: {
+        var t = (this.text || "").trim()
+        if (t !== "") root.lastError = t
+      }
+    }
+    onExited: function (code) {
+      if (code !== 0 && !root.loaded) {
+        root.lastError = root.lastError || ("niri-dump.py salió con código " + code)
+        root.loaded = true
+      }
+    }
   }
 
   function _applyDump(raw: string): void {
@@ -650,7 +680,8 @@ Singleton {
       var id = root.defs[i].id
       if (f[id] !== true) continue
       var mio = root._selfWrote[id]
-      if (mio === undefined || String(r[id]) !== String(mio)) ajenas.push(id)
+      var d2 = root.defById(id)
+      if (mio === undefined || String(root._fromRaw(d2, r[id])) !== String(mio)) ajenas.push(id)
     }
     if (ajenas.length > 0) root.externalChange(ajenas)
   }
@@ -692,6 +723,21 @@ Singleton {
   FileView { path: root.niriDir + "/conf.d/input.kdl";         watchChanges: true; onFileChanged: root._reloadUnlessBusy() }
   FileView { path: root.niriDir + "/conf.d/animations.kdl";    watchChanges: true; onFileChanged: root._reloadUnlessBusy() }
   FileView { path: root.niriDir + "/conf.d/startup.kdl";       watchChanges: true; onFileChanged: root._reloadUnlessBusy() }
-  FileView { path: root.niriDir + "/conf.d/cursor.kdl";        watchChanges: true; onFileChanged: root._reloadUnlessBusy() }
+  // El cursor vive en niri, pero GTK, gsettings y el cursor de X lo fijan por
+  // su cuenta: cada vez que cambia cursor.kdl (desde el panel o a mano) se
+  // copia a esos sitios (scripts/cursor-sync.py).
+  Process {
+    id: cursorSync
+    command: ["python3", Quickshell.shellPath("scripts/cursor-sync.py")]
+  }
+
+  FileView {
+    path: root.niriDir + "/conf.d/cursor.kdl"
+    watchChanges: true
+    onFileChanged: {
+      root._reloadUnlessBusy()
+      cursorSync.running = true
+    }
+  }
   FileView { path: root.niriDir + "/conf.d/window-rules.kdl";  watchChanges: true; onFileChanged: root._reloadUnlessBusy() }
 }

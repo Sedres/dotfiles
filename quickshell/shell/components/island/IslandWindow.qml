@@ -67,7 +67,8 @@ Scope {
       // y el island sigue siendo el que lleva la hora (centrada y sin cápsula)
       // y las burbujas (en los extremos). Al abrir una superficie que hace
       // morph, la barra se retira y el island recupera su forma de siempre.
-      readonly property bool extended: Settings.shellStyle === "extended"
+      readonly property bool extended: Settings.extendedBar
+  readonly property bool compact: Settings.shellStyle === "compact"
       // Margen superior EFECTIVO: en notch la píldora se pega al borde superior
       // (y = 0) y el ajuste `islandTopMargin` no se aplica; en isla se usa el
       // ajuste de siempre. Toda la geometría vertical (franjas, shift de
@@ -88,7 +89,7 @@ Scope {
       readonly property real barWidth: BarMetrics.barWidth(window.width)
       readonly property real barHeight: BarMetrics.height
 
-      readonly property int pillZone: Settings.islandAutoHide
+      readonly property int pillZone: window.autoHide
         ? 0
         : window.topMargin
           + (window.extended ? window.barHeight : Settings.surfaceSizes.collapsed.height)
@@ -186,11 +187,31 @@ Scope {
       // shell: el usuario está interactuando, y el island está en el borde
       // INFERIOR, así que subirlo hacia arriba sería un viaje absurdo), ni
       // en modo captura (el selector vive en esta misma capa).
-      readonly property bool occluded: Fullscreen.covers(modelData.name)
+      readonly property bool covered: Fullscreen.covers(modelData.name)
         && !island.launcher
         && !Screenshot.menuOpen
         && !Screenshot.selecting
         && !Screenshot.picking
+
+      // Con auto-ocultación, la isla SE SUBE A LA CAPA OVERLAY mientras una
+      // ventana cubre la pantalla, en vez de esconderse. Hace falta porque el
+      // criterio de `covers` es geométrico y no distingue «pantalla completa» de
+      // «maximizada hasta los bordes» (`maximize-window-to-edges`, Mod+F): en
+      // las dos niri deja la capa Top por debajo, y con la isla en Top el borde
+      // superior queda sin pill. Overlay queda por encima de las dos, y la franja
+      // de revelado sigue recibiendo el puntero. Sin auto-ocultación la isla no
+      // se ve sobre la ventana, así que se conserva el comportamiento de siempre.
+      // Vale también para la barra extendida: su franja de revelado es la barra
+      // entera, y la barra sube por encima de la ventana igual que la isla.
+      readonly property bool coverPeek: covered && Settings.islandOverCover
+      readonly property bool raisedOverCover: coverPeek
+      // Auto-ocultación efectiva. Con una ventana que cubre la pantalla y la
+      // opción de superponerse puesta, la isla se comporta como con «Ocultar
+      // sola» (escondida, y sale al acercar el ratón al borde) aunque esa opción
+      // esté apagada. Sin cobertura, es solo la opción de siempre.
+      readonly property bool autoHide: Settings.islandAutoHide || window.coverPeek
+
+      readonly property bool occluded: covered && !raisedOverCover
 
       // La burbuja de estado (wi‑fi + batería) y la burbuja de medios
       // (música/vídeo) se ocultan SOLO con el lanzador de aplicaciones
@@ -230,10 +251,14 @@ Scope {
       // perderlo: la franja de 8 px se cruza sin que `reveal` se entere, y solo
       // se recoge de verdad cuando el puntero abandona del todo. La retención
       // nace en falso y solo la enciende el hover real (nunca un modo distinto).
-      readonly property bool statusHovered: island.pointerOver || bubble.hovered
-        || extendedBar.hovered
-      readonly property bool mediaHovered: island.pointerOver || mediaBubble.hovered
-        || extendedBar.hovered
+      // `hotHover` entra aquí porque la franja está por encima del pill (ver
+      // `hotZone`): en los primeros 20 px el hover lo tiene ella, no la isla.
+      // Sin esto, pasar el ratón por el borde superior no descubriría las
+      // burbujas en modo «hover».
+      readonly property bool statusHovered: island.pointerOver || hotHover.hovered
+        || bubble.hovered || extendedBar.hovered
+      readonly property bool mediaHovered: island.pointerOver || hotHover.hovered
+        || mediaBubble.hovered || extendedBar.hovered
       property bool statusLatch: false
       property bool mediaLatch: false
       Timer {
@@ -311,6 +336,9 @@ Scope {
         Region {
           item: hotZone
         }
+        Region {
+          item: dragZone
+        }
         // Isla (pill, OSD, banner y sus morphs) en el estilo isla. En la barra
         // extendida su geometría es 0×0 porque la isla está apagada.
         Region {
@@ -344,9 +372,73 @@ Scope {
         }
       }
 
+      // ── Blur del cristal ──────────────────────────────────────────────────
+      // niri implementa ext-background-effect-v1 desde 26.04, así que la
+      // ventana puede pedir blur SÓLO donde está la isla. La capa ocupa la
+      // pantalla entera (para poder morphar y capturar clics), y pedir blur
+      // para toda la superficie difuminaría el escritorio completo: por eso
+      // la región se compone de las mismas siluetas que la máscara.
+      //
+      // El protocolo sólo entiende rectángulos: Quickshell aproxima las
+      // esquinas redondeadas con rectángulos pequeños, así que cada silueta se
+      // pide con su radio y el blur sigue el filo sin asomar por las esquinas.
+      // Las burbujas son círculos exactos y se piden como elipse.
+      // Con la auto-ocultación, el blur solo se pide mientras la isla está a la
+      // vista: escondida, sus piezas siguen con la geometría de antes y el cristal
+      // quedaba flotando en medio de la pantalla sin el pill.
+      // Y solo cuando la capa ya está en su sitio (`autoOffset` a 0): si el
+      // desenfoque se pide en cuanto cambia `autoHideShown`, aparece antes que
+      // la píldora, porque la región se calcula con la geometría oculta.
+      // El desenfoque ya no lo pone el compositor: lo lleva cada pieza dentro
+      // (ver Island, `wallPane`), así que se transforma con ella.
+      BackgroundEffect.blurRegion: null
+
+
+      Region {
+        id: glassBlur
+        width: 0
+        height: 0
+
+        // Píldora, barra y tarjetas: rectángulos con las esquinas REDONDEADAS
+        // (`radius` de Region). Antes se pedía una cruz interior porque el
+        // protocolo no tenía esquinas; Quickshell las aproxima con rectángulos,
+        // así que el blur llega hasta el filo curvo y no deja esquinas sin
+        // difuminar, que se leían como cuadros oscuros.
+        Region { item: pillHit; radius: glassBlur.pillRadius }
+        Region { item: barHit; radius: glassBlur.barRadius }
+
+        // Burbujas: círculo exacto.
+        // Disco en reposo = elipse exacta; panel expandido = rectángulo con su
+        // radio. Antes era siempre elipse, y el panel expandido se difuminaba
+        // en forma de óvalo dentro de su propia silueta.
+        // Burbujas: disco exacto en reposo; panel expandido, rectángulo con su radio.
+        Region { item: statusDisc; shape: RegionShape.Ellipse }
+        Region { item: statusPanel; radius: statusPanel.r }
+        Region { item: mediaDisc; shape: RegionShape.Ellipse }
+        Region { item: mediaPanel; radius: mediaPanel.r }
+
+        // Tarjetas de la capa extendida y toasts.
+        Region { item: surfaceHit; radius: glassBlur.cardRadius }
+        Region { item: toastHit; radius: glassBlur.cardRadius }
+
+        // Radio efectivo de cada silueta, acotado a media altura para que una
+        // píldora baja o una tarjeta estrecha no generen anchos negativos.
+        // El radio de la píldora es el de la cápsula ACTUAL: en reposo es
+        // `islandRadius`, pero expandida (selector de fondos, ajustes rápidos…)
+        // pasa a `islandNotifRadius`. Con el radio fijo, el blur se salía por
+        // las esquinas de la silueta.
+        readonly property real pillRadius: Math.min(island.capsuleRadius,
+          pillHit.height / 2)
+        readonly property real barRadius: Math.min(Settings.islandRadius,
+          barHit.height / 2)
+        // Mismo radio que el dibujo de las tarjetas (ExtendedSurfaces).
+        readonly property real cardRadius: Math.min(BarMetrics.cardRadius,
+          Math.min(surfaceHit.width, surfaceHit.height) / 2)
+      }
+
       // Capa explícita Top (default de Quickshell, aquí documentado): los overlays
       // de captura y los catchers viven en WlrLayer.Overlay, por encima.
-      WlrLayershell.layer: WlrLayer.Top
+      WlrLayershell.layer: window.raisedOverCover ? WlrLayer.Overlay : WlrLayer.Top
 
       // Foco de teclado SOLO mientras el selector de fondos, el lanzador de
       // aplicaciones, el panel de ajustes o el MODO CAPTURA estén activos:
@@ -385,7 +477,7 @@ Scope {
       //    ya vuelve a medir 150×36.
       readonly property bool islandAtRest: !island.panelOpen && !island.descend
         && island.splitOffset < 0.01 && island.splitOpacity < 0.01
-        && Math.abs(island.width - Settings.surfaceSizes.collapsed.width) < 0.5
+        && Math.abs(island.width - island.pillWidth) < 0.5
         && Math.abs(island.height - Settings.surfaceSizes.collapsed.height) < 0.5
       //    `pillHold` cubre lo que la geometría NO ve: la contracción de una
       //    BURBUJA (panel de ajustes / medios), que vive fuera del island. Un
@@ -412,8 +504,13 @@ Scope {
       readonly property bool barShown: window.extended
         && !Screenshot.menuOpen && !Screenshot.selecting && !Screenshot.picking
         && !Lock.locked
-      readonly property bool autoHideShown: !Settings.islandAutoHide
+      // Un arrastre de contenido (archivo, texto) que entra por arriba también
+      // revela la isla: mientras dura, el puntero no llega a la franja de hover.
+      property bool dragShown: false
+
+      readonly property bool autoHideShown: !window.autoHide
         || pillBusy
+        || dragShown
         || !window.islandAtRest
         || pillHold
         || hotHover.hovered
@@ -438,10 +535,96 @@ Scope {
         // extendido la franja cruza todo el ancho de la barra, pero se queda
         // baja: con la barra escondida, una franja del alto entero robaría los
         // clics de las ventanas que pasan por debajo.
-        height: window.extended ? window.barHeight : window.topMargin + 4
+        // Mínimo 20 px: con 9 px el borde superior de la pantalla quedaba justo en
+        // el límite y, al pegar el ratón arriba, la franja no siempre lo recogía.
+        // 20 px cubren además el asa entera del indicador.
+        height: window.extended ? window.barHeight : Math.max(20, window.topMargin + 6)
         color: "transparent"
-        visible: Settings.islandAutoHide
+        visible: window.autoHide
+        // ORDEN: la franja va por encima de la isla solo mientras hace falta
+        // —escondida y durante el revelado— y vuelve a su sitio con la isla ya
+        // asentada. No es un capricho: al revelarse, la píldora sube y se mete
+        // debajo del puntero; si la franja queda debajo, Qt le pasa el hover a
+        // la isla en mitad del recorrido y al asentarse se queda sin hover
+        // ninguno hasta mover el ratón (la isla se escondía sola con el ratón
+        // pegado arriba). En extendido no se toca: la barra tiene sus propios
+        // hovers. Como la franja es un Item normal, los clics la atraviesan.
+        z: window.extended || (window.autoHideShown && window.islandAtRest) ? 0 : 5
         HoverHandler { id: hotHover }
+
+        // Indicador de la isla escondida: una agarradera corta y centrada sobre
+        // el pill, pegada al borde de arriba. Se lee como el borde de la propia
+        // píldora asomando: cápsula de 4 px con un filo de luz, sin halo ni
+        // adornos. QUIETA: no respira mientras la isla está escondida (una
+        // marca que late todo el rato llama más la atención que la isla).
+        // La animación es la del gesto de abrir: al revelarse, la agarradera
+        // se estira hacia arriba y se desvanece, como si se tirara de ella; al
+        // esconderse la isla, vuelve a caer en su sitio.
+        Item {
+          id: revealHint
+          x: island.x + island.width / 2 - width / 2 - hotZone.x
+          y: 0
+          width: 100
+          height: 12
+
+          // La subida va con el revelado (el pill tarda 240 ms en asentarse) y
+          // la vuelta con el ocultado. Solo se mueve en estilo isla: en la
+          // barra extendida no hay agarradera.
+          property real lift: window.autoHideShown ? -10 : 0
+          Behavior on lift {
+            NumberAnimation {
+              duration: window.autoHideShown ? 220 : 280
+              easing.type: Easing.OutCubic
+            }
+          }
+          // Tapada por una ventana (y sin superponerse, ver `raisedOverCover`)
+          // la agarradera también se calla: la capa se aparta, pero esta marca
+          // vive en la ventana y, sin esto, se quedaría dibujada encima.
+          opacity: window.autoHideShown || window.extended || window.occluded ? 0 : 1
+          visible: opacity > 0.01
+          Behavior on opacity {
+            NumberAnimation {
+              duration: window.autoHideShown ? 220 : 280
+              easing.type: Easing.OutCubic
+            }
+          }
+
+          // La agarradera: una cápsula corta y gruesa, apoyada cerca del borde.
+          Rectangle {
+            id: grip
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 2 + revealHint.lift
+            width: 88
+            height: 4
+            radius: 2
+            color: Settings.accent
+            opacity: 0.85
+
+            // Filo de luz de 1 px: da volumen de cristal sin dibujar un halo.
+            Rectangle {
+              anchors.top: parent.top
+              anchors.horizontalCenter: parent.horizontalCenter
+              width: parent.width - 8
+              height: 1
+              radius: 0.5
+              color: Qt.rgba(1, 1, 1, 0.32)
+            }
+          }
+        }
+      }
+
+      // Zona de arrastre: ocupa la banda superior hasta el pill, y de ella solo
+      // avisa de la entrada del arrastre (DropArea). No recoge clics.
+      DropArea {
+        id: dragZone
+        x: hotZone.x
+        y: 0
+        width: hotZone.width
+        height: window.topMargin + Settings.surfaceSizes.collapsed.height + 12
+        visible: window.autoHide && !window.extended
+        onEntered: (drag) => window.dragShown = true
+        onExited: window.dragShown = false
+        onDropped: window.dragShown = false
       }
 
       // ── CAPA DE LA SHELL (lo que se desliza al ocultarse) ───────────────
@@ -472,7 +655,13 @@ Scope {
         // `shift`: cada uno tiene su propiedad y su animación.
         property real autoOffset: window.autoHideShown ? 0 : -window.autoHideSpan
         Behavior on autoOffset {
-          NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
+          // Salida LIMPIA y sin rebote: la píldora sube y frena justo en su
+          // sitio. El rebote anterior hacía que la «puerta» del morph se
+          // abriera antes de asentarse y la transición salía a trompicones.
+          NumberAnimation {
+            duration: window.autoHideShown ? 240 : 180
+            easing.type: window.autoHideShown ? Easing.OutCubic : Easing.InCubic
+          }
         }
 
         // `autoOffset` se anima SIEMPRE (Behavior), también al abrir una
@@ -613,6 +802,10 @@ Scope {
           // desactiva para que no pinte, no reciba clics ni pueda tomar foco.
           visible: !window.extended
           enabled: !window.extended
+          // En compacta, mientras el panel o el reproductor están abiertos, el
+          // pill se apaga: la burbuja expandida ocupa su sitio.
+          opacity: window.compact && (Panel.expanded || Media.expanded) ? 0 : 1
+          Behavior on opacity { NumberAnimation { duration: 130 } }
           barMode: window.extended
           // La apertura del lanzador usa este offset de puerta (ver Island.qml).
           autoHideOffset: shellLayer.autoOffset
@@ -697,11 +890,15 @@ Scope {
           // (sobre todo en el modo "Con el ratón") recorre startX→endX mientras
           // se funde y crece: se ve salir del propio pill.
           property real reveal: (window.bubbleVisible
-            && (bubble.expanded || window.statusShown)) ? 1 : 0
+            && (bubble.expanded || (!window.compact && window.statusShown))) ? 1 : 0
           Behavior on reveal {
             NumberAnimation { duration: 340; easing.type: Easing.OutQuint }
           }
-          x: startX + (endX - startX) * reveal
+          // En compacta el panel no sale de un lado del pill: ocupa su sitio,
+          // centrado sobre él, y el pill se apaga debajo (ver `opacity` del island).
+          x: window.compact
+            ? Math.max(8, Math.min(window.width - width - 8, island.x + (island.width - width) / 2))
+            : startX + (endX - startX) * reveal
           y: island.y
           visible: reveal > 0.002
           enabled: window.bubbleVisible
@@ -709,7 +906,7 @@ Scope {
           // Crece desde el borde pegado al pill (izquierda): el "pop" va de
           // dentro hacia fuera.
           scale: 0.8 + 0.2 * reveal
-          transformOrigin: Item.Left
+          transformOrigin: window.compact ? Item.Center : Item.Left
         }
 
         // ── Burbuja de medios (música/vídeo, MPRIS) ─────────────────────────
@@ -743,20 +940,24 @@ Scope {
           // 0 = recogida dentro del pill, 1 = desplegada fuera. Ver StatusBubble:
           // sale deslizándose desde el pill, fundiéndose y creciendo.
           property real reveal: (window.bubbleVisible
-            && (mediaBubble.expanded || window.mediaShown)) ? 1 : 0
+            && (mediaBubble.expanded || (!window.compact && window.mediaShown))) ? 1 : 0
           Behavior on reveal {
             NumberAnimation { duration: 340; easing.type: Easing.OutQuint }
           }
           // x sigue sin `Behavior`: con `reveal` a 1 es exactamente `endX`, así
           // que durante el morph el borde sigue al ancho frame a frame.
-          x: startX + (endX - startX) * reveal
+          // En compacta el panel no sale de un lado del pill: ocupa su sitio,
+          // centrado sobre él, y el pill se apaga debajo (ver `opacity` del island).
+          x: window.compact
+            ? Math.max(8, Math.min(window.width - width - 8, island.x + (island.width - width) / 2))
+            : startX + (endX - startX) * reveal
           y: island.y
           visible: reveal > 0.002
           enabled: window.bubbleVisible
           opacity: reveal
           // Crece desde el borde pegado al pill (derecha).
           scale: 0.8 + 0.2 * reveal
-          transformOrigin: Item.Right
+          transformOrigin: window.compact ? Item.Center : Item.Right
         }
 
         // ── Siluetas de entrada (referencias FIJAS de la máscara) ──────────
@@ -778,6 +979,28 @@ Scope {
           y: bubble.y
           width: (window.extended || !bubble.visible) ? 0 : bubble.width
           height: (window.extended || !bubble.visible) ? 0 : bubble.height
+          readonly property real cornerRadius: bubble.silhouetteRadius
+
+        }
+        // Mismo hueco que `statusHit`, partido en dos: el disco en reposo (elipse
+        // exacta) y el panel expandido (cruz interior con su radio). Una sola
+        // región con `shape` cambiante difuminaba el panel como un óvalo.
+        Item {
+          id: statusDisc
+          readonly property bool active: statusHit.cornerRadius >= Math.min(statusHit.width, statusHit.height) / 2 - 0.5
+          x: statusHit.x
+          y: statusHit.y
+          width: active ? statusHit.width : 0
+          height: active ? statusHit.height : 0
+        }
+        Item {
+          id: statusPanel
+          readonly property bool active: !statusDisc.active
+          readonly property real r: Math.min(statusHit.cornerRadius, statusHit.width / 2, statusHit.height / 2)
+          x: statusHit.x
+          y: statusHit.y
+          width: active ? statusHit.width : 0
+          height: active ? statusHit.height : 0
         }
         Item {
           id: mediaHit
@@ -785,6 +1008,28 @@ Scope {
           y: mediaBubble.y
           width: (window.extended || !mediaBubble.visible) ? 0 : mediaBubble.width
           height: (window.extended || !mediaBubble.visible) ? 0 : mediaBubble.height
+          readonly property real cornerRadius: mediaBubble.silhouetteRadius
+
+        }
+        // Mismo hueco que `mediaHit`, partido en dos: el disco en reposo (elipse
+        // exacta) y el panel expandido (cruz interior con su radio). Una sola
+        // región con `shape` cambiante difuminaba el panel como un óvalo.
+        Item {
+          id: mediaDisc
+          readonly property bool active: mediaHit.cornerRadius >= Math.min(mediaHit.width, mediaHit.height) / 2 - 0.5
+          x: mediaHit.x
+          y: mediaHit.y
+          width: active ? mediaHit.width : 0
+          height: active ? mediaHit.height : 0
+        }
+        Item {
+          id: mediaPanel
+          readonly property bool active: !mediaDisc.active
+          readonly property real r: Math.min(mediaHit.cornerRadius, mediaHit.width / 2, mediaHit.height / 2)
+          x: mediaHit.x
+          y: mediaHit.y
+          width: active ? mediaHit.width : 0
+          height: active ? mediaHit.height : 0
         }
 
         // Ni el grabador ni el temporizador tienen burbuja: la cuenta de los
@@ -989,7 +1234,9 @@ Scope {
         Item {
           id: chip
           anchors.horizontalCenter: parent.horizontalCenter
-          y: pickHilite.y > 36 ? -height - 6 : 6
+          // 12 px de aire: el marco tiene un halo de 6 px hacia fuera, y a 6
+          // el chip lo tocaba.
+          y: pickHilite.y > 36 ? -height - 12 : 12
           width: Math.max(60, Math.min(pickHilite.width - 24, 320))
           height: 24
           visible: titleChip.text !== ""
@@ -1007,6 +1254,10 @@ Scope {
             anchors.rightMargin: 10
             verticalAlignment: Text.AlignVCenter
             text: Screenshot.hoveredTitle
+            // Texto literal: el título de una ventana puede traer «<…>» o «&»
+            // (p. ej. «R&D <i>docs</i>»), y con AutoText Qt lo tomaba por HTML y
+            // se comía las etiquetas o cambiaba el ancho del chip.
+            textFormat: Text.PlainText
             font.pixelSize: 11
             font.weight: Font.DemiBold
             color: Settings.foreground

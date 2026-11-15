@@ -78,7 +78,7 @@ Singleton {
   // el singleton, así que no se acumulan vigilantes.
   Process {
     id: storeProc
-    command: [wlPasteBin, "--watch", cliphistBin, "store"]
+    command: ["setpriv", "--pdeathsig", "TERM", "--", wlPasteBin, "--watch", cliphistBin, "store"]
     running: true
   }
 

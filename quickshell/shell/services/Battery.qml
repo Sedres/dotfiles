@@ -114,7 +114,7 @@ Singleton {
   // ── Watcher de udev: cambios de power_supply → releer ──────────────────────
   Process {
     id: monitor
-    command: ["udevadm", "monitor", "--kernel", "--subsystem", "power_supply"]
+    command: ["setpriv", "--pdeathsig", "TERM", "--", "udevadm", "monitor", "--kernel", "--subsystem", "power_supply"]
     stdout: SplitParser {
       onRead: (data) => { if (data.trim() !== "") battery.read() }
     }

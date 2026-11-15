@@ -27,7 +27,7 @@ Scope {
       required property var modelData
       screen: modelData
 
-      visible: Power.menuActive && Settings.shellStyle !== "extended"
+      visible: Power.menuActive && !Settings.extendedBar
       color: "transparent"
 
       anchors {
@@ -63,7 +63,7 @@ Scope {
       Rectangle {
         id: islandArea
         x: (parent.width - Settings.surfaceSizes.power.width) * (Settings.islandPositionX / 100)
-        y: Settings.islandShape === "notch" ? 0 : Settings.islandTopMargin
+        y: Settings.islandTopMargin
         width: Settings.surfaceSizes.power.width
         height: Settings.surfaceSizes.power.height
         color: "transparent"

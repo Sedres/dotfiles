@@ -43,7 +43,7 @@ Scope {
       required property var modelData
       screen: modelData
 
-      readonly property bool extended: Settings.shellStyle === "extended"
+      readonly property bool extended: Settings.extendedBar
       readonly property bool onActiveOutput: !window.extended
         || BarLayout.activeOutput === modelData.name
 
@@ -129,8 +129,10 @@ Scope {
         color: "transparent"
 
         // ── Isla: la misma geometría de siempre ─────────────────────────────
+        readonly property real islandW: Settings.shellStyle === "compact"
+          ? Settings.compactPillWidth : Settings.islandCollapsedWidth
         readonly property int islandX: Math.round(
-          (parent.width - Settings.islandCollapsedWidth)
+          (parent.width - islandW)
           * (Settings.islandPositionX / 100))
         readonly property int todayX: Math.round(
           (parent.width - Today.todayWidth)
@@ -147,12 +149,18 @@ Scope {
         readonly property int recordX: Math.round(
           (parent.width - Settings.islandRecordWidth)
           * (Settings.islandPositionX / 100))
-        readonly property int bubblePanelX: Math.min(
+        // En compacta el panel sale centrado sobre el pill (ver IslandWindow).
+        readonly property int bubblePanelX: Settings.shellStyle === "compact"
+          ? Math.max(8, Math.min(parent.width - Panel.panelWidth - 8,
+              Math.round(islandX + (islandW - Panel.panelWidth) / 2)))
+          : Math.min(
           islandX + Settings.islandCollapsedWidth + 8,
           Math.max(BarMetrics.top,
                    parent.width - Panel.panelWidth - 8))
-        readonly property int mediaPanelX: Math.max(
-          BarMetrics.top, islandX - Media.panelWidth - 8)
+        readonly property int mediaPanelX: Settings.shellStyle === "compact"
+          ? Math.max(8, Math.min(parent.width - Media.panelWidth - 8,
+              Math.round(islandX + (islandW - Media.panelWidth) / 2)))
+          : Math.max(BarMetrics.top, islandX - Media.panelWidth - 8)
 
         readonly property bool timerOpen: Chrono.configOpen || Chrono.expanded
         readonly property bool recOpen: !timerOpen
