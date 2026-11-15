@@ -864,21 +864,11 @@ Singleton {
   // reintento sobre perfil existente. La salida de nmcli no se descarta: los
   // fallos de clave/red se capturan (ver _actionExited) para dar feedback.
   //
-  // Comportamiento probado de nmcli:
-  //  - Perfil con clave almacenada (psk-flags 0): "dev wifi connect SSID" usa
-  //    esa clave; el argumento "password X" SÍ se aplica (y sobreescribe la
-  //    almacenada en el proceso). Es rápido, con éxito o con "psk mismatch".
-  //  - Perfil sin clave (psk-flags 2): "password X" se IGNORA y nmcli pide
-  //    --ask/--passwd-file; usar passwd-file con clave errónea se cuelga.
-  // Por eso: se repara flags→0, se hace backup de la clave almacenada y, si el
-  // intento falla, se restaura (una prueba con clave mala NO pisa la buena).
-  //
-  // OJO: aunque la clave viaja en el entorno y no en el comando, el `sh -c`
-  // expande `"$QSPW"` antes de ejecutar nmcli, así que nmcli SÍ la recibe como
-  // argumento y puede aparecer brevemente en `/proc/<pid>/cmdline`. Es una
-  // limitación del enfoque actual; una mejora futura sería usar `--passwd-file`
-  // con un fichero 0600. Mientras tanto se evita solapar conexiones (ver guard
-  // en connectTo) para reducir la ventana de exposición.
+  // La clave NO se pasa como argumento a nmcli en el intento de conexión: se
+  // escribe en un fichero temporal 0600 (mktemp) y se entrega con
+  // `passwd-file`, que nmcli lee por fichero. Así no aparece en
+  // /proc/<pid>/cmdline mientras dura el intento. Solo un `connection modify`
+  // final y breve la persiste en el perfil si tuvo éxito.
   function connectTo(ssid: string, password: string): void {
     if (actionProcess.running) {
       network.lastError = "Hay una operación de red en curso; espera a que termine"
@@ -891,23 +881,48 @@ Singleton {
     if (password !== undefined && password !== "") {
       env = ({ QSPW: String(password) })
       if (network.hasSavedConnection(ssid)) {
-        // Perfil existente: backup de la clave actual, flags→0 (por si quedó
-        // en "sin clave" tras algún cambio), conectar con la tecleada y, en
-        // caso de fallo, restaurar la clave previa.
-        cmd = "old=$(LC_ALL=C nmcli -s -g 802-11-wireless-security.psk" +
-          " connection show '" + safe + "' 2>/dev/null); " +
+        // Perfil existente: se prueba la clave SIN ponerla en la línea de
+        // órdenes de nmcli. Se escribe en un fichero 0600 (mktemp) y se pasa
+        // con `passwd-file`, que nmcli lee por stdin/fichero; así no aparece en
+        // /proc/<pid>/cmdline durante el intento de conexión (solo un `modify`
+        // final, breve, la persiste si tuvo éxito).
+        cmd = "pwf=$(mktemp); chmod 600 \"$pwf\"; " +
+          "printf '802-11-wireless-security.psk:%s\\n' \"$QSPW\" > \"$pwf\"; " +
+          "LC_ALL=C nmcli connection modify '" + safe +
+          "' 802-11-wireless-security.psk-flags 1 >/dev/null 2>&1; " +
+          "LC_ALL=C nmcli connection up '" + safe +
+          "' passwd-file \"$pwf\" 2>&1; rc=$?; " +
+          "rm -f \"$pwf\"; " +
+          "if [ $rc -eq 0 ]; then " +
+          "LC_ALL=C nmcli connection modify '" + safe +
+          "' 802-11-wireless-security.psk \"$QSPW\"" +
+          " 802-11-wireless-security.psk-flags 0 >/dev/null 2>&1; " +
+          "else " +
           "LC_ALL=C nmcli connection modify '" + safe +
           "' 802-11-wireless-security.psk-flags 0 >/dev/null 2>&1; " +
-          "LC_ALL=C nmcli dev wifi connect '" + safe + "' password \"$QSPW\"" +
-          " 2>&1; rc=$?; " +
-          "if [ \"$rc\" -ne 0 ] && [ -n \"$old\" ] && [ \"$old\" != \"<hidden>\" ]; then " +
-          "LC_ALL=C nmcli connection modify '" + safe +
-          "' 802-11-wireless-security.psk \"$old\"" +
-          " 802-11-wireless-security.psk-flags 0 >/dev/null 2>&1; fi; " +
+          "fi; " +
           "exit $rc"
       } else {
-        // Red nueva (sin perfil): nmcli crea el perfil con la clave y la guarda.
-        cmd = "LC_ALL=C nmcli dev wifi connect '" + safe + "' password \"$QSPW\" 2>&1"
+        // Red nueva (sin perfil): se crea sin clave, se prueba con passwd-file y,
+        // si tuvo éxito, se guarda la clave; si falló, se borra el perfil.
+        cmd = "pwf=$(mktemp); chmod 600 \"$pwf\"; " +
+          "printf '802-11-wireless-security.psk:%s\\n' \"$QSPW\" > \"$pwf\"; " +
+          "LC_ALL=C nmcli connection add type wifi con-name '" + safe +
+          "' ssid '" + safe + "' wifi-sec.key-mgmt wpa-psk >/dev/null 2>&1; " +
+          "LC_ALL=C nmcli connection modify '" + safe +
+          "' 802-11-wireless-security.psk-flags 2 >/dev/null 2>&1; " +
+          "LC_ALL=C nmcli connection up '" + safe +
+          "' passwd-file \"$pwf\" 2>&1; rc=$?; " +
+          "rm -f \"$pwf\"; " +
+          "if [ $rc -eq 0 ]; then " +
+          "LC_ALL=C nmcli connection modify '" + safe +
+          "' 802-11-wireless-security.psk \"$QSPW\"" +
+          " 802-11-wireless-security.psk-flags 0 >/dev/null 2>&1; " +
+          "else " +
+          "LC_ALL=C nmcli connection delete '" + safe +
+          "' >/dev/null 2>&1; " +
+          "fi; " +
+          "exit $rc"
       }
     } else {
       // Red abierta o perfil guardado con clave almacenada: conectar directo.
