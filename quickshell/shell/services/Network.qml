@@ -868,7 +868,9 @@ Singleton {
   // escribe en un fichero temporal 0600 (mktemp) y se entrega con
   // `passwd-file`, que nmcli lee por fichero. Así no aparece en
   // /proc/<pid>/cmdline mientras dura el intento. Solo un `connection modify`
-  // final y breve la persiste en el perfil si tuvo éxito.
+  // final y breve la persiste en el perfil si tuvo éxito (ese modify sí la recibe
+  // como argumento: nmcli no acepta passwd-file en `modify`; eliminarlo del todo
+  // exigiría un agente de secretos D-Bus, fuera de alcance aquí).
   function connectTo(ssid: string, password: string): void {
     if (actionProcess.running) {
       network.lastError = "Hay una operación de red en curso; espera a que termine"
