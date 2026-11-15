@@ -106,7 +106,22 @@ def main() -> int:
         )
         return 2
     cfg_dir, fname, blockpath, key, token = sys.argv[1:6]
-    path = os.path.join(cfg_dir, "conf.d", fname)
+    if (not fname or os.path.basename(fname) != fname or "/" in fname
+            or "\\" in fname or not fname.endswith(".kdl")):
+        sys.stderr.write(f"nombre de archivo invalido: {fname!r}\n")
+        return 2
+    if not re.match(r"^[\w-]+$", key):
+        sys.stderr.write(f"clave invalida: {key!r}\n")
+        return 2
+    if any(c in token for c in ";\n\r{}") or "//" in token:
+        sys.stderr.write(f"token invalido: {token!r}\n")
+        return 2
+    cfg_dir = os.path.realpath(cfg_dir)
+    conf_dir = os.path.realpath(os.path.join(cfg_dir, "conf.d"))
+    path = os.path.realpath(os.path.join(conf_dir, fname))
+    if os.path.commonpath([conf_dir, path]) != conf_dir:
+        sys.stderr.write(f"ruta fuera de conf.d: {path}\n")
+        return 2
     if not os.path.isfile(path):
         sys.stderr.write(f"no existe: {path}\n")
         return 2

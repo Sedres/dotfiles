@@ -39,6 +39,54 @@ import sys
 # la palabra que lleva el `=`, que es como se leen los flags).
 
 
+SAFE_KEY_RE = re.compile(r"^[\w.:+-]+$")
+SAFE_CMD_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+DANGEROUS_CHARS = set(";\n\r{}")
+
+
+def validate_payload(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("payload debe ser un objeto JSON")
+    key = payload.get("key", "")
+    if not isinstance(key, str) or not SAFE_KEY_RE.match(key):
+        raise ValueError("key invalida: %r" % key)
+    flags = payload.get("flags", {})
+    if not isinstance(flags, dict):
+        raise ValueError("flags debe ser un objeto")
+    if "cooldownMs" in flags and flags["cooldownMs"] is not None:
+        if isinstance(flags["cooldownMs"], bool) or not isinstance(flags["cooldownMs"], int):
+            raise ValueError("cooldownMs debe ser entero o null")
+    for b in ("allowWhenLocked", "allowInhibiting", "repeat"):
+        if b in flags and flags[b] is not None and not isinstance(flags[b], bool):
+            raise ValueError("%s debe ser booleano" % b)
+    for b in ("overlayMode", "overlayText"):
+        if b in flags and flags[b] is not None and not isinstance(flags[b], str):
+            raise ValueError("%s debe ser texto" % b)
+    actions = payload.get("actions", [])
+    if not isinstance(actions, list):
+        raise ValueError("actions debe ser una lista")
+    for a in actions:
+        if not isinstance(a, dict):
+            raise ValueError("cada accion debe ser un objeto")
+        kind = a.get("kind", "niri")
+        if kind not in ("spawn", "spawn-sh", "niri"):
+            raise ValueError("kind de accion no permitido: %r" % kind)
+        command = a.get("command", "")
+        if kind in ("spawn", "spawn-sh"):
+            if command and not isinstance(command, str):
+                raise ValueError("command debe ser texto")
+        else:
+            if not isinstance(command, str) or not SAFE_CMD_RE.match(command):
+                raise ValueError("comando de accion invalido: %r" % command)
+        args = a.get("args", [])
+        if not isinstance(args, list) or not all(isinstance(x, str) for x in args):
+            raise ValueError("args debe ser lista de texto")
+        if kind == "niri":
+            for arg in args:
+                if any(c in arg for c in DANGEROUS_CHARS):
+                    raise ValueError("argumento de accion no permitido: %r" % arg)
+
+
 def tokenize(s):
     """Parte una frase por espacios. Las comillas se despojan y su contenido
     queda pegado al token (para `clave="valor con espacios"`). Los `//` cortan:
@@ -268,10 +316,22 @@ def parse_actions(body):
 def dump_action(action):
     kind = action.get("kind", "niri")
     command = action.get("command", "")
+    if kind in ("spawn", "spawn-sh") and not command:
+        command = kind
     args = action.get("args", []) or []
     if kind in ("spawn", "spawn-sh"):
         return " ".join([command] + [kdl_str(a) for a in args]) + ";"
-    return " ".join([command] + list(args)) + ";"
+    # Acciones de niri: los argumentos no se entrecomillan salvo que lleven
+    # espacios o caracteres especiales, para no romper los identificadores/numeros.
+    safe_args = []
+    for a in args:
+        if any(c in a for c in DANGEROUS_CHARS):
+            raise ValueError("argumento de accion no permitido: %r" % a)
+        if (" " in a) or ('"' in a) or ("\\" in a):
+            safe_args.append(kdl_str(a))
+        else:
+            safe_args.append(a)
+    return " ".join([command] + safe_args) + ";"
 
 
 # ── El archivo ──────────────────────────────────────────────────────────────
@@ -399,6 +459,7 @@ def cmd_dump(path):
 
 
 def cmd_set(path, line, payload):
+    validate_payload(payload)
     text = read(path)
     cat, binds = parse(text)
     target = None
@@ -435,6 +496,7 @@ def cmd_remove(path, line):
 
 
 def cmd_add(path, payload):
+    validate_payload(payload)
     text = read(path)
     cat, binds = parse(text)
     lines = text.split("\n")
@@ -464,16 +526,19 @@ def main(argv):
         raise SystemExit(__doc__)
     command = argv[1]
     path = argv[2]
-    if command == "dump":
-        cmd_dump(path)
-    elif command == "set":
-        cmd_set(path, int(argv[3]), json.loads(argv[4]))
-    elif command == "remove":
-        cmd_remove(path, int(argv[3]))
-    elif command == "add":
-        cmd_add(path, json.loads(argv[3]))
-    else:
-        raise SystemExit("comando desconocido: %s" % command)
+    try:
+        if command == "dump":
+            cmd_dump(path)
+        elif command == "set":
+            cmd_set(path, int(argv[3]), json.loads(argv[4]))
+        elif command == "remove":
+            cmd_remove(path, int(argv[3]))
+        elif command == "add":
+            cmd_add(path, json.loads(argv[3]))
+        else:
+            raise SystemExit("comando desconocido: %s" % command)
+    except (ValueError, KeyError, TypeError) as e:
+        raise SystemExit("entrada invalida: %s" % e)
 
 
 if __name__ == "__main__":
