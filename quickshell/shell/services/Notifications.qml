@@ -166,7 +166,7 @@ Singleton {
     // aunque haya un panel o un modal abierto. `dismissToasts()` retira el aviso
     // anterior (OSD o banner) SIN cerrar la superficie; abrir una superficie sí
     // descarta los toasts (Surfaces.open → supersede), como debe ser.
-    if (Settings.shellStyle !== "extended") {
+    if (!Settings.extendedBar) {
       if (Surfaces.active !== "") {
         n.tracked = true;
         root.record(n);
@@ -293,6 +293,8 @@ Singleton {
     if (root.current === n) {
       root.current = null;
       root.osdActive = false;
+      root.interrupted = false;
+      root.interruptedRemaining = 0;
       progressAnim.stop();
       root.bannerProgress = 1;
     }
@@ -300,8 +302,10 @@ Singleton {
 
   // Cierra la notificación actual (dismiss → `closed`, o colapso directo).
   function closeCurrent(): void {
-    if (!root.current)
+    if (!root.current) {
+      root.osdActive = false;
       return;
+    }
     var n = root.current;
     root.current = null;
     root.osdActive = false
@@ -309,7 +313,7 @@ Singleton {
     root.interruptedRemaining = 0
     // En la barra extendida la insignia sigue a los toasts activos, no al
     // historial: al cerrarse el aviso, el contador baja con él.
-    if (Settings.shellStyle === "extended" && root.unreadCount > 0)
+    if (Settings.extendedBar && root.unreadCount > 0)
       root.unreadCount--;
     progressAnim.stop();
     root.bannerProgress = 1;
@@ -330,6 +334,11 @@ Singleton {
 
   // Reanuda el banner pausado cuando todos los OSD se han ido.
   function resumeIfInterrupted(): void {
+    if (!root.current) {
+      root.interrupted = false;
+      root.interruptedRemaining = 0;
+      return;
+    }
     if (!root.interrupted)
       return
     if (Audio.osdActive || Brightness.osdActive)

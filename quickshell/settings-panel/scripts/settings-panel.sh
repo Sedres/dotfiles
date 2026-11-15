@@ -37,6 +37,11 @@ case "$ACCION" in
   hide)   ACCION="closePanel" ;;
 esac
 
+case "$ACCION" in
+  toggle|openPanel|closePanel) ;;
+  *) echo "acción no permitida: $ACCION" >&2; exit 1 ;;
+esac
+
 if ! vivo; then
   # Sin instancia: la levantamos desacoplada. setsid para que no la mate el
   # grupo de procesos del keybind, y la salida a /dev/null porque si el QML

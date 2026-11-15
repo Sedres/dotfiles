@@ -38,6 +38,8 @@ Singleton {
 
   property bool cargando: false
   property bool listo: false
+  property bool _listPending: false
+  property string _pendingPerfil: ""
   // Se monta ENTERA en una variable y se asigna UNA vez: vaciar y rellenar con
   // `push` avisa de cambio con la lista todavía vacía y el relleno no vuelve a
   // avisar (mismo motivo que en las redes de `Devices`).
@@ -67,7 +69,11 @@ Singleton {
   property string borrandoCual: ""   // cuál se está borrando (cierra SU formulario)
 
   function refresh(): void {
-    if (listaProc.running) return
+    if (listaProc.running) {
+      root._listPending = true
+      return
+    }
+    root._listPending = false
     root.cargando = true
     root._rows = []
     listaProc.running = true
@@ -82,7 +88,15 @@ Singleton {
     stdout: SplitParser {
       onRead: (data) => root._rows.push(data)
     }
-    onExited: (code, status) => root.commitLista()
+    onExited: (code, status) => {
+      root.commitLista()
+      if (root._listPending) {
+        root._listPending = false
+        root.cargando = true
+        root._rows = []
+        listaProc.running = true
+      }
+    }
   }
 
   function commitLista(): void {
@@ -119,6 +133,10 @@ Singleton {
       root.formListo = false
       root.formError = ""
       root._clearForm()
+      return
+    }
+    if (formProc.running) {
+      root._pendingPerfil = name
       return
     }
     var con = null
@@ -168,7 +186,14 @@ Singleton {
     stdout: SplitParser {
       onRead: (data) => root._formRows.push(data)
     }
-    onExited: (code, status) => root.commitForm()
+    onExited: (code, status) => {
+      root.commitForm()
+      if (root._pendingPerfil !== "") {
+        var next = root._pendingPerfil
+        root._pendingPerfil = ""
+        root.abrir(next)
+      }
+    }
   }
 
   function commitForm(): void {

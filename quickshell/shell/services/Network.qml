@@ -82,6 +82,12 @@ Singleton {
     onFinished: (out, code) => {
       network._bufferList = String(out).trim().split("\n").filter(x => x !== "")
       network.commitList()
+      if (network._listRefreshPending) {
+        network._listRefreshPending = false
+        network._bufferList = []
+        listProcess.command = listProcess.command
+        listProcess.start()
+      }
     }
   }
 
@@ -113,6 +119,9 @@ Singleton {
   // no como variable dentro de la función para que se pueda leer desde el
   // `onExited` del proceso.
   property bool _envRefreshPending: false
+  property bool _connReadPending: false
+  property bool _ipv4ReadPending: false
+  property bool _listRefreshPending: false
 
   // Reparte una fila `NOMBRE:TIPO:DEVICE` desde la DERECHA. Ni el tipo ni el
   // dispositivo llevan ':' (son palabras cortas de NetworkManager), así que los
@@ -211,6 +220,13 @@ Singleton {
       var lines = String(out).split("\n")
       for (var i = 0; i < lines.length; i++) network.onConnLine(lines[i])
       network.commitActiveConn()
+      if (network._connReadPending) {
+        network._connReadPending = false
+        network._devRows = []
+        network._conRows = []
+        activeConnProcess.command = activeConnProcess.command
+        activeConnProcess.start()
+      }
     }
   }
 
@@ -241,6 +257,10 @@ Singleton {
       if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop()
       network._ipv4Rows = lines
       network.commitIpv4()
+      if (network._ipv4ReadPending) {
+        network._ipv4ReadPending = false
+        network.readIpv4(network.activeConnectionDevice)
+      }
     }
   }
 
@@ -250,15 +270,17 @@ Singleton {
     var changed = network.editTarget !== kind || network.editProfile !== profile
     network.editTarget = kind
     network.editProfile = profile
-    network.netError = ""
-    // Al cambiar de objetivo (hoja Wi‑Fi ⇄ cable ⇄ una red guardada) se limpia lo
-    // leído antes: así la hoja nueva no enseña ni un instante el nombre/IP de la
-    // OTRA conexión mientras llega la lectura (la lectura es asíncrona). Va ANTES
-    // de tocar `ipv4Loaded`: bajar esa marca reevalúa los enlaces de la hoja, y
-    // con los datos del otro enlace aún puestos esa reevaluación los vería.
-    if (changed) network._clearDetails()
+    // Al cambiar de objetivo se limpia el error anterior; no se limpia en cada
+    // relectura (p. ej. tras «Aplicar»), para que un fallo de nmcli siga visible.
+    if (changed) {
+      network._clearDetails()
+      network.netError = ""
+    }
     network.ipv4Loaded = false
-    if (activeConnProcess.running) return
+    if (activeConnProcess.running) {
+      network._connReadPending = true
+      return
+    }
     network._devRows = []
     network._conRows = []
     activeConnProcess.command = activeConnProcess.command
@@ -405,6 +427,8 @@ Singleton {
   // dirección de la interfaz (`ip -o`, campo 4 = "192.168.1.42/24"). Sin
   // dispositivo (perfil inactivo) no hay sección `#live`: no hay interfaz.
   function readIpv4(device: string): void {
+    if (ipv4Process.running) { network._ipv4ReadPending = true; return }
+    network._ipv4ReadPending = false
     var safe = network.shellQuote(network.activeConnection)
     var cmd = "LC_ALL=C nmcli -t -f ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns" +
       " con show '" + safe + "' 2>/dev/null; "
@@ -539,7 +563,7 @@ Singleton {
   // ── Watcher de eventos de NetworkManager ───────────────────────────────────
   Process {
     id: monitorProcess
-    command: ["nmcli", "monitor"]
+    command: ["setpriv", "--pdeathsig", "TERM", "--", "nmcli", "monitor"]
     stdout: SplitParser {
       onRead: (data) => network.onMonitorEvent(data)
     }
@@ -584,12 +608,13 @@ Singleton {
   property var _absentMarks: ({})
 
   function refresh(): void {
-    // Solo se reinicia la lectura de redes si no está en curso: vaciar el
-    // buffer a mitad de una lectura corrompe la lista (filas intermitentes).
     if (!listProcess.running) {
+      network._listRefreshPending = false
       network._bufferList = []
       listProcess.command = listProcess.command
       listProcess.start()
+    } else {
+      network._listRefreshPending = true
     }
     // La lectura de entorno (radio/ethernet/wifi) no tiene buffer, así que
     // una petición que llega mientras corre no se pierde: se APUNTA y se sirve
@@ -848,16 +873,18 @@ Singleton {
   // Por eso: se repara flags→0, se hace backup de la clave almacenada y, si el
   // intento falla, se restaura (una prueba con clave mala NO pisa la buena).
   //
-  // LA CLAVE NO VIAJA EN EL COMANDO. Va en el entorno (ver `_launch`): el
-  // `command` de un proceso es su línea de órdenes, y `/proc/<pid>/cmdline` la
-  // puede leer CUALQUIER usuario de la máquina mientras dura la conexión — con la
-  // clave del wifi a la vista. En el entorno solo la leen el propio usuario y
-  // root (`/proc/<pid>/environ` es 0400), y nmcli tampoco la acaba poniendo en su
-  // propia línea de órdenes: se la expansiona el `sh`. Por eso aquí no hace
-  // falta escaparla: `"$QSPW"` entre comillas dobles es una variable, no texto
-  // que se interprete. El SSID sí sigue yendo en el comando (no es sensible) y sí
-  // necesita su escape de comilla simple.
+  // OJO: aunque la clave viaja en el entorno y no en el comando, el `sh -c`
+  // expande `"$QSPW"` antes de ejecutar nmcli, así que nmcli SÍ la recibe como
+  // argumento y puede aparecer brevemente en `/proc/<pid>/cmdline`. Es una
+  // limitación del enfoque actual; una mejora futura sería usar `--passwd-file`
+  // con un fichero 0600. Mientras tanto se evita solapar conexiones (ver guard
+  // en connectTo) para reducir la ventana de exposición.
   function connectTo(ssid: string, password: string): void {
+    if (actionProcess.running) {
+      network.lastError = "Hay una operación de red en curso; espera a que termine"
+      network.lastErrorSsid = ssid
+      return
+    }
     var safe = ssid.replace(/'/g, "'\\''")
     var cmd
     var env = ({})

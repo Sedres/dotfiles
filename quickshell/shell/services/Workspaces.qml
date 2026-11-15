@@ -278,7 +278,6 @@ Singleton {
     "WindowsChanged",
     "WindowOpenedOrChanged",
     "WindowClosed",
-    "WindowLayoutsChanged",
     "OutputsChanged",
     "OutputConfigChanged"
   ]
@@ -294,10 +293,10 @@ Singleton {
     root.requestUpdate()
   }
 
-  // Red de seguridad: repregunta el estado cada 5 s —que si no cambió no
+  // Red de seguridad: repregunta el estado cada 30 s —que si no cambió no
   // publica nada, ver `_sig`—. La reviviscencia del stream vive en NiriEvents.
   Timer {
-    interval: 5000
+    interval: 30000
     running: true
     repeat: true
     onTriggered: root.requestUpdate()

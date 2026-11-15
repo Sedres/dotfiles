@@ -10,7 +10,12 @@
 # El kelvin se persiste en un fichero de estado junto al PID; la shell lo lee
 # al arrancar para mostrar el interruptor y la intensidad verdaderos.
 DIR="$(dirname "$0")"
-RUNDIR="${XDG_RUNTIME_DIR:-/tmp}"
+if [ -z "${XDG_RUNTIME_DIR:-}" ] || [ ! -d "$XDG_RUNTIME_DIR" ]; then
+  echo "XDG_RUNTIME_DIR no válido o no definido" >&2
+  exit 1
+fi
+RUNDIR="$XDG_RUNTIME_DIR"
+umask 077
 PIDFILE="$RUNDIR/bluenight.pid"
 STATEFILE="$RUNDIR/bluenight.state"
 

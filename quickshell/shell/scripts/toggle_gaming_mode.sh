@@ -4,6 +4,11 @@
 MODE="$1"
 FILE="$HOME/.config/niri/conf.d/animations.kdl"
 
+case "$MODE" in
+  on|off) ;;
+  *) echo "uso: toggle_gaming_mode.sh on|off" >&2; exit 1 ;;
+esac
+
 if [ "$MODE" = "on" ]; then
     cat > "$FILE" <<'EOF'
 // ============================================================================
@@ -37,6 +42,3 @@ EOF
 fi
 
 niri msg action load-config-file 2>/dev/null
-EOF
-chmod +x /home/sedres/.config/quickshell/shell/scripts/toggle_gaming_mode.sh
-echo "created"

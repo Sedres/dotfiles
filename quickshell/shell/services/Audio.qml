@@ -52,7 +52,7 @@ Singleton {
   // ── Watcher de eventos nativo: pactl subscribe ─────────────────────────────
   Process {
     id: pactlWatcher
-    command: ["pactl", "subscribe"]
+    command: ["setpriv", "--pdeathsig", "TERM", "--", "pactl", "subscribe"]
     stdout: SplitParser {
       onRead: (data) => audio.onPactlEvent(data)
     }
@@ -106,7 +106,7 @@ Singleton {
       if (audio.appsWatching) appsDebounce.restart()
       return
     }
-    if (line.indexOf("on sink") < 0 && line.indexOf("on source") < 0) return
+    if (line.indexOf("on sink") < 0 && line.indexOf("on source #") < 0) return
     audio.readVolume()
   }
 
@@ -134,7 +134,7 @@ Singleton {
     }
 
     // Entrada (micro): estado para la hoja de Sonido, sin OSD.
-    var srcBlock = data.substring(sou + 10)
+    var srcBlock = data.substring(sou + 11)
     var srcVol = audio._matchPct(srcBlock)
     if (srcVol >= 0) {
       audio.sourceVolume = srcVol
@@ -181,7 +181,7 @@ Singleton {
     // perpetuo). Con el OSD ya puesto no hay nada que descartar —lo demás ya
     // se descartó al abrirlo— y basta con refrescar el nivel y el temporizador.
     if (!audio.osdActive) {
-      if (Settings.shellStyle !== "extended") {
+      if (!Settings.extendedBar) {
         // En modo isla el OSD toma el pill. Si había un banner, se pausa y
         // se reanuda al acabar (no se pierde); si no, se sustituye como antes.
         if (Notifications.osdActive) Notifications.interrupt()
@@ -305,7 +305,7 @@ Singleton {
     // pactl, así que se filtran en lugar de asumir lines[0]/lines[1].
     var sink = ""
     var src = ""
-    var lines = data.substring(def + 11).split("\n")
+    var lines = data.substring(def + 12).split("\n")
     for (var i = 0; i < lines.length; i++) {
       var l = lines[i].trim()
       if (!l || l === "_" || l.indexOf("Invalid") >= 0 || l.indexOf("ASCII") >= 0) continue
@@ -613,7 +613,7 @@ Singleton {
     audio.volume = target
     audio.muted = false
     audio._pendingVol = target
-    volFlush.restart()
+    if (!volFlush.running) volFlush.start()
   }
 
   // Volumen absoluto del micro para el slider de la hoja de Sonido (sin OSD).
@@ -622,7 +622,7 @@ Singleton {
     audio.sourceVolume = target
     audio.sourceMuted = false
     audio._pendingSrcVol = target
-    volFlush.restart()
+    if (!volFlush.running) volFlush.start()
   }
 
   Component.onCompleted: {
