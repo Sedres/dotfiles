@@ -2,7 +2,7 @@
 # Toggles niri animations for gaming mode.
 # Usage: toggle_gaming_mode.sh on|off
 MODE="$1"
-FILE="$HOME/.config/niri/conf.d/animations.kdl"
+FILE="${NIRI_ANIMATIONS_FILE:-$HOME/.config/niri/conf.d/animations.kdl}"
 
 case "$MODE" in
   on|off) ;;
