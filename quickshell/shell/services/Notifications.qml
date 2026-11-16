@@ -147,7 +147,7 @@ Singleton {
 
     // Silencio activado: sin banner ni morph, no se molesta a lo que esté
     // abierto (OSD, vista "hoy", etc.); solo queda en el historial.
-    if (root.muted) {
+    if (root.muted || Settings.presentationMode) {
       n.tracked = true;
       root.record(n);
       return;

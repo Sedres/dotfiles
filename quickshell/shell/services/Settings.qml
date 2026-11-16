@@ -286,6 +286,7 @@ Singleton {
   readonly property string defaultWallpaperDir: ""
   // Modo juego: desactiva animaciones y notificaciones para máximo rendimiento.
   readonly property bool defaultGamingMode: false
+  readonly property bool defaultPresentationMode: false
   // Auto-cambio de fondo: cada N minutos se elige uno al azar de la carpeta.
 
 
@@ -490,6 +491,7 @@ Singleton {
   property string wallpaperDir: settings.defaultWallpaperDir
   property bool gamingMode: settings.defaultGamingMode
   onGamingModeChanged: Quickshell.execDetached(["sh", "-c", "~/.config/quickshell/shell/scripts/toggle_gaming_mode.sh " + (gamingMode ? "on" : "off")])
+  property bool presentationMode: settings.defaultPresentationMode
 
 
   // Lanzador de aplicaciones (Mod+Space)
@@ -634,6 +636,7 @@ Singleton {
       wallpaper: settings.wallpaper,
       wallpaperDir: settings.wallpaperDir,
       gamingMode: settings.gamingMode,
+      presentationMode: settings.presentationMode,
 
       islandLauncherWidth: settings.islandLauncherWidth,
       islandLauncherHeight: settings.islandLauncherHeight,
@@ -729,6 +732,7 @@ Singleton {
     if (obj.wallpaper !== undefined) settings.wallpaper = obj.wallpaper
     if (obj.wallpaperDir !== undefined) settings.wallpaperDir = obj.wallpaperDir
     if (obj.gamingMode !== undefined) settings.gamingMode = !!obj.gamingMode
+    if (obj.presentationMode !== undefined) settings.presentationMode = !!obj.presentationMode
 
     if (obj.islandLauncherWidth !== undefined) settings.islandLauncherWidth = obj.islandLauncherWidth
     if (obj.islandLauncherHeight !== undefined) settings.islandLauncherHeight = obj.islandLauncherHeight

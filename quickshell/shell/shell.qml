@@ -102,6 +102,15 @@ ShellRoot {
       return "ok"
     }
 
+    // Modo presentacion: qs -c shell ipc call shell presentation toggle|on|off|state
+    function presentation(action: string): string {
+      if (action === "toggle" || action === "") Settings.presentationMode = !Settings.presentationMode
+      else if (action === "on") Settings.presentationMode = true
+      else if (action === "off") Settings.presentationMode = false
+      else if (action === "state") return Settings.presentationMode ? "on" : "off"
+      return "ok"
+    }
+
     function brightness(action: string): string {
       if (action === "up") Brightness.setRelative(10)
       else if (action === "down") Brightness.setRelative(-10)
