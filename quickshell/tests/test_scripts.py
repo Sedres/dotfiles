@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -241,6 +242,34 @@ class TestNmSetPsk(unittest.TestCase):
         finally:
             subprocess.run(["nmcli", "connection", "delete", safe],
                            capture_output=True)
+
+
+class TestSettingsPanelLive(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("qs") is not None, "qs no disponible")
+    def test_toggle_with_live_instance(self):
+        proc = subprocess.Popen(
+            ["qs", "-c", "settings-panel"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(50):
+                r = subprocess.run(
+                    ["qs", "-c", "settings-panel", "ipc", "call", "panel", "ping"],
+                    capture_output=True, text=True)
+                if r.returncode == 0:
+                    break
+                time.sleep(0.1)
+            else:
+                self.skipTest("el panel no arranco a tiempo")
+            r2 = subprocess.run(
+                ["bash", os.path.join(SCRIPTS, "settings-panel.sh"), "toggle"],
+                capture_output=True, text=True, timeout=10)
+            self.assertEqual(r2.returncode, 0, r2.stderr)
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
 
 
 if __name__ == "__main__":
