@@ -351,6 +351,7 @@ ShellRoot {
       else if (action === "dismiss") Chrono.dismiss()
       else if (action === "quick") Chrono.quickToggle()
       else if (action === "mode") Chrono.cycleMode()
+      else if (action === "pomodoro") Chrono.togglePomodoro()
       else if (action === "state") return Chrono.state()
       else if (action === "sound") Chrono.playDone()
       else if (action === "parse") return Chrono.parseHint

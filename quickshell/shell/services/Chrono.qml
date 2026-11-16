@@ -47,6 +47,10 @@ import "../util/Dates.js" as Dates
 Singleton {
   id: root
 
+  property bool pomodoro: false
+  property string pomodoroPhase: "work"
+  readonly property int pomodoroSec: root.pomodoroPhase === "work" ? 25 * 60 : 5 * 60
+
   // ── Modo ────────────────────────────────────────────────────────────────────
   // "countdown" = cuenta atrás desde `durationSec` · "stopwatch" = cuenta arriba.
   // El modo y la duración NO son propiedades editables: se LEEN de settings.json
@@ -75,8 +79,10 @@ Singleton {
   // total de la barra, el IPC): si solo se sustituyera al pintar, el panel
   // enseñaría 1:45 y ▶ arrancaría otra cosa, que es el peor fallo que puede
   // tener esto.
-  readonly property int durationSec: Math.max(root.minSec,
-    Math.min(root.maxSec, Settings.timerSecUntouched ? root.defaultSec : Settings.timerLastSec))
+  readonly property int durationSec: root.pomodoro
+    ? root.pomodoroSec
+    : Math.max(root.minSec,
+        Math.min(root.maxSec, Settings.timerSecUntouched ? root.defaultSec : Settings.timerLastSec))
   // Objetivo del CRONÓMETRO, en segundos. 0 = sin objetivo, que es el
   // cronómetro de toda la vida: cuenta arriba y no avisa de nada.
   //
@@ -369,15 +375,18 @@ Singleton {
     root.running = false
     root.finished = true
     root.now = Date.now()
-    // Lo que se congela NO es lo mismo en los dos modos. En cuenta atrás es lo
-    // que queda, y a 0 (de ahí el "00:00" del aviso). En cronómetro es lo
-    // TRANSCURRIDO, así que al llegar al objetivo queda en el objetivo: si se
-    // pusiera a 0 como en el otro modo, el aviso saltaría enseñando 00:00 y no
-    // se vería cuánto duró de verdad la sesión, que es justo lo que se miraba.
     if (root.stopwatch) root._frozen += Math.max(0, root.now - root._startedAt)
     else root._frozen = 0
     root._deadline = root.now
     root.playDone()
+    if (root.pomodoro) {
+      var nextPhase = root.pomodoroPhase === "work" ? "break" : "work"
+      var label = nextPhase === "work" ? "Pomodoro: trabajo" : "Pomodoro: descanso"
+      Quickshell.execDetached(["notify-send", "-a", "Chrono", label])
+      root.pomodoroPhase = nextPhase
+      root.reset()
+      Qt.callLater(root.start)
+    }
   }
 
   // ── Aviso de fin (sonido) ─────────────────────────────────────────────────
@@ -429,6 +438,13 @@ Singleton {
     root.configOpen = false
     root.active = false
     root.reset()
+  }
+
+  function togglePomodoro(): void {
+    root.pomodoro = !root.pomodoro
+    root.pomodoroPhase = "work"
+    root.reset()
+    if (root.pomodoro) root.start()
   }
 
   // Descartar el aviso de fin: la cuenta vuelve a su número inicial.
