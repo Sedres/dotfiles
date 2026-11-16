@@ -48,7 +48,7 @@ Singleton {
 
   // En modo juego no se lanza `cava`: el espectro se queda a cero.
   readonly property bool active: Media.available && Media.playing && !Settings.gamingMode
-    && cava.watchers > 0
+    && !Fullscreen.anyCovered && cava.watchers > 0
 
   readonly property string configFile: Quickshell.shellPath("config/cava.conf")
 

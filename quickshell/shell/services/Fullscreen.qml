@@ -45,6 +45,8 @@ Singleton {
   // la shell se ve con normalidad.
   property var covered: []
 
+  readonly property bool anyCovered: root.covered.length > 0
+
   function covers(outputName: string): bool {
     if (outputName === undefined || outputName === null || outputName === "")
       return false
