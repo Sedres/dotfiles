@@ -96,6 +96,15 @@ ShellRoot {
       return "ok"
     }
 
+    // Mic mute: qs -c shell ipc call shell mic mute | on | off | state
+    function mic(action: string): string {
+      if (action === "mute" || action === "" || action === "toggle") Audio.setSourceMuted(!Audio.sourceMuted)
+      else if (action === "on") Audio.setSourceMuted(true)
+      else if (action === "off") Audio.setSourceMuted(false)
+      else if (action === "state") return Audio.sourceMuted ? "muted" : "unmuted"
+      return "ok"
+    }
+
     // Do Not Disturb: qs -c shell ipc call shell dnd toggle | on | off | state
     function dnd(action: string): string {
       if (action === "toggle" || action === "") Notifications.toggleMuted()
