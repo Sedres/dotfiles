@@ -93,6 +93,15 @@ ShellRoot {
       return "ok"
     }
 
+    // Do Not Disturb: qs -c shell ipc call shell dnd toggle | on | off | state
+    function dnd(action: string): string {
+      if (action === "toggle" || action === "") Notifications.toggleMuted()
+      else if (action === "on") Settings.set("notifMuted", true)
+      else if (action === "off") Settings.set("notifMuted", false)
+      else if (action === "state") return Notifications.muted ? "on" : "off"
+      return "ok"
+    }
+
     function brightness(action: string): string {
       if (action === "up") Brightness.setRelative(10)
       else if (action === "down") Brightness.setRelative(-10)
