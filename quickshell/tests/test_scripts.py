@@ -192,5 +192,33 @@ class TestBluenight(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
 
 
+class TestNmSetPsk(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("nmcli") is not None, "nmcli no disponible")
+    def test_save_psk(self):
+        safe = "FAKESSID_NMSETPSK"
+        subprocess.run(["nmcli", "connection", "delete", safe],
+                       capture_output=True)
+        r = subprocess.run(["nmcli", "connection", "add", "type", "wifi",
+                            "con-name", safe, "ssid", safe,
+                            "wifi-sec.key-mgmt", "wpa-psk"],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            self.skipTest("no se pudo crear perfil de prueba")
+        try:
+            env = dict(os.environ, QSPW="helpersecret999")
+            r2 = subprocess.run(
+                ["python3", os.path.join(SHELL_SCRIPTS, "nm-set-psk.py"), safe],
+                capture_output=True, text=True, env=env)
+            self.assertEqual(r2.returncode, 0, r2.stderr)
+            r3 = subprocess.run(["nmcli", "-s", "-g",
+                                 "802-11-wireless-security.psk",
+                                 "connection", "show", safe],
+                                capture_output=True, text=True)
+            self.assertIn("helpersecret999", r3.stdout)
+        finally:
+            subprocess.run(["nmcli", "connection", "delete", safe],
+                           capture_output=True)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

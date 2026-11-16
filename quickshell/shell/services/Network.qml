@@ -864,13 +864,10 @@ Singleton {
   // reintento sobre perfil existente. La salida de nmcli no se descarta: los
   // fallos de clave/red se capturan (ver _actionExited) para dar feedback.
   //
-  // La clave NO se pasa como argumento a nmcli en el intento de conexión: se
-  // escribe en un fichero temporal 0600 (mktemp) y se entrega con
-  // `passwd-file`, que nmcli lee por fichero. Así no aparece en
-  // /proc/<pid>/cmdline mientras dura el intento. Solo un `connection modify`
-  // final y breve la persiste en el perfil si tuvo éxito (ese modify sí la recibe
-  // como argumento: nmcli no acepta passwd-file en `modify`; eliminarlo del todo
-  // exigiría un agente de secretos D-Bus, fuera de alcance aquí).
+  // La clave NO se pasa como argumento a nmcli en ningún momento: el intento de
+  // conexión usa `passwd-file` (fichero 0600 temporal) y la persistencia final
+  // se hace con nm-set-psk.py, que usa libnm (lee la clave de QSPW) y la guarda
+  // sin pasarla por la línea de órdenes.
   function connectTo(ssid: string, password: string): void {
     if (actionProcess.running) {
       network.lastError = "Hay una operación de red en curso; espera a que termine"
@@ -896,9 +893,7 @@ Singleton {
           "' passwd-file \"$pwf\" 2>&1; rc=$?; " +
           "rm -f \"$pwf\"; " +
           "if [ $rc -eq 0 ]; then " +
-          "LC_ALL=C nmcli connection modify '" + safe +
-          "' 802-11-wireless-security.psk \"$QSPW\"" +
-          " 802-11-wireless-security.psk-flags 0 >/dev/null 2>&1; " +
+          "python3 '" + Quickshell.shellPath("scripts/nm-set-psk.py").replace(/'/g, "'\\''") + "' '" + safe + "' >/dev/null 2>&1; " +
           "else " +
           "LC_ALL=C nmcli connection modify '" + safe +
           "' 802-11-wireless-security.psk-flags 0 >/dev/null 2>&1; " +
@@ -917,9 +912,7 @@ Singleton {
           "' passwd-file \"$pwf\" 2>&1; rc=$?; " +
           "rm -f \"$pwf\"; " +
           "if [ $rc -eq 0 ]; then " +
-          "LC_ALL=C nmcli connection modify '" + safe +
-          "' 802-11-wireless-security.psk \"$QSPW\"" +
-          " 802-11-wireless-security.psk-flags 0 >/dev/null 2>&1; " +
+          "python3 '" + Quickshell.shellPath("scripts/nm-set-psk.py").replace(/'/g, "'\\''") + "' '" + safe + "' >/dev/null 2>&1; " +
           "else " +
           "LC_ALL=C nmcli connection delete '" + safe +
           "' >/dev/null 2>&1; " +
