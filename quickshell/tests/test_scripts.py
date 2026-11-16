@@ -185,10 +185,33 @@ class TestSettingsPanelSh(unittest.TestCase):
 
 
 class TestBluenight(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.env = dict(os.environ, XDG_RUNTIME_DIR=self.tmp)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_state_without_daemon(self):
+        r = run("sh", os.path.join(SHELL_SCRIPTS, "bluenight.sh"), "state",
+                env=self.env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), "off")
+
+    def test_off_without_daemon(self):
+        r = run("sh", os.path.join(SHELL_SCRIPTS, "bluenight.sh"), "off",
+                env=self.env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_missing_xdg_runtime_dir(self):
         env = dict(os.environ)
         env.pop("XDG_RUNTIME_DIR", None)
-        r = run("sh", os.path.join(SHELL_SCRIPTS, "bluenight.sh"), "state", env=env)
+        r = run("sh", os.path.join(SHELL_SCRIPTS, "bluenight.sh"), "state",
+                env=env)
+        self.assertNotEqual(r.returncode, 0)
+
+    def test_no_args(self):
+        r = run("sh", os.path.join(SHELL_SCRIPTS, "bluenight.sh"), env=self.env)
         self.assertNotEqual(r.returncode, 0)
 
 
