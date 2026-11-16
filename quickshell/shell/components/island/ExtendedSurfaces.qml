@@ -22,7 +22,7 @@ Item {
 
   property string outputName: ""
 
-  readonly property bool activeStyle: Settings.wideBar
+  readonly property bool activeStyle: Settings.extendedBar
   // Todas las pantallas tienen barra, pero popovers, modales y toasts solo se
   // dibujan en la salida activa.
   readonly property bool onThisOutput: BarLayout.activeOutput === root.outputName

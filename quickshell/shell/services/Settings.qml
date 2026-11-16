@@ -410,8 +410,6 @@ Singleton {
   property string shellStyle: settings.defaultShellStyle
   // La barra a todo el ancho (Extendida).
   readonly property bool extendedBar: shellStyle === "extended"
-  readonly property bool convexBar: shellStyle === "convex"
-  readonly property bool wideBar: extendedBar || convexBar
   // Ancho real del pill en modo compacto (lo publica el island; lo leen los
   // catchers para situar los paneles que salen centrados sobre él).
   property real compactPillWidth: 150
