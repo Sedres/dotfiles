@@ -29,8 +29,7 @@ Singleton {
       var on = (v === "1")
       caps.capsLock = on
       if (caps._initialized && on !== caps._last) {
-        Quickshell.execDetached(["notify-send", "-a", "Teclado", "-t", "1200",
-          on ? "Bloq Mayús activado" : "Bloq Mayús desactivado"])
+        // no notification: state is exposed via caps.capsLock for UI
       }
       caps._last = on
       caps._initialized = true

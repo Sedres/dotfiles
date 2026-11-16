@@ -61,8 +61,11 @@ Item {
   readonly property string phSun: String.fromCodePoint(0xE472)  // sol relleno
   readonly property bool usePh: icon.iconSet === "ph"
 
+  readonly property bool useMic: icon.kind === "mic" || icon.kind === "mic-muted"
+
   // Fuente del glifo: Phosphor cuando se usa su set; si no, la configurada.
-  readonly property string glyphFont: icon.usePh ? Theme.fontPhosphor : icon.fontFamily
+  readonly property string glyphFont: icon.useMic ? Theme.fontPhosphor
+    : (icon.usePh ? Theme.fontPhosphor : icon.fontFamily)
 
   // Tamaño del sol según brillo ("md" no escala: el glifo brightness_1..7 ya
   // aporta el cambio, igual que en el panel; "ph" usa el rango de Ambxst 0,8→1,0
@@ -79,6 +82,9 @@ Item {
 
   // Glifo según tipo, nivel y estilo (más volumen = más ondas; más brillo = más sol).
   readonly property string glyph: {
+    if (icon.useMic) {
+      return icon.kind === "mic-muted" ? Glyphs.micOff : Glyphs.mic
+    }
     if (icon.kind === "brightness") {
       if (icon.useMd) return Glyphs.mdBrightness[icon.mdBrightnessIdx - 1]
       if (icon.usePh) return icon.phSun

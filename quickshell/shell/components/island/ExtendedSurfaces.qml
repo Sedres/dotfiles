@@ -270,9 +270,11 @@ Item {
   // repiten aquí porque en extendido la isla está apagada (barMode) y este es
   // el único consumidor de OsdContent.
   readonly property string osdIconKind: Audio.osdActive
-    ? (Audio.osdMuted || Audio.osdLevel <= 0 ? "muted" : "volume")
+    ? (Audio.osdMic
+        ? (Audio.osdMuted ? "mic-muted" : "mic")
+        : (Audio.osdMuted || Audio.osdLevel <= 0 ? "muted" : "volume"))
     : "brightness"
-  readonly property color osdColor: Audio.osdActive && (Audio.osdMuted || Audio.osdLevel <= 0)
+  readonly property color osdColor: Audio.osdActive && (Audio.osdMic ? Audio.osdMuted : (Audio.osdMuted || Audio.osdLevel <= 0))
     ? Theme.danger
     : Settings.accent
   readonly property int osdLevel: Audio.osdActive ? Audio.osdLevel : Brightness.osdLevel

@@ -35,7 +35,7 @@ Singleton {
   // ── Estado del OSD ─────────────────────────────────────────────────────────
   property bool osdActive: false
   property int osdLevel: 0
-  property bool osdMuted: false
+  property bool osdMic: false
 
   // Hasta esta marca de tiempo (epoch s) no se re-dispara el OSD por los
   // eventos (evita reinicios tras una acción propia).
@@ -169,6 +169,7 @@ Singleton {
 
   // ── OSD ────────────────────────────────────────────────────────────────────
   function showOsd(): void {
+    audio.osdMic = false
     // "Lo último gana" (services/Surfaces.qml): descarta el otro OSD, el banner
     // y todas las superficies, y enciende el propio al final, nunca antes.
     //
@@ -193,6 +194,27 @@ Singleton {
     audio.osdMuted = audio.muted
     audio.osdActive = true
     osdHide.restart()
+  }
+
+  // OSD para el micrófono (mute/volumen de entrada). Reutiliza el mismo pill
+  // que el volumen de salida, pero con icono de micrófono.
+  function showSourceOsd(): void {
+    if (!audio.osdActive) {
+      if (!Settings.extendedBar) {
+        if (Notifications.osdActive) Notifications.interrupt()
+        else Surfaces.supersede()
+        if (Notifications.interrupted) Surfaces.closeAll()
+      }
+    }
+    audio.osdMic = true
+    audio.osdLevel = audio.sourceVolumePct
+    audio.osdMuted = audio.sourceMuted
+    audio.osdActive = true
+    osdHide.restart()
+    progressAnim.stop()
+    root.bannerProgress = 1
+    progressAnim.duration = Settings.osdDuration
+    progressAnim.start()
   }
 
   // Anti-duplicado en StepGuard (clave "volume", reloj propio: volumen y
@@ -232,9 +254,9 @@ Singleton {
   // watcher confirme el valor real sin disparar OSD.
   function setSourceMuted(m: bool): void {
     audio.sourceMuted = m
-    Quickshell.execDetached(["sh", "-c", "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ " + (m ? "1" : "0")])
-    Quickshell.execDetached(["notify-send", "-a", "Audio", "-t", "1500",
-      m ? "Micrófono silenciado" : "Micrófono activo"])
+    Quickshell.execDetached(["sh", "-c",
+      "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ " + (m ? "1" : "0")])
+    audio.showSourceOsd()
   }
 
   // ── Dispositivos de audio (hoja de Sonido del panel) ───────────────────────
