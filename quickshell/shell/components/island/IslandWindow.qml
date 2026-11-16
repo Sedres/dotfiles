@@ -391,7 +391,7 @@ Scope {
       // la píldora, porque la región se calcula con la geometría oculta.
       // El desenfoque ya no lo pone el compositor: lo lleva cada pieza dentro
       // (ver Island, `wallPane`), así que se transforma con ella.
-      BackgroundEffect.blurRegion: null
+      BackgroundEffect.blurRegion: Settings.glass && Settings.glassBlur ? glassBlur : null
 
 
       Region {
