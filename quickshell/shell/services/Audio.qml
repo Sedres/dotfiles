@@ -232,8 +232,9 @@ Singleton {
   // watcher confirme el valor real sin disparar OSD.
   function setSourceMuted(m: bool): void {
     audio.sourceMuted = m
-    Quickshell.execDetached(["sh", "-c",
-      "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ " + (m ? "1" : "0")])
+    Quickshell.execDetached(["sh", "-c", "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ " + (m ? "1" : "0")])
+    Quickshell.execDetached(["notify-send", "-a", "Audio", "-t", "1500",
+      m ? "Micrófono silenciado" : "Micrófono activo"])
   }
 
   // ── Dispositivos de audio (hoja de Sonido del panel) ───────────────────────
