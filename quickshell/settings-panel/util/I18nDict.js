@@ -314,6 +314,7 @@ var STRINGS = {
   "set.shellStyle.o0": { es: "Isla", en: "Island" },
   "set.shellStyle.o1": { es: "Extendida", en: "Extended" },
   "set.shellStyle.o2": { es: "Compacta", en: "Compact" },
+  "set.shellStyle.o3": { es: "Convexa", en: "Convex" },
   "set.extendedBarHeight": { es: "Alto de la barra extendida", en: "Extended bar height" },
   "set.extendedBarHeight.d": { es: "Alto de la barra a todo el ancho. La píldora (la hora) se centra dentro y la barra nunca baja del alto de la píldora en reposo", en: "Height of the full-width bar. The pill (clock) is centred inside it, and the bar is never shorter than the resting pill" },
   "set.islandPositionX": { es: "Posición horizontal", en: "Horizontal position" },

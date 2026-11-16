@@ -43,8 +43,8 @@ Scope {
       required property var modelData
       screen: modelData
 
-      readonly property bool extended: Settings.extendedBar
-      readonly property bool onActiveOutput: !window.extended
+      readonly property bool wide: Settings.extendedBar || Settings.convexBar
+      readonly property bool onActiveOutput: !window.wide
         || BarLayout.activeOutput === modelData.name
 
       visible: Surfaces.caught && window.onActiveOutput
@@ -68,9 +68,9 @@ Scope {
       // ── Geometría extendida ────────────────────────────────────────────────
       // Un popover no tapa la barra; un modal sí (el atenuado la cubre). Los
       // toasts se pueden pulsar aunque haya una superficie abierta.
-      readonly property bool popoverOpen: window.extended && BarLayout.popoverOpen
-      readonly property bool toastLive: window.extended && BarLayout.toastKind !== ""
-      readonly property var surfaceGeo: window.extended && BarLayout.surfaceOpen
+      readonly property bool popoverOpen: window.wide && BarLayout.popoverOpen
+      readonly property bool toastLive: window.wide && BarLayout.toastKind !== ""
+      readonly property var surfaceGeo: window.wide && BarLayout.surfaceOpen
         ? BarLayout.geometry(BarLayout.active, window.width, window.height)
         : ({ x: 0, y: 0, width: 0, height: 0 })
       readonly property var barGeo: {
@@ -114,7 +114,7 @@ Scope {
           // En extendido solo se cierra la superficie: los toasts no son
           // superficies y no deben arrastrarse. En la isla, `closeAll()` es lo
           // mismo que cerrar la única que hay.
-          if (window.extended) Surfaces.closeActive()
+          if (window.wide) Surfaces.closeActive()
           else Surfaces.closeAll()
         }
       }
@@ -203,14 +203,14 @@ Scope {
                   : (systemOpen ? 340
                     : (Media.expanded ? Media.panelHeight : Panel.expandedHeight))))))
 
-        x: window.extended ? window.surfaceGeo.x : islandXPos
-        y: window.extended ? window.surfaceGeo.y : islandYPos
-        width: window.extended ? window.surfaceGeo.width : islandWidth
-        height: window.extended ? window.surfaceGeo.height : islandHeight
+        x: window.wide ? window.surfaceGeo.x : islandXPos
+        y: window.wide ? window.surfaceGeo.y : islandYPos
+        width: window.wide ? window.surfaceGeo.width : islandWidth
+        height: window.wide ? window.surfaceGeo.height : islandHeight
         // En la isla la silueta crece/recoge junto a la cápsula; en extendido
         // la tarjeta la pinta ExtendedSurfaces con su propia geometría.
         Behavior on height {
-          enabled: !window.extended
+          enabled: !window.wide
           NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
         }
       }

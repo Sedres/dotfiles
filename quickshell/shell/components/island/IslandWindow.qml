@@ -67,7 +67,8 @@ Scope {
       // y el island sigue siendo el que lleva la hora (centrada y sin cápsula)
       // y las burbujas (en los extremos). Al abrir una superficie que hace
       // morph, la barra se retira y el island recupera su forma de siempre.
-      readonly property bool extended: Settings.extendedBar
+      readonly property bool wide: Settings.wideBar
+      readonly property bool convex: Settings.convexBar
   readonly property bool compact: Settings.shellStyle === "compact"
       // Margen superior EFECTIVO: en notch la píldora se pega al borde superior
       // (y = 0) y el ajuste `islandTopMargin` no se aplica; en isla se usa el
@@ -92,7 +93,7 @@ Scope {
       readonly property int pillZone: window.autoHide
         ? 0
         : window.topMargin
-          + (window.extended ? window.barHeight : Settings.surfaceSizes.collapsed.height)
+          + (window.wide ? window.barHeight : Settings.surfaceSizes.collapsed.height)
           + Settings.islandBottomMargin
       property int zone: pillZone
       exclusionMode: ExclusionMode.Normal
@@ -108,7 +109,7 @@ Scope {
         function onMenuActiveChanged(): void {
           // En extendido el lanzador es un modal centrado: la barra no se
           // mueve y la banda reservada se queda como está.
-          if (window.extended) return
+          if (window.wide) return
           if (Launcher.menuActive || window.occluded) {
             restoreZone.stop()
             window.openZone()
@@ -135,7 +136,7 @@ Scope {
       // deja de ser un binding en cuanto lo anima `zoneAnim`, así que no se
       // entera solo del cambio.
       onPillZoneChanged: {
-        if (window.occluded || (!window.extended && Launcher.menuActive))
+        if (window.occluded || (!window.wide && Launcher.menuActive))
           window.openZone()
         else window.closeZone()
       }
@@ -231,7 +232,7 @@ Scope {
       // los módulos de la barra (BarStatus) y el panel de medios de
       // ExtendedSurfaces. Se apagan enteras en vez de dejarlas escondidas para
       // que no capturen clics ni puedan abrir un panel por su cuenta.
-      readonly property bool bubbleVisible: !window.extended && !island.launcher
+      readonly property bool bubbleVisible: !window.wide && !island.launcher
 
       // Visibilidad de cada burbuja según SU ajuste (Settings.island*Bubbles):
       //   "auto"   la de estado, con red o batería; la de medios, con reproductor
@@ -256,9 +257,9 @@ Scope {
       // Sin esto, pasar el ratón por el borde superior no descubriría las
       // burbujas en modo «hover».
       readonly property bool statusHovered: island.pointerOver || hotHover.hovered
-        || bubble.hovered || extendedBar.hovered
+        || bubble.hovered || (wideBar.item ? wideBar.item.hovered : false)
       readonly property bool mediaHovered: island.pointerOver || hotHover.hovered
-        || mediaBubble.hovered || extendedBar.hovered
+        || mediaBubble.hovered || (wideBar.item ? wideBar.item.hovered : false)
       property bool statusLatch: false
       property bool mediaLatch: false
       Timer {
@@ -501,7 +502,7 @@ Scope {
       // bloqueo (la pantalla completa la aparta la capa entera, ver `occluded`,
       // y la auto-ocultación la desliza con `autoOffset`). Abrir un popover, un
       // modal o un toast NO la apaga; es el punto de anclaje de todos ellos.
-      readonly property bool barShown: window.extended
+      readonly property bool barShown: window.wide
         && !Screenshot.menuOpen && !Screenshot.selecting && !Screenshot.picking
         && !Lock.locked
       // Un arrastre de contenido (archivo, texto) que entra por arriba también
@@ -514,22 +515,22 @@ Scope {
         || !window.islandAtRest
         || pillHold
         || hotHover.hovered
-        || extendedBar.hovered
+        || (wideBar.item ? wideBar.item.hovered : false)
         || statusHovered || statusLatch
         || mediaHovered || mediaLatch
       // Lo que sube la capa para que el pill salga ENTERO por arriba (alto del
       // pill + su margen + un pelo de aire).
       readonly property real autoHideSpan: window.topMargin
-        + (window.extended ? window.barHeight : Settings.surfaceSizes.collapsed.height) + 2
+        + (window.wide ? window.barHeight : Settings.surfaceSizes.collapsed.height) + 2
 
       // Franja que revela el pill (o la barra entera en estilo extendido). No
       // cuelga de `shellLayer`: tiene que quedarse arriba, quieta, a esperar el
       // ratón mientras la capa se esconde.
       Rectangle {
         id: hotZone
-        x: window.extended ? window.barX : island.x
-        width: window.extended ? window.barWidth : island.width
-        y: window.extended ? window.barY : 0
+        x: window.wide ? window.barX : island.x
+        width: window.wide ? window.barWidth : island.width
+        y: window.wide ? window.barY : 0
         // Hasta unos píxeles DENTRO del pill: solapa su borde superior y así no
         // queda franja muerta entre lo que revela y la propia píldora. En
         // extendido la franja cruza todo el ancho de la barra, pero se queda
@@ -538,7 +539,7 @@ Scope {
         // Mínimo 20 px: con 9 px el borde superior de la pantalla quedaba justo en
         // el límite y, al pegar el ratón arriba, la franja no siempre lo recogía.
         // 20 px cubren además el asa entera del indicador.
-        height: window.extended ? window.barHeight : Math.max(20, window.topMargin + 6)
+        height: window.wide ? window.barHeight : Math.max(20, window.topMargin + 6)
         color: "transparent"
         visible: window.autoHide
         // ORDEN: la franja va por encima de la isla solo mientras hace falta
@@ -549,7 +550,7 @@ Scope {
         // ninguno hasta mover el ratón (la isla se escondía sola con el ratón
         // pegado arriba). En extendido no se toca: la barra tiene sus propios
         // hovers. Como la franja es un Item normal, los clics la atraviesan.
-        z: window.extended || (window.autoHideShown && window.islandAtRest) ? 0 : 5
+        z: window.wide || (window.autoHideShown && window.islandAtRest) ? 0 : 5
         HoverHandler { id: hotHover }
 
         // Indicador de la isla escondida: una agarradera corta y centrada sobre
@@ -580,7 +581,7 @@ Scope {
           // Tapada por una ventana (y sin superponerse, ver `raisedOverCover`)
           // la agarradera también se calla: la capa se aparta, pero esta marca
           // vive en la ventana y, sin esto, se quedaría dibujada encima.
-          opacity: window.autoHideShown || window.extended || window.occluded ? 0 : 1
+          opacity: window.autoHideShown || window.wide || window.occluded ? 0 : 1
           visible: opacity > 0.01
           Behavior on opacity {
             NumberAnimation {
@@ -621,7 +622,7 @@ Scope {
         y: 0
         width: hotZone.width
         height: window.topMargin + Settings.surfaceSizes.collapsed.height + 12
-        visible: window.autoHide && !window.extended
+        visible: window.autoHide && !window.wide
         onEntered: (drag) => window.dragShown = true
         onExited: window.dragShown = false
         onDropped: window.dragShown = false
@@ -684,7 +685,7 @@ Scope {
         // porque es el estado al que hay que volver, no porque se vea:
         // ver `occluded` para por qué niri la imposibilita.
         readonly property real hideShift: -(window.topMargin
-          + Math.max(72, window.extended ? window.barHeight : 0) + 8)
+          + Math.max(72, window.wide ? window.barHeight : 0) + 8)
 
         NumberAnimation {
           id: shiftOut
@@ -779,18 +780,34 @@ Scope {
           height: window.barShown ? window.barHeight : 0
         }
 
-        // ── Fondo de la barra extendida ────────────────────────────────────
+        // ── Fondo de la barra ancha (extendida o convexa) ─────────────────
         // Va ANTES del island para quedar por detrás. El island se vuelve
         // `flat` mientras la barra está puesta, así que la hora flota sobre
         // este fondo y no dentro de una segunda cápsula.
-        ExtendedBar {
-          id: extendedBar
+        Loader {
+          id: wideBar
           x: window.barX
           y: window.barY
           width: window.barWidth
           height: window.barHeight
-          shown: window.barShown
-          outputName: modelData.name
+          active: window.wide
+          sourceComponent: window.convex ? convexBarComp : extendedBarComp
+        }
+
+        Component {
+          id: extendedBarComp
+          ExtendedBar {
+            shown: window.barShown
+            outputName: modelData.name
+          }
+        }
+
+        Component {
+          id: convexBarComp
+          ConvexBar {
+            shown: window.barShown
+            outputName: modelData.name
+          }
         }
 
         // ── Island (pill / OSD / selector / lanzador) ─────────────────────
@@ -800,13 +817,13 @@ Scope {
           // barra y ExtendedSurfaces son quienes llevan la hora y todas las
           // superficies. `barMode` apaga sus banderas y aquí se oculta y se
           // desactiva para que no pinte, no reciba clics ni pueda tomar foco.
-          visible: !window.extended
-          enabled: !window.extended
+          visible: !window.wide
+          enabled: !window.wide
           // En compacta, mientras el panel o el reproductor están abiertos, el
           // pill se apaga: la burbuja expandida ocupa su sitio.
           opacity: window.compact && (Panel.expanded || Media.expanded) ? 0 : 1
           Behavior on opacity { NumberAnimation { duration: 130 } }
-          barMode: window.extended
+          barMode: window.wide
           // La apertura del lanzador usa este offset de puerta (ver Island.qml).
           autoHideOffset: shellLayer.autoOffset
           // Sin cápsula mientras la barra extendida pone el fondo.
@@ -827,7 +844,7 @@ Scope {
           // posición horizontal del ajuste es cosa de la isla flotante y, con
           // la barra puesta, descentrarla la acercaría al tray/los medios del
           // extremo derecho. Los morphs también nacen del centro.
-          x: window.extended
+          x: window.wide
             ? Math.max(0, Math.min(
                 Math.round((window.width - width) / 2),
                 window.width - width))
@@ -970,15 +987,15 @@ Scope {
           id: pillHit
           x: island.x
           y: island.y
-          width: window.extended ? 0 : island.width
-          height: window.extended ? 0 : island.height
+          width: window.wide ? 0 : island.width
+          height: window.wide ? 0 : island.height
         }
         Item {
           id: statusHit
           x: bubble.x
           y: bubble.y
-          width: (window.extended || !bubble.visible) ? 0 : bubble.width
-          height: (window.extended || !bubble.visible) ? 0 : bubble.height
+          width: (window.wide || !bubble.visible) ? 0 : bubble.width
+          height: (window.wide || !bubble.visible) ? 0 : bubble.height
           readonly property real cornerRadius: bubble.silhouetteRadius
 
         }
@@ -1006,8 +1023,8 @@ Scope {
           id: mediaHit
           x: mediaBubble.x
           y: mediaBubble.y
-          width: (window.extended || !mediaBubble.visible) ? 0 : mediaBubble.width
-          height: (window.extended || !mediaBubble.visible) ? 0 : mediaBubble.height
+          width: (window.wide || !mediaBubble.visible) ? 0 : mediaBubble.width
+          height: (window.wide || !mediaBubble.visible) ? 0 : mediaBubble.height
           readonly property real cornerRadius: mediaBubble.silhouetteRadius
 
         }
@@ -1049,7 +1066,7 @@ Scope {
       // recortarlas: lo clicable y lo dibujado no pueden separarse.
       Item {
         id: surfaceHit
-        readonly property bool live: window.extended && window.onActiveOutput
+        readonly property bool live: window.wide && window.onActiveOutput
           && BarLayout.surfaceOpen
         readonly property var geo: live
           ? BarLayout.geometry(BarLayout.active, window.width, window.height)
@@ -1061,7 +1078,7 @@ Scope {
       }
       Item {
         id: toastHit
-        readonly property bool live: window.extended && window.onActiveOutput
+        readonly property bool live: window.wide && window.onActiveOutput
           && BarLayout.toastKind !== ""
         readonly property var geo: live
           ? BarLayout.toastGeometry(BarLayout.toastKind, window.width, window.height)
@@ -1075,7 +1092,7 @@ Scope {
       // punto (incluida la barra, que queda debajo) cierra la superficie.
       Item {
         id: dimHit
-        readonly property bool live: window.extended && window.onActiveOutput
+        readonly property bool live: window.wide && window.onActiveOutput
           && BarLayout.modalOpen
         width: live ? window.width : 0
         height: live ? window.height : 0
@@ -1096,7 +1113,7 @@ Scope {
       ExtendedSurfaces {
         id: extendedSurfaces
         anchors.fill: parent
-        visible: window.extended
+        visible: window.wide
         outputName: modelData.name
       }
 
@@ -1106,7 +1123,7 @@ Scope {
         // En extendido las burbujas ya están apagadas por diseño: no hay que
         // recoger nada (hacerlo cerraría el panel que ahora pinta
         // ExtendedSurfaces, porque `bubble.collapse()` llama a Panel.close()).
-        if (!window.extended && !window.bubbleVisible) {
+        if (!window.wide && !window.bubbleVisible) {
           bubble.collapse();
           mediaBubble.collapse();
         }
