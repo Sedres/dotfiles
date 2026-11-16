@@ -32,6 +32,9 @@ ShellRoot {
   // alguien lo referencie, la primera petición se perdería).
   readonly property var _polkitSeed: Polkit
 
+  // Bloqueo de mayúsculas: sondeo del LED del teclado (Caps Lock OSD).
+  readonly property var _capsSeed: CapsLock
+
   // ── Island: una por pantalla ──────────────────────────────────────────────
   IslandWindow {}
 
