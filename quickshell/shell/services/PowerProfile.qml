@@ -4,6 +4,8 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 
+import qs.services
+
 // Perfil de energía de la batería (modo ahorro / normal / turbo) gestionado
 // por power-profiles-daemon (D-Bus net.hadess.PowerProfiles).
 //  - `active`: perfil activo ("power-saver" | "balanced" | "performance").
@@ -20,6 +22,7 @@ Singleton {
   id: pprof
 
   property string active: ""              // "" = daemon no responde aún
+  property bool autoPowerProfile: true    // cambia perfil al enchufar/desenchufar
 
   readonly property string script: Quickshell.shellPath("scripts/powerprofile.sh")
 
@@ -77,7 +80,8 @@ Singleton {
     var ok = false
     for (var i = 0; i < pprof.profiles.length; i++)
       if (pprof.profiles[i].id === id) ok = true
-    if (!ok || setProc.running) return
+    // Evita relanzar el daemon si el perfil pedido ya está activo.
+    if (!ok || setProc.running || pprof.active === id) return
     setProc.command = ["sh", pprof.script, id]
     setProc.running = true
   }
@@ -89,6 +93,17 @@ Singleton {
       if (pprof.profiles[i].id === pprof.active) cur = i
     var next = (cur + dir + pprof.profiles.length) % pprof.profiles.length
     pprof.setProfile(pprof.profiles[next].id)
+  }
+
+  Connections {
+    target: Battery
+    function onAcOnlineChanged(): void {
+      if (!pprof.autoPowerProfile) return
+      // Al enchufar NO se fuerza el modo turbo: se deja el perfil que el
+      // usuario haya elegido. Al desenchufar se pasa a ahorro para cuidar
+      // la batería.
+      if (!Battery.acOnline) pprof.setProfile("power-saver")
+    }
   }
 
   Component.onCompleted: getProc.running = true
