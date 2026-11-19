@@ -58,6 +58,7 @@ Item {
       barColor: island.osdColor
       interactive: false
       snap: island.snapContent
+      visible: island.osdIconKind !== "caps"
     }
 
     Text {
@@ -68,6 +69,7 @@ Item {
       color: Settings.foreground
       font.pixelSize: 12
       font.weight: Font.DemiBold
+      visible: island.osdIconKind !== "caps"
     }
   }
 }
