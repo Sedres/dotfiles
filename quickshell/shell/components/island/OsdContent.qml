@@ -26,6 +26,7 @@ Item {
   // sale de ahí, y por eso el ajuste «Alto del aviso» del panel mueve la
   // barra sin tocar una línea de código.
   height: parent.height
+  visible: island.osdIconKind !== "caps"
 
   RowLayout {
     anchors.fill: parent
@@ -42,6 +43,7 @@ Item {
       fontFamily: Settings.osdIconFont
       iconSet: Settings.osdIconSet
       snap: island.snapContent
+      visible: island.osdIconKind !== "caps"
     }
 
     // La MISMA barra que los sliders de brillo, volumen y luz nocturna, y
@@ -80,7 +82,39 @@ Item {
       color: CapsLock.capsLock ? Settings.accent : Theme.muted
       font.pixelSize: 11
       font.weight: Font.DemiBold
-      visible: island.osdIconKind === "caps"
+      visible: false
+    }
+  }
+}
+
+// OSD independiente para Caps Lock: solo icono grande centrado.
+Item {
+  id: capsOsdGroup
+  anchors.centerIn: parent
+  width: Math.min(parent.width, 120)
+  height: parent.height
+  visible: island.osdIconKind === "caps"
+
+  Row {
+    anchors.centerIn: parent
+    spacing: 8
+
+    Text {
+      anchors.verticalCenter: parent.verticalCenter
+      text: String.fromCodePoint(0xF023)
+      color: CapsLock.capsLock ? Settings.accent : Theme.muted
+      font.family: Theme.fontSymbols
+      font.pixelSize: 22
+      textFormat: Text.PlainText
+    }
+
+    Text {
+      anchors.verticalCenter: parent.verticalCenter
+      text: CapsLock.capsLock ? "ON" : "OFF"
+      color: CapsLock.capsLock ? Settings.accent : Theme.muted
+      font.pixelSize: 13
+      font.weight: Font.DemiBold
+      textFormat: Text.PlainText
     }
   }
 }
