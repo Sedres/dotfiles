@@ -87,7 +87,7 @@ Item {
   }
 }
 
-// OSD independiente para Caps Lock: solo icono grande centrado.
+// OSD independiente para Caps Lock: icono grande centrado + texto.
 Item {
   id: capsOsdGroup
   anchors.centerIn: parent
@@ -95,24 +95,24 @@ Item {
   height: parent.height
   visible: island.osdIconKind === "caps"
 
-  Row {
+  Column {
     anchors.centerIn: parent
-    spacing: 8
+    spacing: 2
 
     Text {
-      anchors.verticalCenter: parent.verticalCenter
+      anchors.horizontalCenter: parent.horizontalCenter
       text: String.fromCodePoint(0xF023)
       color: CapsLock.capsLock ? Settings.accent : Theme.muted
       font.family: Theme.fontSymbols
-      font.pixelSize: 22
+      font.pixelSize: 24
       textFormat: Text.PlainText
     }
 
     Text {
-      anchors.verticalCenter: parent.verticalCenter
+      anchors.horizontalCenter: parent.horizontalCenter
       text: CapsLock.capsLock ? "ON" : "OFF"
       color: CapsLock.capsLock ? Settings.accent : Theme.muted
-      font.pixelSize: 13
+      font.pixelSize: 11
       font.weight: Font.DemiBold
       textFormat: Text.PlainText
     }
