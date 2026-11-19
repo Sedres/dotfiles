@@ -71,6 +71,17 @@ Item {
       font.weight: Font.DemiBold
       visible: island.osdIconKind !== "caps"
     }
+
+    Text {
+      Layout.preferredWidth: 40
+      Layout.alignment: Qt.AlignVCenter
+      horizontalAlignment: Text.AlignRight
+      text: CapsLock.capsLock ? "ON" : "OFF"
+      color: CapsLock.capsLock ? Settings.accent : Theme.muted
+      font.pixelSize: 11
+      font.weight: Font.DemiBold
+      visible: island.osdIconKind === "caps"
+    }
   }
 }
     }
