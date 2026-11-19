@@ -32,9 +32,6 @@ ShellRoot {
   // alguien lo referencie, la primera petición se perdería).
   readonly property var _polkitSeed: Polkit
 
-  // Bloqueo de mayúsculas: sondeo del LED del teclado (Caps Lock OSD).
-  readonly property var _capsSeed: CapsLock
-
   // ── Island: una por pantalla ──────────────────────────────────────────────
   IslandWindow {}
 
@@ -93,15 +90,6 @@ ShellRoot {
       if (action === "up") Audio.setVolumeRel(0.05)
       else if (action === "down") Audio.setVolumeRel(-0.05)
       else if (action === "mute") Audio.toggleMute()
-      return "ok"
-    }
-
-    // Mic mute: qs -c shell ipc call shell mic mute | on | off | state
-    function mic(action: string): string {
-      if (action === "mute" || action === "" || action === "toggle") Audio.setSourceMuted(!Audio.sourceMuted)
-      else if (action === "on") Audio.setSourceMuted(true)
-      else if (action === "off") Audio.setSourceMuted(false)
-      else if (action === "state") return Audio.sourceMuted ? "muted" : "unmuted"
       return "ok"
     }
 

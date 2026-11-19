@@ -26,7 +26,6 @@ Item {
   // sale de ahí, y por eso el ajuste «Alto del aviso» del panel mueve la
   // barra sin tocar una línea de código.
   height: parent.height
-  visible: island.osdIconKind !== "caps"
 
   RowLayout {
     anchors.fill: parent
@@ -43,7 +42,6 @@ Item {
       fontFamily: Settings.osdIconFont
       iconSet: Settings.osdIconSet
       snap: island.snapContent
-      visible: island.osdIconKind !== "caps"
     }
 
     // La MISMA barra que los sliders de brillo, volumen y luz nocturna, y
@@ -60,7 +58,6 @@ Item {
       barColor: island.osdColor
       interactive: false
       snap: island.snapContent
-      visible: island.osdIconKind !== "caps"
     }
 
     Text {
@@ -71,50 +68,6 @@ Item {
       color: Settings.foreground
       font.pixelSize: 12
       font.weight: Font.DemiBold
-      visible: island.osdIconKind !== "caps"
-    }
-
-    Text {
-      Layout.preferredWidth: 40
-      Layout.alignment: Qt.AlignVCenter
-      horizontalAlignment: Text.AlignRight
-      text: CapsLock.capsLock ? "ON" : "OFF"
-      color: CapsLock.capsLock ? Settings.accent : Theme.muted
-      font.pixelSize: 11
-      font.weight: Font.DemiBold
-      visible: false
-    }
-  }
-}
-
-// OSD independiente para Caps Lock: icono grande centrado + texto.
-Item {
-  id: capsOsdGroup
-  anchors.centerIn: parent
-  width: Math.min(parent.width, 120)
-  height: parent.height
-  visible: island.osdIconKind === "caps"
-
-  Column {
-    anchors.centerIn: parent
-    spacing: 2
-
-    Text {
-      anchors.horizontalCenter: parent.horizontalCenter
-      text: String.fromCodePoint(0xF023)
-      color: CapsLock.capsLock ? Settings.accent : Theme.muted
-      font.family: Theme.fontSymbols
-      font.pixelSize: 24
-      textFormat: Text.PlainText
-    }
-
-    Text {
-      anchors.horizontalCenter: parent.horizontalCenter
-      text: CapsLock.capsLock ? "ON" : "OFF"
-      color: CapsLock.capsLock ? Settings.accent : Theme.muted
-      font.pixelSize: 11
-      font.weight: Font.DemiBold
-      textFormat: Text.PlainText
     }
   }
 }

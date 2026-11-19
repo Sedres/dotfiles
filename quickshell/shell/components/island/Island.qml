@@ -367,11 +367,9 @@ Item {
     else if (e.key === Qt.Key_T) { Today.goToday(); e.accepted = true }
   }
   readonly property string osdIconKind: Audio.osdActive
-    ? (Audio.osdMic
-        ? (Audio.osdMuted ? "mic-muted" : "mic")
-        : (Audio.osdMuted || Audio.osdLevel <= 0 ? "muted" : "volume"))
+    ? (Audio.osdMuted || Audio.osdLevel <= 0 ? "muted" : "volume")
     : "brightness"
-  readonly property color osdColor: Audio.osdActive && (Audio.osdMic ? Audio.osdMuted : (Audio.osdMuted || Audio.osdLevel <= 0))
+  readonly property color osdColor: Audio.osdActive && (Audio.osdMuted || Audio.osdLevel <= 0)
     ? Theme.danger
     : Settings.accent
 
