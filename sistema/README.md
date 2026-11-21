@@ -24,9 +24,18 @@ Lo que **no** vive dentro de `~/.config`, en el mismo repo (el repo es
 - `paquetes/` — `oficiales.txt` (`pacman -Qqen`) y `aur.txt` (`pacman -Qqem`):
   solo lo instalado explícitamente, sin dependencias.
 - `servicios/` — `sistema.txt` y `usuario.txt`: unidades habilitadas.
+- `plymouth-temas/` — tema de arranque `bgrt-clean`, instalado a mano (no es de
+  paquete). Plymouth, presets de mkinitcpio y `plymouthd.conf` van dentro de `etc/`.
+- `arranque/` — `loader.conf` y entradas de systemd-boot. Lo genera `arranque.sh`
+  con `pkexec` (pide contraseña), porque `/boot` solo lo lee root. No se copian los
+  UKI ni los initramfs: se regeneran con `mkinitcpio -P`.
 - `guardar.sh` — refresca todo lo anterior desde el sistema y hace commit+push
   de **todo** el repo.
+- `arranque.sh` — refresca `arranque/` (pide contraseña con Polkit).
 - `instalar.sh` — restaura el equipo en una instalación Arch limpia (ver abajo).
+
+Temas de SDDM y Plymouth `shell`: sus fuentes están en `proyectos/sddm-shell/` y
+`proyectos/plymouth-shell/`; `instalar.sh` ejecuta sus propios instaladores.
 
 Los binarios de las apps (`Applications/`, Steam, Chrome, etc.), las cachés y
 `~/.local/share/` en general no se versionan. Tampoco credenciales: `gh/`,
@@ -67,7 +76,10 @@ de `/etc` distinto se guarda como `*.bak-FECHA` antes de reemplazarlo.
 
 **No se aplican solos** `fstab`, `kernel/cmdline`, `pacman.conf`, los mirrorlists
 ni `hostname`: dependen del disco o del equipo. El script los lista para que los
-revises a mano.
+revises a mano. Tampoco se aplican las entradas de `arranque/`.
+
+Al final, `instalar.sh` restaura `bgrt-clean`, ejecuta los instaladores de los
+temas `shell` de SDDM y Plymouth, y lanza `mkinitcpio -P`.
 
 Pasos manuales después:
 - Credenciales: `gh auth login` y restaurar `opencode/secrets/` desde tu gestor

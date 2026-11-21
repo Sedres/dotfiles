@@ -1,4 +1,5 @@
 sddm-shell-sync.path
+audio-boost.service
 urserver.service
 wireplumber.service
 xdg-user-dirs.service

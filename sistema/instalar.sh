@@ -159,6 +159,28 @@ paso_config() {
   ejecutar git -C "$CONFIG" checkout -f -B main origin/main
 }
 
+paso_temas() {
+  log "Temas de arranque (Plymouth) y de login (SDDM)"
+  if [ -d "$SISTEMA/plymouth-temas/bgrt-clean" ]; then
+    if [ -d /usr/share/plymouth/themes/bgrt-clean ]; then
+      echo "  bgrt-clean ya existe en /usr/share/plymouth/themes"
+    else
+      ejecutar sudo cp -a "$SISTEMA/plymouth-temas/bgrt-clean" /usr/share/plymouth/themes/
+    fi
+  fi
+  if [ -f "$CONFIG/proyectos/sddm-shell/instalar.sh" ]; then
+    ejecutar bash "$CONFIG/proyectos/sddm-shell/instalar.sh"
+  else
+    warn "no encuentro proyectos/sddm-shell/instalar.sh: el tema de SDDM no se instala"
+  fi
+  if [ -f "$CONFIG/proyectos/plymouth-shell/instalar.sh" ]; then
+    ejecutar sudo bash "$CONFIG/proyectos/plymouth-shell/instalar.sh"
+  else
+    warn "no encuentro proyectos/plymouth-shell/instalar.sh: el tema shell de Plymouth no se instala"
+  fi
+  ejecutar sudo mkinitcpio -P
+}
+
 main() {
   if [ "$(id -u)" -eq 0 ]; then
     echo "No ejecutes este script como root. Usa tu usuario; pedirá sudo cuando haga falta."
@@ -189,13 +211,16 @@ main() {
   paso_home
   paso_usuario
   paso_config
+  paso_temas
 
   log "Listo. Pasos manuales pendientes"
   cat <<EOF
   - Credenciales: 'gh auth login', y restaura opencode/secrets/ desde tu gestor de contraseñas.
   - fstab, kernel/cmdline y mirrorlists: revísalos en sistema/etc/ y ajusta los UUID del disco nuevo.
+  - Cargador de arranque: sistema/arranque/ tiene loader.conf y entradas (con el UUID del disco
+    original). No se aplican solas; compáralas con /boot/loader en el equipo nuevo.
   - kdeconnect: vuelve a emparejar el móvil.
-  - Reinicia el equipo para aplicar drivers y servicios.
+  - Reinicia el equipo para aplicar drivers, servicios y temas de arranque.
 EOF
 }
 

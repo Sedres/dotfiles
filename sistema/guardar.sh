@@ -63,6 +63,13 @@ if [ -d "$HOME/.local/share/icons/Papirus-Uniform" ]; then
   cp -a "$HOME/.local/share/icons/Papirus-Uniform" "$SISTEMA/icons/Papirus-Uniform"
 fi
 
+# ── plymouth-temas/ : temas de arranque instalados a mano (no son de paquete)
+rm -rf "$SISTEMA/plymouth-temas"
+mkdir -p "$SISTEMA/plymouth-temas"
+if [ -d /usr/share/plymouth/themes/bgrt-clean ]; then
+  cp -a /usr/share/plymouth/themes/bgrt-clean "$SISTEMA/plymouth-temas/"
+fi
+
 # ── etc/ : configuración de /etc, SIN secretos ───────────────────────────────
 # Excluido a propósito: NetworkManager/system-connections (contraseñas Wi-Fi),
 # shadow/gshadow, crypttab, pacman.d/gnupg (claves), polkit y credstore*.
@@ -80,6 +87,8 @@ ETC_ITEMS=(
   X11/xorg.conf.d X11/xinit
   sddm.conf.d kernel/cmdline
   systemd/system/cpu-power-limit.service systemd/system/gpu-clock-limit.service
+  plymouth/plymouthd.conf
+  mkinitcpio.d/linux.preset mkinitcpio.d/linux-cachyos.preset
 )
 for item in "${ETC_ITEMS[@]}"; do
   [ -e "/etc/$item" ] && cp -a --parents "/etc/$item" "$SISTEMA/" || true

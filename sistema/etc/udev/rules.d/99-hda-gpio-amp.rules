@@ -1,0 +1,1 @@
+ACTION=="add", SUBSYSTEM=="sound", KERNEL=="card0", RUN+="/usr/local/bin/hda-gpio-amp.sh"
