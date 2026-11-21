@@ -21,3 +21,14 @@ for e in $(pkexec ls /boot/loader/entries/); do
 done
 echo "✔ Arranque copiado en $DESTINO"
 ls -la "$DESTINO" "$DESTINO/entries"
+
+# Configuración de privilegios solo legible por root. Referencia, no se aplica
+# sola: un sudoers mal copiado puede dejarte sin sudo.
+RAIZ="$SISTEMA/etc-raiz"
+rm -rf "$RAIZ"
+mkdir -p "$RAIZ/sudoers.d" "$RAIZ/default"
+pkexec cat /etc/sudoers > "$RAIZ/sudoers"
+pkexec cat /etc/sudoers.d/00_sedres > "$RAIZ/sudoers.d/00_sedres"
+pkexec cat /etc/default/useradd > "$RAIZ/default/useradd"
+pkexec cat /etc/libaudit.conf > "$RAIZ/libaudit.conf"
+echo "✔ Privilegios copiados en $RAIZ (referencia, no se aplican solos)"

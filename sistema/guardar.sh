@@ -89,6 +89,9 @@ ETC_ITEMS=(
   systemd/system/cpu-power-limit.service systemd/system/gpu-clock-limit.service
   plymouth/plymouthd.conf
   mkinitcpio.d/linux.preset mkinitcpio.d/linux-cachyos.preset
+  systemd/zram-generator.conf
+  udev/hwdb.d/99-msi-color-key.hwdb
+  subuid subgid shells
 )
 for item in "${ETC_ITEMS[@]}"; do
   [ -e "/etc/$item" ] && cp -a --parents "/etc/$item" "$SISTEMA/" || true

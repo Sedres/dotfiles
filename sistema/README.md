@@ -31,7 +31,8 @@ Lo que **no** vive dentro de `~/.config`, en el mismo repo (el repo es
   UKI ni los initramfs: se regeneran con `mkinitcpio -P`.
 - `guardar.sh` — refresca todo lo anterior desde el sistema y hace commit+push
   de **todo** el repo.
-- `arranque.sh` — refresca `arranque/` (pide contraseña con Polkit).
+- `arranque.sh` — refresca `arranque/` y `etc-raiz/` (sudoers, useradd,
+  libaudit; solo legibles por root) con Polkit. Son referencia: no se aplican solos.
 - `instalar.sh` — restaura el equipo en una instalación Arch limpia (ver abajo).
 
 Temas de SDDM y Plymouth `shell`: sus fuentes están en `proyectos/sddm-shell/` y

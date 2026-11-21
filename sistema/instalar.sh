@@ -90,6 +90,8 @@ paso_etc() {
     fi
     copiar "$f" "/etc/$rel" 1
   done < <(find "$SISTEMA/etc" -type f -print0)
+  ejecutar sudo systemd-hwdb update
+  ejecutar sudo udevadm control --reload
 }
 
 paso_servicios() {
