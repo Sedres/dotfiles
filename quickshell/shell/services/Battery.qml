@@ -109,6 +109,25 @@ Singleton {
       if (online && !battery._wasOnline) confirmPlug.restart()
       battery._wasOnline = online
     }
+    battery.checkLow()
+  }
+
+  // Aviso de batería baja: una sola vez por bajada. Se rearma al subir del
+  // umbral, al cargar o al enchufar.
+  property bool _lowAlerted: false
+
+  function checkLow(): void {
+    if (!Settings.loaded) return
+    var low = battery.present && !battery.charging && !battery.acOnline
+      && battery.level <= Settings.lowBatteryLevel
+    if (!low) {
+      battery._lowAlerted = false
+      return
+    }
+    if (battery._lowAlerted || !Settings.lowBatteryAlert) return
+    battery._lowAlerted = true
+    Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "Batería",
+      "Batería baja", battery.level + " % restante · conecta el cargador"])
   }
 
   // ── Watcher de udev: cambios de power_supply → releer ──────────────────────

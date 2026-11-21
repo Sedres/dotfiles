@@ -21,7 +21,13 @@ case "${1:-}" in
     read_active
     ;;
   power-saver|balanced|performance)
-    busctl --system set-property "$DEST" "$OBJ" "$IFACE" ActiveProfile s "$1" 2>/dev/null
+    # Si el daemon rechaza el perfil (p. ej. no lo ofrece este equipo), se
+    # sale con código de error y se imprime el perfil que sigue activo.
+    if ! busctl --system set-property "$DEST" "$OBJ" "$IFACE" ActiveProfile s "$1" 2>/dev/null; then
+      echo "no se pudo activar el perfil: $1" >&2
+      read_active
+      exit 2
+    fi
     read_active
     ;;
   *)

@@ -1,49 +1,36 @@
 #!/usr/bin/env python3
-import pty, os, sys, select, re, time
-
-# log
-log = open("/tmp/opencode/matugen-tty.log", "a")
-import sys as _sys
-log.write(f"parent: stdin tty={_sys.stdin.isatty()} stdout tty={_sys.stdout.isatty()}\n")
-log.flush()
-log.write(f"called with: {sys.argv[1:]}\n")
-log.flush()
+# Ejecuta matugen dentro de una pseudo-terminal (sin tty no escribe el JSON) y
+# devuelve su salida sin códigos de color. Sale con el MISMO código que matugen:
+# quien lo llama (services/WallpaperColors.qml) necesita saber si falló.
+import pty, os, sys, select, re
 
 args = sys.argv[1:]
 pid, fd = pty.fork()
 if pid == 0:
-    import sys as _sys
-    log.write(f"child: stdin tty={_sys.stdin.isatty()} stdout tty={_sys.stdout.isatty()}\n")
-    log.flush()
-    os.execvp("matugen", ["matugen"] + args)
-    sys.exit(1)
+    try:
+        os.execvp("matugen", ["matugen"] + args)
+    except OSError:
+        os._exit(127)
 
-out = b""
+out = bytearray()
 while True:
     r, _, _ = select.select([fd], [], [], 30)
     if not r:
-        log.write("timeout waiting for output\n")
-        log.flush()
+        os.kill(pid, 9)
         break
     try:
         data = os.read(fd, 4096)
-    except OSError as e:
-        log.write(f"read error: {e}\n")
-        log.flush()
+    except OSError:
         break
     if not data:
         break
     out += data
 
-os.waitpid(pid, 0)
-log.write(f"output length: {len(out)}\n")
-log.flush()
+_, status = os.waitpid(pid, 0)
 text = out.decode("utf-8", errors="replace")
 text = re.sub(r'\x1b\[[0-9;]*[a-zA-Z]', '', text)
 text = re.sub(r'\x1b\][^\x07]*\x07', '', text)
 text = text.replace('\r', '')
 sys.stdout.write(text)
 sys.stdout.flush()
-open("/tmp/opencode/matugen-tty-output.txt","w").write(text)
-log.write(f"written {len(text)} bytes\n")
-log.close()
+sys.exit(os.waitstatus_to_exitcode(status))

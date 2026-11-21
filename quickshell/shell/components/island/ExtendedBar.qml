@@ -60,31 +60,31 @@ Item {
     visible: opacity > 0.01
     Behavior on opacity {
       NumberAnimation {
-        duration: Settings.gamingMode ? 0 : 160
+        duration: Settings.reduceMotion ? 0 : 160
         easing.type: Easing.OutCubic
       }
     }
     Behavior on topLeftRadius {
       NumberAnimation {
-        duration: Settings.gamingMode ? 0 : Settings.osdMorphDuration
+        duration: Settings.reduceMotion ? 0 : Settings.osdMorphDuration
         easing.type: Easing.OutCubic
       }
     }
     Behavior on topRightRadius {
       NumberAnimation {
-        duration: Settings.gamingMode ? 0 : Settings.osdMorphDuration
+        duration: Settings.reduceMotion ? 0 : Settings.osdMorphDuration
         easing.type: Easing.OutCubic
       }
     }
     Behavior on bottomLeftRadius {
       NumberAnimation {
-        duration: Settings.gamingMode ? 0 : Settings.osdMorphDuration
+        duration: Settings.reduceMotion ? 0 : Settings.osdMorphDuration
         easing.type: Easing.OutCubic
       }
     }
     Behavior on bottomRightRadius {
       NumberAnimation {
-        duration: Settings.gamingMode ? 0 : Settings.osdMorphDuration
+        duration: Settings.reduceMotion ? 0 : Settings.osdMorphDuration
         easing.type: Easing.OutCubic
       }
     }
@@ -116,7 +116,7 @@ Item {
     visible: opacity > 0.01
     Behavior on opacity {
       NumberAnimation {
-        duration: Settings.gamingMode ? 0 : 160
+        duration: Settings.reduceMotion ? 0 : 160
         easing.type: Easing.OutCubic
       }
     }
@@ -133,7 +133,7 @@ Item {
     visible: opacity > 0.01
     Behavior on opacity {
       NumberAnimation {
-        duration: Settings.gamingMode ? 0 : 160
+        duration: Settings.reduceMotion ? 0 : 160
         easing.type: Easing.OutCubic
       }
     }
@@ -148,7 +148,7 @@ Item {
     visible: opacity > 0.01
     Behavior on opacity {
       NumberAnimation {
-        duration: Settings.gamingMode ? 0 : 160
+        duration: Settings.reduceMotion ? 0 : 160
         easing.type: Easing.OutCubic
       }
     }
@@ -166,7 +166,7 @@ Item {
     visible: opacity > 0.01 && width > 40
     Behavior on opacity {
       NumberAnimation {
-        duration: Settings.gamingMode ? 0 : 160
+        duration: Settings.reduceMotion ? 0 : 160
         easing.type: Easing.OutCubic
       }
     }
@@ -191,7 +191,7 @@ Item {
     opacity: root.shown ? 1 : 0
     Behavior on opacity {
       NumberAnimation {
-        duration: Settings.gamingMode ? 0 : 160
+        duration: Settings.reduceMotion ? 0 : 160
         easing.type: Easing.OutCubic
       }
     }

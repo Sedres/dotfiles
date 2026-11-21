@@ -46,6 +46,12 @@ window-rule {
     open-floating true
 }
 
+// ── Google Chrome: abre maximizado (como Mod+D = maximize-column) ───────────
+window-rule {
+    match app-id=r#"^google-chrome$"#
+    open-maximized true
+}
+
 // ── Nemo: opaco ─────────────────────────────────────────────────────────────
 // Nemo es GTK3, así que hereda gtk-3.0/gtk.css. Se deja a opacidad 1.0 para
 // que el blur de niri no tenga nada que difuminar.

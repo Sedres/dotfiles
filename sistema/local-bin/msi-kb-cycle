@@ -1,0 +1,20 @@
+#!/bin/sh
+# Cicla los presets de msi-perkeyrgb con el boton fisico (F13) del MSI GL65.
+PRESETS="aqua chakra default disco drain freeway rainbow-split roulette"
+STATE="$HOME/.config/msi-kb/cycle-index"
+
+i=$(cat "$STATE" 2>/dev/null)
+case "$i" in ''|*[!0-9]*) i=0 ;; esac
+
+n=0
+for p in $PRESETS; do n=$((n+1)); done
+idx=$(( i % n ))
+pos=0
+chosen=""
+for p in $PRESETS; do
+  if [ "$pos" -eq "$idx" ]; then chosen="$p"; break; fi
+  pos=$((pos+1))
+done
+
+msi-perkeyrgb -m GL63 -p "$chosen" >/dev/null 2>&1
+echo $(( (i + 1) % n )) > "$STATE"

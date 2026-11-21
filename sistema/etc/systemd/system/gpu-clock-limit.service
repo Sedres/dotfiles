@@ -1,0 +1,12 @@
+[Unit]
+Description=Limita la frecuencia de la GPU NVIDIA a 1700 MHz
+After=nvidia-persistenced.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nvidia-smi -lgc 1700,1700
+ExecStop=/usr/bin/nvidia-smi -rgc
+
+[Install]
+WantedBy=multi-user.target

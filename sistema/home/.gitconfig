@@ -7,3 +7,5 @@
 [user]
 	name = sedres
 	email = sedres@localhost
+[credential]
+	helper = !/home/sedres/.local/bin/gh auth git-credential

@@ -7,7 +7,10 @@
 #   - home/         dotfiles de ~ (.bashrc, .gitconfig, .icons/…)
 #   - local-bin/    scripts de ~/.local/bin (temas y capturas; sin binarios)
 #   - applications/ .desktop propios de ~/.local/share/applications
-#   - etc/          snapshots de /etc (SDDM, cmdline, mkinitcpio, hooks)
+#   - icons/        tema de iconos derivado
+#   - etc/          configuración de /etc (SIN secretos, ver lista abajo)
+#   - paquetes/     paquetes instalados explícitamente (oficiales y AUR)
+#   - servicios/    unidades de systemd habilitadas (sistema y usuario)
 #
 # Uso:
 #   ./guardar.sh                -> refresca, commit con fecha y push
@@ -60,13 +63,39 @@ if [ -d "$HOME/.local/share/icons/Papirus-Uniform" ]; then
   cp -a "$HOME/.local/share/icons/Papirus-Uniform" "$SISTEMA/icons/Papirus-Uniform"
 fi
 
-# ── etc/ : snapshots de referencia de /etc ───────────────────────────────────
-mkdir -p "$SISTEMA/etc/sddm.conf.d" "$SISTEMA/etc/kernel" "$SISTEMA/etc/pacman.d/hooks"
-[ -d /etc/sddm.conf.d ] && cp -a /etc/sddm.conf.d/. "$SISTEMA/etc/sddm.conf.d/" || true
-[ -r /etc/kernel/cmdline ] && cp -a /etc/kernel/cmdline "$SISTEMA/etc/kernel/cmdline" || true
-[ -r /etc/mkinitcpio.conf ] && cp -a /etc/mkinitcpio.conf "$SISTEMA/etc/mkinitcpio.conf" || true
-[ -r /etc/pacman.d/hooks/launcher-refresh.hook ] && \
-  cp -a /etc/pacman.d/hooks/launcher-refresh.hook "$SISTEMA/etc/pacman.d/hooks/" || true
+# ── etc/ : configuración de /etc, SIN secretos ───────────────────────────────
+# Excluido a propósito: NetworkManager/system-connections (contraseñas Wi-Fi),
+# shadow/gshadow, crypttab, pacman.d/gnupg (claves), polkit y credstore*.
+# cp --parents conserva la ruta relativa dentro de sistema/etc/.
+rm -rf "$SISTEMA/etc"
+ETC_ITEMS=(
+  fstab hostname locale.conf locale.gen vconsole.conf environment
+  pacman.conf makepkg.conf paru.conf nanorc
+  auto-cpufreq.conf intel-undervolt.conf
+  mkinitcpio.conf mkinitcpio.conf.d makepkg.conf.d
+  modprobe.d modules-load.d sysctl.d udev/rules.d
+  pacman.d/mirrorlist pacman.d/cachyos-mirrorlist pacman.d/hooks
+  NetworkManager/NetworkManager.conf NetworkManager/conf.d
+  conf.d default/pcscd default/sndiod
+  X11/xorg.conf.d X11/xinit
+  sddm.conf.d kernel/cmdline
+  systemd/system/cpu-power-limit.service systemd/system/gpu-clock-limit.service
+)
+for item in "${ETC_ITEMS[@]}"; do
+  [ -e "/etc/$item" ] && cp -a --parents "/etc/$item" "$SISTEMA/" || true
+done
+mkdir -p "$SISTEMA/etc"
+readlink /etc/localtime > "$SISTEMA/etc/localtime.txt" 2>/dev/null || true
+
+# ── paquetes/ : lo instalado explícitamente (sin dependencias) ───────────────
+mkdir -p "$SISTEMA/paquetes"
+pacman -Qqen > "$SISTEMA/paquetes/oficiales.txt"
+pacman -Qqem > "$SISTEMA/paquetes/aur.txt" 2>/dev/null || true
+
+# ── servicios/ : unidades habilitadas ────────────────────────────────────────
+mkdir -p "$SISTEMA/servicios"
+systemctl list-unit-files --state=enabled --no-legend --no-pager | awk '{print $1}' > "$SISTEMA/servicios/sistema.txt"
+systemctl --user list-unit-files --state=enabled --no-legend --no-pager | awk '{print $1}' > "$SISTEMA/servicios/usuario.txt"
 
 if [ "${1:-}" = "--solo-copiar" ]; then
   echo "✔ Refrescado $SISTEMA (sin commit)."

@@ -1,0 +1,12 @@
+[Unit]
+Description=Limita la potencia del procesador a 45 W sostenidos y 65 W de pico
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'echo 45000000 > /sys/class/powercap/intel-rapl:0/constraint_0_power_limit_uw && echo 65000000 > /sys/class/powercap/intel-rapl:0/constraint_1_power_limit_uw'
+ExecStop=/bin/sh -c 'echo 200000000 > /sys/class/powercap/intel-rapl:0/constraint_0_power_limit_uw && echo 200000000 > /sys/class/powercap/intel-rapl:0/constraint_1_power_limit_uw'
+
+[Install]
+WantedBy=multi-user.target

@@ -56,7 +56,7 @@ Singleton {
   }
 
   Timer {
-    interval: 5000
+    interval: PowerProfile.saving ? 15000 : 5000
     repeat: true
     running: root.isOpen
     triggeredOnStart: true

@@ -189,6 +189,9 @@ Singleton {
   // Silencio de notificaciones: las notificaciones llegan pero solo quedan en
   // el historial (sin banner/morph del pill). Estado persistido en settings.
   readonly property bool defaultNotifMuted: false
+  // Aviso de batería baja (hoja de Rendimiento) y su umbral en %.
+  readonly property bool defaultLowBatteryAlert: true
+  readonly property int defaultLowBatteryLevel: 15
 
   // Intensidad de la luz nocturna (0..100) que se recuerda entre sesiones.
   // Es la que propone el interruptor al encender y la que deja el deslizador;
@@ -373,9 +376,13 @@ Singleton {
   // y la sección «Tema y cristal» de arriba para el significado de cada mando.
   property string theme: settings.defaultTheme
   property bool glass: settings.defaultGlass
-  // El cristal que se PINTA: el de la preferencia, apagado en modo juego. La
-  // preferencia (`glass`) no cambia, así que al salir del modo juego vuelve.
-  readonly property bool glassActive: glass && !gamingMode
+  // El cristal que se PINTA: el de la preferencia, apagado en modo juego y en
+  // modo ahorro (el blur es lo más caro de la GPU). La preferencia (`glass`) no
+  // cambia, así que al salir de esos modos vuelve.
+  readonly property bool glassActive: glass && !gamingMode && !PowerProfile.saving
+
+  // Animaciones instantáneas: modo juego o ahorro.
+  readonly property bool reduceMotion: gamingMode || PowerProfile.saving
   property real glassOpacity: settings.defaultGlassOpacity
   property real glassBorder: settings.defaultGlassBorder
   property real glassHighlight: settings.defaultGlassHighlight
@@ -527,6 +534,10 @@ Singleton {
   // Notificaciones: silencio (sin banner, solo historial).
   property bool notifMuted: settings.defaultNotifMuted
 
+  // Aviso de batería baja: activado y umbral (%) al que avisa.
+  property bool lowBatteryAlert: settings.defaultLowBatteryAlert
+  property int lowBatteryLevel: settings.defaultLowBatteryLevel
+
   // Bluetooth: encendido del adaptador guardado (aplicado al arrancar).
   property bool btPower: settings.defaultBtPower
 
@@ -651,6 +662,8 @@ Singleton {
       islandCalcHeight: settings.islandCalcHeight,
       terminalCmd: settings.terminalCmd,
       notifMuted: settings.notifMuted,
+      lowBatteryAlert: settings.lowBatteryAlert,
+      lowBatteryLevel: settings.lowBatteryLevel,
       btPower: settings.btPower,
       colorsFromWallpaper: settings.colorsFromWallpaper,
       niriColorsFromWallpaper: settings.niriColorsFromWallpaper,
@@ -751,6 +764,8 @@ Singleton {
       settings.terminalPinned = true
     }
     if (obj.notifMuted !== undefined) settings.notifMuted = obj.notifMuted
+    if (obj.lowBatteryAlert !== undefined) settings.lowBatteryAlert = !!obj.lowBatteryAlert
+    if (obj.lowBatteryLevel !== undefined) settings.lowBatteryLevel = Math.max(5, Math.min(50, Math.round(Number(obj.lowBatteryLevel))))
     if (obj.btPower !== undefined) settings.btPower = !!obj.btPower
     if (obj.colorsFromWallpaper !== undefined) settings.colorsFromWallpaper = !!obj.colorsFromWallpaper
     if (obj.niriColorsFromWallpaper !== undefined) settings.niriColorsFromWallpaper = !!obj.niriColorsFromWallpaper

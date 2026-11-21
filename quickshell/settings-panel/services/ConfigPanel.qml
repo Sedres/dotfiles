@@ -478,6 +478,11 @@ Singleton {
       desc: Lang.tr("card.power-panel.d"),
       members: ["islandPowerWidth", "islandPowerHeight"]
     },
+    "battery-alert": {
+      title: "Aviso de batería baja", icon: "bell", slider: true, link: false,
+      desc: "Notifica una vez al bajar del umbral sin cargador.",
+      members: ["lowBatteryAlert", "lowBatteryLevel"]
+    },
     "wallpaper-panel": {
       title: Lang.tr("card.wallpaper-panel"), icon: "image", slider: true, link: true,
       desc: Lang.tr("card.wallpaper-panel.d"),

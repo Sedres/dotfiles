@@ -98,7 +98,7 @@ Item {
     opacity: root.modal ? 1 : 0
     color: Qt.rgba(0.02, 0.03, 0.05, 0.45)
     Behavior on opacity {
-      NumberAnimation { duration: Settings.gamingMode ? 0 : Theme.durFade }
+      NumberAnimation { duration: Settings.reduceMotion ? 0 : Theme.durFade }
     }
 
     MouseArea {
@@ -123,11 +123,11 @@ Item {
     focus: root.open
 
     Behavior on opacity {
-      NumberAnimation { duration: Settings.gamingMode ? 0 : 150 }
+      NumberAnimation { duration: Settings.reduceMotion ? 0 : 150 }
     }
     Behavior on scale {
       NumberAnimation {
-        duration: Settings.gamingMode ? 0 : Theme.durMorph
+        duration: Settings.reduceMotion ? 0 : Theme.durMorph
         easing.type: Easing.OutCubic
       }
     }

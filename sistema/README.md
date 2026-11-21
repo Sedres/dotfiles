@@ -7,34 +7,71 @@ Lo que **no** vive dentro de `~/.config`, en el mismo repo (el repo es
   `.gitconfig`, `.npmrc`, `.face.icon`, `.nvidia-settings-rc` y `.icons/`
   (temas de cursor Vision-Black/White).
 - `local-bin/` — **scripts** de `~/.local/bin` (el pipeline de temas
-  `paleta-matugen.py`, `kitty-matugen.sh`,
-  `accent-system.sh`, `gtk-accent.sh`, `papirus-accent.sh`,
-  `install-vision-cursor` y los `screenshot-*.sh`). Los **binarios**
-  (`artcraft-launcher`, `matugen`, `starship`) y los enlaces (`npm`, `npx`) NO
-  se versionan: son programas, no configuración.
-- `applications/` — `.desktop` propios de `~/.local/share/applications`
-  (`ai.storyteller.*`, `claude-code-url-handler`, `code`). El `mimeinfo.cache`
-  generado y el `mimeapps.list` vacío se dejan fuera.
-- `etc/` — **snapshots de referencia** de `/etc` (no se restauran solos):
-  `sddm.conf.d/` (variables de SDDM), `kernel/cmdline` (línea de comandos del
-  UKI), `mkinitcpio.conf` (HOOKS) y `pacman.d/hooks/launcher-refresh.hook`.
+  `paleta-matugen.py`, `kitty-matugen.sh`, `accent-system.sh`,
+  `gtk-accent.sh`, `papirus-accent.sh`, `install-vision-cursor` y los
+  `screenshot-*.sh`). Los **binarios** (`artcraft-launcher`, `matugen`,
+  `starship`) y los enlaces (`npm`, `npx`) NO se versionan: son programas.
+- `applications/` — `.desktop` propios de `~/.local/share/applications`.
+- `icons/` — tema de iconos derivado (Papirus recoloreado para Thunar).
+- `etc/` — configuración de `/etc`, copiada con su ruta relativa: `fstab`,
+  `hostname`, `locale.*`, `pacman.conf`, `makepkg.conf`, `mkinitcpio.conf`,
+  `modprobe.d/`, `modules-load.d/`, `udev/rules.d/`, `NetworkManager.conf`,
+  `sddm.conf.d/`, `X11/`, `conf.d/`, `default/` y las dos unidades propias de
+  systemd (`cpu-power-limit`, `gpu-clock-limit`). Además `kernel/cmdline` y
+  `localtime.txt` (zona horaria).
+  **No se copian** (a propósito): `NetworkManager/system-connections` (contraseñas
+  Wi-Fi), `shadow`, `gshadow`, `crypttab`, `pacman.d/gnupg` (claves) ni `polkit`.
+- `paquetes/` — `oficiales.txt` (`pacman -Qqen`) y `aur.txt` (`pacman -Qqem`):
+  solo lo instalado explícitamente, sin dependencias.
+- `servicios/` — `sistema.txt` y `usuario.txt`: unidades habilitadas.
 - `guardar.sh` — refresca todo lo anterior desde el sistema y hace commit+push
   de **todo** el repo.
+- `instalar.sh` — restaura el equipo en una instalación Arch limpia (ver abajo).
+
+Los binarios de las apps (`Applications/`, Steam, Chrome, etc.), las cachés y
+`~/.local/share/` en general no se versionan. Tampoco credenciales: `gh/`,
+`pulse/`, `opencode/secrets/`, `opencode/service.json` y `kdeconnect/` están en
+`.gitignore`.
 
 ## Guardar cambios
 
 ```bash
 cd ~/.config/sistema
 ./guardar.sh "qué he cambiado"   # o sin argumento: commit con fecha
+./guardar.sh --solo-copiar       # solo refresca sistema/, sin commit ni push
 ```
 
 El resto de la configuración (la shell, niri, `proyectos/`, las apps…) es el
 propio `~/.config` versionado en vivo, así que basta con un commit normal en
 `~/.config`; `guardar.sh` también lo sube todo de una vez.
 
-## Lo que NO está aquí (a propósito)
+## Restaurar en una instalación limpia
 
-- AppImages de `~/Applications` (`gridcraft`, `photocraft`, `wordcraft`): son
-  programas de ~180 MB, se reinstalan desde sus fuentes.
-- `~/.local/share/` en general (flatpak, keyrings, pki, iconos, fuentes…):
-  datos de apps o credenciales.
+Antes, a mano: Arch instalado con tu usuario, conexión, y los repos `[cachyos]`
+con `cachyos-keyring` en `/etc/pacman.conf` (la lista de paquetes incluye
+paquetes de cachyos).
+
+```bash
+git clone https://github.com/Sedres/dotfiles.git ~/.config-tmp   # o usa el repo ya clonado
+cd ~/.config-tmp/sistema   # o ~/.config/sistema si ya existe
+./instalar.sh --simular    # muestra lo que haría, sin cambiar nada
+./instalar.sh              # pide confirmación y aplica
+```
+
+`instalar.sh` hace, en orden: `paru` (si falta), `pacman -Syu`, los paquetes
+oficiales y AUR, la configuración de `/etc`, los servicios, los dotfiles de `~`,
+los scripts e iconos de usuario y el repositorio `~/.config`. Si `~/.config`
+ya existe, guarda una copia (`~/config-antes-de-instalar-FECHA.tar.gz`, sin
+credenciales ni cachés) antes de sustituir los ficheros rastreados. Cada fichero
+de `/etc` distinto se guarda como `*.bak-FECHA` antes de reemplazarlo.
+
+**No se aplican solos** `fstab`, `kernel/cmdline`, `pacman.conf`, los mirrorlists
+ni `hostname`: dependen del disco o del equipo. El script los lista para que los
+revises a mano.
+
+Pasos manuales después:
+- Credenciales: `gh auth login` y restaurar `opencode/secrets/` desde tu gestor
+  de contraseñas.
+- Ajustar UUID de `fstab` y `kernel/cmdline` si el disco es distinto.
+- Volver a emparejar `kdeconnect` con el móvil.
+- Reiniciar para aplicar drivers y servicios.

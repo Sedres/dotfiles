@@ -6,13 +6,10 @@
 #  más allá de niri (cuyo borde y anillo de foco pone niri-palette.sh):
 #
 #    1. kitty   -> ~/.config/kitty/theme.conf (fondo, texto, selección, 16 ANSI)
-#       foot    -> el bloque [colors-dark] de ~/.config/foot/foot.ini
 #       prompt  -> el bloque [palettes.ii] de ~/.config/starship.toml (los
 #                  papeles de Material con los que el prompt se pinta)
 #    2. Papirus-Dark -> el color de sus carpetas (el tema de iconos activo)
 #    3. GTK3/4  -> el bloque de paleta de gtk.css (acento, texto, atenuado)
-#    4. refresca el tema de iconos en las apps GTK abiertas (Thunar cachea
-#       los iconos en memoria y, sin esto, sigue mostrando los antiguos)
 #
 #  Existe para que niri-palette.sh tenga UNA llamada y no sepa de detalles.
 #
@@ -36,9 +33,16 @@ fi
 bin="$(dirname "$(readlink -f "$0")")"
 sett="$HOME/.config/quickshell/shell/config/settings.json"
 
-# 1) Terminal. Una sola pasada de matugen escribe kitty, foot y la paleta del prompt.
-python3 "$bin/paleta-matugen.py" all || echo "paleta-matugen.py falló" >&2
-# kitty relee la config en caliente; foot no puede y el prompt no lo necesita
+# 1) Terminal. Una sola pasada de matugen escribe kitty y la paleta del prompt.
+# Con un tema de la shell activo (no «default») la paleta sale del tema y no de
+# la imagen: si no, el fondo lo sobreescribiría. Sin tema, matugen como siempre.
+tema="$(python3 -c "import json;print(json.load(open('$sett',encoding='utf-8')).get('theme',''))" 2>/dev/null || true)"
+if [ -n "$tema" ] && [ "$tema" != "default" ]; then
+  python3 "$HOME/.config/quickshell/shell/scripts/theme-kitty.py" || echo "theme-kitty.py falló" >&2
+else
+  python3 "$bin/paleta-matugen.py" all || echo "paleta-matugen.py falló" >&2
+fi
+# kitty relee la config en caliente; el prompt no lo necesita
 # (starship lee su configuración en cada prompt, así que sale ya cambiado).
 pkill -USR1 -x kitty 2>/dev/null || true
 
@@ -49,20 +53,3 @@ pkill -USR1 -x kitty 2>/dev/null || true
 fg="$(python3 -c "import json,sys;print(json.load(open('$sett',encoding='utf-8')).get('foreground',''))" 2>/dev/null || true)"
 mu="$(python3 -c "import json,sys;print(json.load(open('$sett',encoding='utf-8')).get('muted',''))" 2>/dev/null || true)"
 "$bin/gtk-accent.sh" "$color" ${fg:+"$fg"} ${mu:+"$mu"} || echo "gtk-accent.sh falló" >&2
-
-# 4) GTK guarda en memoria el tema de iconos y el CSS. Cambiar el nombre del
-#    tema y volver al original dispara `icon-theme-changed`, así que las
-#    ventanas ya abiertas (Thunar) repintan las carpetas con el acento nuevo
-#    sin necesidad de cerrarlas. Se hace para GTK3 y GTK4.
-refresh_gtk_theme() {
-  local ini="$1" cur alt
-  [ -f "$ini" ] || return 0
-  cur="$(sed -n 's/^gtk-icon-theme-name=//p' "$ini" | head -n1)"
-  [ -n "$cur" ] || return 0
-  if [ "$cur" = "Adwaita" ]; then alt="Papirus-Dark"; else alt="Adwaita"; fi
-  sed -i "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$alt/" "$ini"
-  sleep 0.4
-  sed -i "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$cur/" "$ini"
-}
-refresh_gtk_theme "$HOME/.config/gtk-3.0/settings.ini"
-refresh_gtk_theme "$HOME/.config/gtk-4.0/settings.ini"

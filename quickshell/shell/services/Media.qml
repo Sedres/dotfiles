@@ -89,7 +89,7 @@ Singleton {
   // positionChanged manualmente). Coste: un Timer, cero subprocesos.
   Timer {
     id: posClock
-    interval: 250
+    interval: PowerProfile.saving ? 1000 : 250
     repeat: true
     running: media.playing
     onTriggered: { if (media.player) media.player.positionChanged() }

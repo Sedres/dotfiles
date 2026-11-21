@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# tema — cambia el tema de la shell de Quickshell.
+#
+#   tema                 lista los temas y cuál está puesto
+#   tema glass           aplica el tema (colores sacados del fondo)
+#   tema current         dice el tema actual
+#
+# El catálogo vive en ~/.config/quickshell/shell/services/Themes.qml y el
+# cambio se hace por IPC (IpcHandler "theme" de shell.qml), así que la shell
+# se repinta al momento y el tema queda guardado en config/settings.json.
+set -euo pipefail
+
+if ! command -v qs >/dev/null 2>&1; then
+  echo "tema: no encuentro 'qs' (quickshell) en el PATH" >&2
+  exit 1
+fi
+
+exec qs -c shell ipc call shell theme "${1:-list}"

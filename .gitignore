@@ -26,6 +26,12 @@
 /gh/
 /pulse/
 /opencode/service.json
+/opencode/secrets/
+# kdeconnect: clave privada, certificado e identidad de dispositivos (NUNCA)
+/kdeconnect/
+
+# ── Cachés de Python ─────────────────────────────────────────────────────────
+__pycache__/
 
 # ── Copias pesadas de proyectos (temas de Plymouth descartados) ──────────────
 /proyectos/backups/

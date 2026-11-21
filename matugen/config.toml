@@ -1,0 +1,5 @@
+[config]
+# Modo oscuro por defecto. El tema de Vesktop lo genera paleta-matugen.py (vesktop).
+mode = "dark"
+
+[templates]

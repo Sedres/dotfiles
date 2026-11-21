@@ -2200,7 +2200,7 @@ Item {
       anchors.leftMargin: 14
       anchors.rightMargin: 14
       anchors.topMargin: 136
-      anchors.bottomMargin: 14
+      anchors.bottomMargin: 150
 
       Column {
         anchors.fill: parent
@@ -2306,6 +2306,36 @@ Item {
         }
       }
     }
+
+    SheetGroup {
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      anchors.leftMargin: 16
+      anchors.rightMargin: 16
+      anchors.bottomMargin: 14
+      label: "Aviso de batería baja"
+
+      SheetRow {
+        label: "Avisar al bajar del umbral"
+        value: Settings.lowBatteryAlert ? "Activado" : "Desactivado"
+        clickable: true
+        onActivated: Settings.set("lowBatteryAlert", !Settings.lowBatteryAlert)
+      }
+
+      SheetRow {
+        label: "Umbral"
+        value: Settings.lowBatteryLevel + " %"
+        clickable: true
+        divider: false
+        onActivated: {
+          var steps = [10, 15, 20, 25, 30]
+          var i = steps.indexOf(Settings.lowBatteryLevel)
+          Settings.set("lowBatteryLevel", steps[(i + 1) % steps.length])
+        }
+      }
+    }
+
   }
 
 

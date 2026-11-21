@@ -3011,7 +3011,7 @@ cero subprocesos. Todos gated por el estado que realmente se está viendo:
 
 | Dónde | Periodo | Corren mientras… |
 | ----- | ------- | ---------------- |
-| `Media.qml` | 250 ms | algo suena (posición del reproductor) |
+| `Media.qml` | 250 ms (1 s en ahorro) | algo suena (posición del reproductor) |
 | `Chrono.qml` | 200 ms | la cuenta está en marcha |
 | `Record.qml` | 200 ms | se está grabando y sin pausar |
 | `IslandWindow.qml` | 60 ms | el menú de captura está abierto y sin overlay |
@@ -3020,6 +3020,23 @@ cero subprocesos. Todos gated por el estado que realmente se está viendo:
 | `Network.qml` | 15 s | el radio wi‑fi está encendido, y sin escaneo RF (`nmcli dev wifi list --rescan no`, usa la caché de NetworkManager) |
 | `Screenshot.qml` | 120 ms | el selector de región/ventana está abierto o hay una grabación en marcha (el polledor pregunta a niri; se para a mano en cuanto no hacen falta) |
 | `Launcher.qml` | 2 min | el lanzador de apps está abierto |
+
+**Modo ahorro** (`PowerProfile.saving`, perfil `power-saver` de power-profiles-daemon).
+Mientras está activo la shell baja su propio trabajo, además del consumo del sistema:
+
+- `Cava` no se lanza: el espectro se queda a cero.
+- `SystemUsage` sondea cada 15 s en vez de 5 s, y `Media` refresca la posición cada 1 s en vez de 250 ms.
+- `Settings.reduceMotion` apaga las animaciones de isla y superficies (duración 0), igual que el modo juego.
+- `Settings.glassActive` apaga el cristal y el blur de la isla (`IslandWindow`).
+
+El modo juego usa los mismos conmutadores (`reduceMotion` y `glassActive`), así que
+ambos modos se comportan igual en el pintado. El aviso de batería baja se ajusta en dos sitios que
+leen y escriben lo mismo: la hoja Rendimiento del panel rápido (clic derecho en la
+tarjeta de rendimiento; grupo «Aviso de batería baja») y el panel grande de ajustes
+(`Mod+Coma`, sección «Energía y bloqueo», con deslizador para el umbral). Los valores son `Settings.lowBatteryAlert` (activado por defecto) y
+`Settings.lowBatteryLevel` (15 % por defecto, entre 5 y 50). `Battery.checkLow()`
+avisa una vez por bajada con `notify-send -u critical` y se rearma al subir del
+umbral, al cargar o al enchufar.
 
 **3. Timers y animaciones de un solo disparo**: lo que dispara una vez y se para
 solo, porque su trabajo es un esperado, no un ritmo. Son los 3 `Timer` con

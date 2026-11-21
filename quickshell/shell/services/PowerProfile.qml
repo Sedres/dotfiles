@@ -21,6 +21,10 @@ Singleton {
 
   property string active: ""              // "" = daemon no responde aún
 
+  // TRUE en modo ahorro: el resto de la shell reduce trabajo (espectro,
+  // sondeos y refrescos menos frecuentes) mientras esté activo.
+  readonly property bool saving: pprof.active === "power-saver"
+
   readonly property string script: Quickshell.shellPath("scripts/powerprofile.sh")
 
   readonly property var profiles: [
@@ -70,7 +74,10 @@ Singleton {
       id: setCol
       waitForEnd: true
     }
-    onExited: (code, status) => pprof.applyOutput(setCol.text)
+    onExited: (code, status) => {
+      if (code !== 0) console.warn("PowerProfile: no se pudo cambiar el perfil (código " + code + ")")
+      pprof.applyOutput(setCol.text)
+    }
   }
 
   function setProfile(id: string): void {

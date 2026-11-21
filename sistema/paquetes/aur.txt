@@ -1,0 +1,10 @@
+google-chrome
+mcontrolcenter-bin
+mcontrolcenter-bin-debug
+msi-ec-dkms-git
+paru-bin
+stremio
+stremio-debug
+unified-remote-server
+vesktop
+visual-studio-code-bin

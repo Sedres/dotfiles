@@ -55,6 +55,9 @@ SETTINGS = (os.environ.get("PALETA_SETTINGS")
 KITTY_OUT = os.environ.get("KITTY_MATUGEN_OUT") or os.path.join(HOME, ".config/kitty/theme.conf")
 FOOT_OUT = os.environ.get("FOOT_MATUGEN_OUT") or os.path.join(HOME, ".config/foot/foot.ini")
 STARSHIP_OUT = os.environ.get("STARSHIP_MATUGEN_OUT") or os.path.join(HOME, ".config/starship.toml")
+VESKTOP_OUT = os.environ.get("VESKTOP_MATUGEN_OUT") or os.path.join(HOME, ".config/vesktop/themes/matugen.css")
+VESKTOP_TPL = os.environ.get("VESKTOP_MATUGEN_TPL") or os.path.join(HOME, ".config/matugen/templates/vesktop-theme.css")
+VESKTOP_VENDOR = [os.path.join(HOME, ".config/matugen/templates/vendor", f) for f in ("midnight.css",)]
 
 TIPOS = ("tonal-spot", "vibrant")
 PREFER = ("dominant", "value", "lightness", "darkness", "saturation")
@@ -265,9 +268,40 @@ def write_starship(col, wall):
         pat.sub(lambda _m: starship_body(col, wall), txt, count=1))
 
 
+def write_vesktop(col, wall):
+    import re
+    try:
+        partes = [open(v, encoding="utf-8").read() for v in VESKTOP_VENDOR]
+        partes.append(open(VESKTOP_TPL, encoding="utf-8").read())
+    except FileNotFoundError as e:
+        print(f"paleta-matugen (vesktop): falta {e.filename}", file=sys.stderr)
+        return
+    txt = "\n\n".join(partes)
+    def repl(m):
+        name = m.group(1)
+        h = role(col, name, None)
+        if not h:
+            return m.group(0)
+        if m.group(2) == "rgb":
+            r, g, b = rgb(h)
+            return f"{r}, {g}, {b}"
+        return h
+    out = re.sub(r"\{\{\s*colors\.([a-zA-Z_]+)\.default\.(hex|rgb)\s*\}\}", repl, txt)
+    os.makedirs(os.path.dirname(VESKTOP_OUT), exist_ok=True)
+    try:
+        if open(VESKTOP_OUT, encoding="utf-8").read() == out:
+            return
+    except FileNotFoundError:
+        pass
+    tmp = VESKTOP_OUT + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(out)
+    os.replace(tmp, VESKTOP_OUT)
+
+
 def main():
     modo = sys.argv[1] if len(sys.argv) > 1 else ""
-    if modo not in ("kitty", "foot", "starship", "all"):
+    if modo not in ("kitty", "foot", "starship", "vesktop", "all"):
         print(__doc__, file=sys.stderr)
         sys.exit(2)
     try:
@@ -275,7 +309,15 @@ def main():
         if modo in ("kitty", "all"):
             write_kitty(P)
         if modo in ("foot", "all"):
-            write_foot(P)
+            try:
+                write_foot(P)
+            except FileNotFoundError:
+                if modo == "foot":
+                    raise
+            except Exception as e:
+                if modo == "foot":
+                    raise
+                print(f"paleta-matugen (foot): {e}", file=sys.stderr)
         if modo in ("starship", "all"):
             try:
                 write_starship(col, wall)
@@ -287,6 +329,13 @@ def main():
                 if modo == "starship":
                     raise
                 print(f"paleta-matugen (starship): {e}", file=sys.stderr)
+        if modo in ("vesktop", "all"):
+            try:
+                write_vesktop(col, wall)
+            except Exception as e:
+                if modo == "vesktop":
+                    raise
+                print(f"paleta-matugen (vesktop): {e}", file=sys.stderr)
     except Exception as e:
         print(f"paleta-matugen ({modo}): {e}", file=sys.stderr)
         sys.exit(1)

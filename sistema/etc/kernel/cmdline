@@ -1,1 +1,1 @@
-root=PARTUUID=efc0e192-9e0b-424b-8834-8f13dbfc5abf zswap.enabled=0 rw rootfstype=ext4
+root=PARTUUID=efc0e192-9e0b-424b-8834-8f13dbfc5abf zswap.enabled=0 rw rootfstype=ext4 quiet splash

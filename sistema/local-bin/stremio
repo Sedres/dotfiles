@@ -1,0 +1,18 @@
+#!/bin/sh
+# Stremio es una app Qt5 que usa el backend xcb (X11). En esta sesión
+# (niri + xwayland-satellite) el DISPLAY no siempre está presente en el
+# entorno de las apps lanzadas, así que nos aseguramos de exportarlo.
+if [ -z "$DISPLAY" ]; then
+    for sock in /tmp/.X11-unix/X*; do
+        [ -S "$sock" ] || continue
+        disp=":${sock##*/X}"
+        # preferir el display del usuario (no :0, que suele ser root)
+        if [ "$disp" != ":0" ]; then
+            DISPLAY="$disp"
+            break
+        fi
+    done
+    : "${DISPLAY:=:1}"
+fi
+export DISPLAY
+exec /opt/stremio/stremio "$@"

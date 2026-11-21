@@ -316,6 +316,10 @@ Singleton {
     { id: "lockCmd", type: "string", label: Lang.tr("set.lockCmd"), desc: Lang.tr("set.lockCmd.d"), section: "shell-power" },
     { id: "islandPowerWidth", type: "int", min: 240, max: 480, step: 10, label: Lang.tr("set.islandPowerWidth"), subtitle: "px", section: "shell-power" },
     { id: "islandPowerHeight", type: "int", min: 64, max: 180, step: 4, label: Lang.tr("set.islandPowerHeight"), subtitle: "px", section: "shell-power" },
+    // Aviso de batería baja: notifica una vez al bajar del umbral sin cargador.
+    { id: "lowBatteryAlert", type: "bool", label: "Aviso de batería baja",
+      desc: "Notifica una vez al bajar del umbral sin cargador.", section: "shell-power" },
+    { id: "lowBatteryLevel", type: "int", min: 5, max: 50, step: 5, label: "Umbral de batería baja", subtitle: "%", section: "shell-power" },
 
     // ── Grabador ──
     { id: "recordLastMode", type: "enum", options: ["screen", "region", "window"],
